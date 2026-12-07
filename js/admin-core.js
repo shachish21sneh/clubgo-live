@@ -238,11 +238,23 @@
             if ($('#disclaimer').length) $('#disclaimer').summernote(snConfig);
         }
 
-        // DataTables (#example3)
+        // DataTables (#example3) - disable sorting on Image/Cover/Status/Action columns & polish search
         if ($.fn.DataTable && $('#example3').length && !$.fn.DataTable.isDataTable('#example3')) {
+            var noSortCols = [];
+            $('#example3 thead th').each(function (idx) {
+                var txt = $(this).text().trim().toLowerCase();
+                if (txt === 'action' || txt === 'status' || txt === 'image' || txt === 'cover' || txt === 'icon' || txt === 'publish' || txt === 'wallet') {
+                    noSortCols.push(idx);
+                }
+            });
+
             $('#example3').DataTable({
                 deferRender: true,
+                autoWidth: false,
+                columnDefs: noSortCols.length ? [{ orderable: false, targets: noSortCols }] : [],
                 language: {
+                    search: '',
+                    searchPlaceholder: 'Search records...',
                     paginate: {
                         next: '<i class="fa fa-angle-double-right" aria-hidden="true"></i>',
                         previous: '<i class="fa fa-angle-double-left" aria-hidden="true"></i>'
@@ -250,6 +262,56 @@
                 }
             });
         }
+
+        // 7. Quick "+ Add New" button in list page headers for instant navigation
+        var addMap = {
+            'list_category.php': ['add_category.php', 'Add Category'],
+            'list_ccode.php': ['add_ccode.php', 'Add Coupon'],
+            'list_city.php': ['add_city.php', 'Add City'],
+            'list_code.php': ['add_code.php', 'Add Code'],
+            'list_cover.php': ['add_cover.php', 'Add Cover'],
+            'list_cuisines.php': ['add_cuisines.php', 'Add Cuisine'],
+            'list_events.php': ['add_events.php', 'Add Event'],
+            'list_facilities.php': ['add_facilities.php', 'Add Facility'],
+            'list_faq.php': ['add_faq.php', 'Add FAQ'],
+            'list_fcat.php': ['add_fcat.php', 'Add FAQ Category'],
+            'list_gallery.php': ['add_gallery.php', 'Add Gallery'],
+            'list_knowfor.php': ['add_knowfor.php', 'Add Known For'],
+            'list_menu.php': ['add_menu.php', 'Add Menu'],
+            'list_menu_cat.php': ['add_menu_cat.php', 'Add Menu Category'],
+            'list_package.php': ['add_package.php', 'Add Package'],
+            'list_package_item.php': ['add_package_item.php', 'Add Package Item'],
+            'list_pages.php': ['add_pages.php', 'Add Page'],
+            'list_sponsore.php': ['add_sponsore.php', 'Add Sponsor'],
+            'list_type.php': ['add_type.php', 'Add Ticket Tier'],
+            'list_venue.php': ['add_venue.php', 'Add Venue'],
+            'list_venue_category.php': ['add_venue_category.php', 'Add Category'],
+            'list_venue_gallery.php': ['add_venue_gallery.php', 'Add Venue Gallery'],
+            'list_venue_menu.php': ['add_venue_menu.php', 'Add Venue Menu']
+        };
+        var pageFile = (window.location.pathname.split('/').pop() || '').toLowerCase();
+        if (addMap[pageFile] && $('.form-head').length && !$('.adm-add-btn').length) {
+            $('.form-head').append(
+                '<a href="' + addMap[pageFile][0] + '" class="btn btn-primary btn-sm adm-add-btn">' +
+                '<i class="fa fa-plus"></i> ' + addMap[pageFile][1] + '</a>'
+            );
+        }
+
+        // 8. Click-to-zoom lightbox for compact 44x44 table thumbnails
+        var $lb = $('<div id="admImgLightbox"><img src="" alt="Preview"></div>').appendTo('body');
+        $(document).on('click', 'table tbody td img:not(.rounded-circle)', function () {
+            var src = $(this).attr('src');
+            if (src) {
+                $lb.find('img').attr('src', src);
+                $lb.addClass('active');
+            }
+        });
+        $lb.on('click', function () {
+            $lb.removeClass('active');
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape') $lb.removeClass('active');
+        });
     });
 
 })(window.jQuery);
