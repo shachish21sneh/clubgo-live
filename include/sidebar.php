@@ -257,6 +257,17 @@ if (!isset($_SESSION['eventname'])) {
 
 			<li>
 				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-newspaper"></i>
+					<span class="nav-text">Blog</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="add_blog.php"><i class="fas fa-plus-circle"></i><span>Add Blog</span></a></li>
+					<li><a href="list_blog.php"><i class="fas fa-list-ul"></i><span>Blog List</span></a></li>
+				</ul>
+			</li>
+
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
 					<i class="fas fa-file-alt"></i>
 					<span class="nav-text">Pages</span>
 				</a>

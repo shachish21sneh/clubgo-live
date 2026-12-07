@@ -216,3 +216,27 @@ if (!function_exists('cg_ticket_url')) {
         return 'ticket/' . (int)$tid . ($confirmed ? '?confirmed=1' : '');
     }
 }
+
+if (!function_exists('cg_blog_url')) {
+    function cg_blog_url($blog) {
+        $slug = is_array($blog) ? trim((string)($blog['slug'] ?? '')) : '';
+        if ($slug === '' && is_array($blog)) {
+            $slug = cg_slugify($blog['title'] ?? '', 'post');
+        } elseif ($slug === '' && is_string($blog)) {
+            $slug = cg_slugify($blog, 'post');
+        }
+        return 'blog/' . rawurlencode($slug);
+    }
+}
+
+if (!function_exists('cg_blogs_url')) {
+    function cg_blogs_url($catSlug = '', $searchQ = '') {
+        $catSlug = trim((string)$catSlug);
+        $searchQ = trim((string)$searchQ);
+        $path = $catSlug !== '' ? ('blog/category/' . rawurlencode($catSlug)) : 'blog';
+        if ($searchQ !== '') {
+            return $path . '?' . http_build_query(['q' => $searchQ]);
+        }
+        return $path;
+    }
+}

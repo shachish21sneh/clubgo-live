@@ -114,6 +114,15 @@ if (isset($_POST['type'])) {
 			if ($check == 1) {
 				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Event Status Changed Successfully!!", "message" => "Event section!", "action" => "list_events.php");
 			}
+		} else if ($coll_type == 'blog') {
+			$table = "tbl_blog";
+			$field = "status=" . (int)$status . "";
+			$where = "where id=" . $id . "";
+			$h = new Eventmania();
+			$check = $h->eventupdateData_single($field, $table, $where);
+			if ($check == 1) {
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Status Updated!", "message" => "Blog section!", "action" => "list_blog.php");
+			}
 		} else {
 			$returnArr = array("ResponseCode" => "200", "Result" => "false", "title" => "Option Not There!!", "message" => "Error!!", "action" => "dashboard.php");
 		}
@@ -149,6 +158,119 @@ if (isset($_POST['type'])) {
 				} else {
 					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Update Failed!", "message" => "Could not update venue priority.", "action" => "list_venue.php");
 				}
+			}
+		}
+	} else if ($_POST['type'] == 'add_blog') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$titleRaw    = trim((string)($_POST['title'] ?? ''));
+			$categoryRaw = trim((string)($_POST['category'] ?? 'Nightlife Guide'));
+			$excerptRaw  = trim((string)($_POST['excerpt'] ?? ''));
+			$contentRaw  = trim((string)($_POST['content'] ?? ''));
+			$authorRaw   = trim((string)($_POST['author'] ?? 'ClubGo Editorial'));
+			if ($authorRaw === '') $authorRaw = 'ClubGo Editorial';
+			$readTimeRaw = trim((string)($_POST['read_time'] ?? ''));
+			if ($readTimeRaw === '') {
+				$wordCount = str_word_count(strip_tags($contentRaw));
+				$readTimeRaw = max(1, (int)ceil($wordCount / 200)) . ' min read';
+			}
+			$tagsRaw     = trim((string)($_POST['tags'] ?? ''));
+			$statusVal   = isset($_POST['status']) ? (int)$_POST['status'] : 1;
+			$featuredVal = isset($_POST['is_featured']) ? (int)$_POST['is_featured'] : 0;
+			$pubDateRaw  = (isset($_POST['published_at']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_POST['published_at']))) ? trim($_POST['published_at']) : date('Y-m-d');
+
+			if ($titleRaw === '' || $contentRaw === '') {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Missing Fields!", "message" => "Title and content are required.", "action" => "add_blog.php");
+			} else {
+				$coverPath = '';
+				if (!empty($_FILES['cover_img']['name']) && !empty($_FILES['cover_img']['tmp_name'])) {
+					$ext = strtolower(pathinfo($_FILES['cover_img']['name'], PATHINFO_EXTENSION));
+					if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+						$dir = dirname(dirname(__FILE__)) . '/images/blog/';
+						if (!is_dir($dir)) @mkdir($dir, 0755, true);
+						$fname = uniqid('blog_') . '.' . $ext;
+						if (move_uploaded_file($_FILES['cover_img']['tmp_name'], $dir . $fname)) {
+							$coverPath = 'images/blog/' . $fname;
+						}
+					}
+				}
+				if ($featuredVal === 1) {
+					$event->query("UPDATE tbl_blog SET is_featured = 0");
+				}
+				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $titleRaw, 0);
+				$stmt = $event->prepare("INSERT INTO tbl_blog (title, slug, category, excerpt, content, cover_img, author, read_time, tags, is_featured, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+				$stmt->bind_param("sssssssssiis", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw);
+				if ($stmt->execute()) {
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Published!", "message" => "Blog post added successfully.", "action" => "list_blog.php");
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Could not save blog post.", "action" => "add_blog.php");
+				}
+			}
+		}
+	} else if ($_POST['type'] == 'edit_blog') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$id          = (int)($_POST['id'] ?? 0);
+			$titleRaw    = trim((string)($_POST['title'] ?? ''));
+			$categoryRaw = trim((string)($_POST['category'] ?? 'Nightlife Guide'));
+			$excerptRaw  = trim((string)($_POST['excerpt'] ?? ''));
+			$contentRaw  = trim((string)($_POST['content'] ?? ''));
+			$authorRaw   = trim((string)($_POST['author'] ?? 'ClubGo Editorial'));
+			if ($authorRaw === '') $authorRaw = 'ClubGo Editorial';
+			$readTimeRaw = trim((string)($_POST['read_time'] ?? ''));
+			if ($readTimeRaw === '') {
+				$wordCount = str_word_count(strip_tags($contentRaw));
+				$readTimeRaw = max(1, (int)ceil($wordCount / 200)) . ' min read';
+			}
+			$tagsRaw     = trim((string)($_POST['tags'] ?? ''));
+			$statusVal   = isset($_POST['status']) ? (int)$_POST['status'] : 1;
+			$featuredVal = isset($_POST['is_featured']) ? (int)$_POST['is_featured'] : 0;
+			$pubDateRaw  = (isset($_POST['published_at']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_POST['published_at']))) ? trim($_POST['published_at']) : date('Y-m-d');
+
+			if ($id <= 0 || $titleRaw === '' || $contentRaw === '') {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Missing Fields!", "message" => "Invalid blog post data.", "action" => "list_blog.php");
+			} else {
+				$coverPath = '';
+				if (!empty($_FILES['cover_img']['name']) && !empty($_FILES['cover_img']['tmp_name'])) {
+					$ext = strtolower(pathinfo($_FILES['cover_img']['name'], PATHINFO_EXTENSION));
+					if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+						$dir = dirname(dirname(__FILE__)) . '/images/blog/';
+						if (!is_dir($dir)) @mkdir($dir, 0755, true);
+						$fname = uniqid('blog_') . '.' . $ext;
+						if (move_uploaded_file($_FILES['cover_img']['tmp_name'], $dir . $fname)) {
+							$coverPath = 'images/blog/' . $fname;
+						}
+					}
+				}
+				if ($featuredVal === 1) {
+					$event->query("UPDATE tbl_blog SET is_featured = 0 WHERE id != $id");
+				}
+				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $titleRaw, $id);
+				if ($coverPath !== '') {
+					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, cover_img=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=? WHERE id=?");
+					$stmt->bind_param("sssssssssiisi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $id);
+				} else {
+					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=? WHERE id=?");
+					$stmt->bind_param("ssssssssiisi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $id);
+				}
+				if ($stmt->execute()) {
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Updated!", "message" => "Blog post updated successfully.", "action" => "list_blog.php");
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Could not update blog post.", "action" => "list_blog.php");
+				}
+			}
+		}
+	} else if ($_POST['type'] == 'blog_delete') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$id = (int)($_POST['id'] ?? 0);
+			if ($id > 0 && $event->query("DELETE FROM tbl_blog WHERE id = $id")) {
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Deleted!", "message" => "Blog post removed successfully.", "action" => "list_blog.php");
+			} else {
+				$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Delete Failed!", "message" => "Could not delete blog post.", "action" => "list_blog.php");
 			}
 		}
 	} else if ($_POST['type'] == 'event_delete') {

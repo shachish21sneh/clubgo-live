@@ -61,3 +61,27 @@ ALTER TABLE `tbl_otp_verification` ADD INDEX `idx_otp_mobile` (`mobile`, `otp`);
 ALTER TABLE `tbl_veneu` ADD COLUMN `priority` INT NOT NULL DEFAULT 0 AFTER `loc_id`;
 ALTER TABLE `tbl_veneu` ADD INDEX `idx_venue_priority` (`loc_status`, `priority`, `loc_id`);
 ALTER TABLE `tbl_veneu` ADD INDEX `idx_venue_status_id` (`loc_status`, `loc_id`);
+
+
+-- tbl_blog (Blog & Nightlife Guides)
+CREATE TABLE IF NOT EXISTS `tbl_blog` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(255) NOT NULL,
+  `slug` VARCHAR(255) NOT NULL,
+  `category` VARCHAR(100) NOT NULL DEFAULT 'Nightlife Guide',
+  `excerpt` TEXT,
+  `content` LONGTEXT NOT NULL,
+  `cover_img` VARCHAR(255) NOT NULL DEFAULT '',
+  `author` VARCHAR(120) NOT NULL DEFAULT 'ClubGo Editorial',
+  `read_time` VARCHAR(40) NOT NULL DEFAULT '4 min read',
+  `tags` VARCHAR(255) NOT NULL DEFAULT '',
+  `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `views` INT NOT NULL DEFAULT 0,
+  `status` TINYINT(1) NOT NULL DEFAULT 1,
+  `published_at` DATE NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_blog_slug` (`slug`(191)),
+  KEY `idx_blog_status_pub` (`status`, `is_featured`, `published_at`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

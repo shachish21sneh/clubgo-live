@@ -13,7 +13,7 @@
 
     window.postForm = function () {
         if ($ && $.fn && $.fn.summernote) {
-            $('#cdesc, #disclaimer, .summernote').each(function () {
+            $('#cdesc, #disclaimer, #blog_content, .summernote').each(function () {
                 var $el = $(this);
                 if ($el.next('.note-editor').length) {
                     $el.val($el.summernote('code'));
@@ -286,6 +286,18 @@
             };
             if ($('#cdesc').length) $('#cdesc').summernote(snConfig);
             if ($('#disclaimer').length) $('#disclaimer').summernote(snConfig);
+            if ($('#blog_content').length) {
+                $('#blog_content').summernote({
+                    height: '320px',
+                    toolbar: [
+                        ['style', ['style']],
+                        ['font', ['bold', 'italic', 'underline', 'clear']],
+                        ['para', ['ul', 'ol', 'paragraph']],
+                        ['insert', ['link']],
+                        ['view', ['codeview']]
+                    ]
+                });
+            }
         }
 
         // DataTables (#example3) - disable sorting on Image/Cover/Status/Action columns & polish search
@@ -315,6 +327,7 @@
 
         // 7. Quick "+ Add New" button in list page headers for instant navigation
         var addMap = {
+            'list_blog.php': ['add_blog.php', 'Add Blog'],
             'list_category.php': ['add_category.php', 'Add Category'],
             'list_ccode.php': ['add_ccode.php', 'Add Coupon'],
             'list_city.php': ['add_city.php', 'Add City'],

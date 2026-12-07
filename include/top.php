@@ -4,7 +4,7 @@ require_once 'eventmania.php';
 
 // Conditional per-page plugin loading (only load heavy CSS/JS where actually used)
 $_adminPage = basename($_SERVER['PHP_SELF'] ?? '');
-$_assetVer = '20261207h';
+$_assetVer = '20261207i';
 
 $_adminNeedDataTables = in_array($_adminPage, [
     'list_category.php', 'list_ccode.php', 'list_city.php', 'list_code.php',
@@ -22,7 +22,7 @@ $_adminNeedSelect2 = in_array($_adminPage, [
 ], true);
 
 $_adminNeedSummernote = in_array($_adminPage, [
-    'add_ccode.php', 'add_events.php', 'add_pages.php'
+    'add_blog.php', 'add_ccode.php', 'add_events.php', 'add_pages.php'
 ], true);
 
 $_adminNeedTagsInput = ($_adminPage === 'edit_payment.php');

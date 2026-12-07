@@ -87,6 +87,7 @@ if (!empty($_SESSION['user_id'])) {
                     <a href="events" class="nav-link" data-nav="events">Explore Events</a>
                     <a href="venues" class="nav-link" data-nav="venues">Clubs & Venues</a>
                     <a href="offers" class="nav-link" data-nav="offers">Offers & Guestlist</a>
+                    <a href="blog" class="nav-link" data-nav="blog">Blog</a>
                 </nav>
 
                 <?php if ($loggedInUser): ?>

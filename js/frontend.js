@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (fullPath.includes('/offers')) activeNav = 'offers';
   else if (fullPath.includes('/events') || fullPath.includes('/event/') || fullPath.includes('/book/')) activeNav = 'events';
   else if (fullPath.includes('/venues') || fullPath.includes('/venue/')) activeNav = 'venues';
+  else if (fullPath.includes('/blog') || lastSeg === 'blog.php' || lastSeg === 'blog_detail.php') activeNav = 'blog';
   else if (fullPath.includes('/saved') || lastSeg === 'bookmarks.php') activeNav = 'saved';
   else if (fullPath.includes('/my-tickets') || fullPath.includes('/ticket/') || lastSeg === 'my_tickets.php') activeNav = 'tickets';
   else if (lastSeg === 'events.php') activeNav = window.location.search.includes('free=1') ? 'offers' : 'events';
