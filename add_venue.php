@@ -251,7 +251,7 @@ include 'include/sidebar.php';
                                                 <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
                                                     <?php
                                                     $selected_facilities = explode(',', $venue['loc_similer_venue']);
-                                                    $facilities = $event->query("SELECT * FROM tbl_veneu");
+                                                    $facilities = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
 
                                                     while ($row = $facilities->fetch_assoc()) {
                                                         $checked = in_array($row['loc_id'], $selected_facilities) ? 'checked' : '';
@@ -590,7 +590,7 @@ include 'include/sidebar.php';
                                         </button>
                                         <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
                                             <?php
-                                            $venues = $event->query("SELECT * FROM tbl_veneu");
+                                            $venues = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
                                             while ($row = $venues->fetch_assoc()) { ?>
                                                 <li>
                                                     <label class="dropdown-item">

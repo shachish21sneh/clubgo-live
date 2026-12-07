@@ -121,7 +121,7 @@ include 'include/sidebar.php';
 													class="form-control select2-single">
 													<option value="">Select Venue</option>
 													<?php
-													$venues = $event->query("SELECT * FROM tbl_veneu"); // Ensure correct table name
+													$venues = $event->query("SELECT loc_id, loc_title, loc_open_close FROM tbl_veneu ORDER BY loc_title ASC");
 													while ($venue = $venues->fetch_assoc()) {
 														$isSelected = ($venue['loc_id'] == $data["loc_id"]) ? 'selected' : '';
 														$v_addr = !empty(trim($venue['loc_open_close'] ?? '')) ? $venue['loc_open_close'] : $venue['loc_title'];
@@ -146,7 +146,7 @@ include 'include/sidebar.php';
 														style="max-height: 200px; overflow-y: auto;">
 														<?php
 														$selected_event = explode(',', $data['similer_event']);
-														$events = $event->query("SELECT * FROM `tbl_event` WHERE status=1 AND id != " . (int)$_GET['id'] . " ORDER BY id DESC");
+														$events = $event->query("SELECT id, title FROM `tbl_event` WHERE status=1 AND id != " . (int)$_GET['id'] . " ORDER BY id DESC");
 														while ($row = $events->fetch_assoc()) {
 															$checked = in_array($row['id'], $selected_event) ? 'checked' : '';
 															echo "<li><label class='dropdown-item'><input type='checkbox' name='smiler_event_id[]' value='{$row['id']}' $checked> " . htmlspecialchars($row['title']) . "</label></li>";
@@ -499,7 +499,7 @@ include 'include/sidebar.php';
 											<select id="venueDropdown" name="loc_id" class="form-control select2-single">
 												<option value="" selected>Select Venue</option>
 												<?php
-												$venues = $event->query("SELECT * FROM tbl_veneu"); // Ensure correct table name
+												$venues = $event->query("SELECT loc_id, loc_title, loc_open_close FROM tbl_veneu ORDER BY loc_title ASC");
 												while ($venue = $venues->fetch_assoc()) {
 													$v_addr = !empty(trim($venue['loc_open_close'] ?? '')) ? $venue['loc_open_close'] : $venue['loc_title'];
 													echo '<option value="' . $venue['loc_id'] . '" 
@@ -521,7 +521,7 @@ include 'include/sidebar.php';
 												</button>
 												<ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
 													<?php
-													$cat = $event->query("SELECT * FROM `tbl_event` WHERE status=1 ORDER BY id DESC");
+													$cat = $event->query("SELECT id, title FROM `tbl_event` WHERE status=1 ORDER BY id DESC");
 													while ($row = $cat->fetch_assoc()) { ?>
 														<li>
 															<label class="dropdown-item">

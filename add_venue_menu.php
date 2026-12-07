@@ -34,7 +34,7 @@ include 'include/sidebar.php';
                                             <select name="vid" class="form-control select2-single" required>
 											<option value="" disabled selected>Select Venue</option>
 											<?php 
-											$cat = $event->query("select * from tbl_veneu");
+											$cat = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
 											while($row = $cat->fetch_assoc())
 											{
 												?>
@@ -113,7 +113,7 @@ include 'include/sidebar.php';
                                             <select name="vid" class="form-control select2-single" required>
 											<option value="" disabled selected>Select Venue</option>
 											<?php 
-											$cat = $event->query("select * from tbl_veneu");
+											$cat = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
 											while($row = $cat->fetch_assoc())
 											{
 												?>

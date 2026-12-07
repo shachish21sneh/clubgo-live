@@ -34,7 +34,7 @@ include 'include/sidebar.php';
                                         </thead>
                                         <tbody>
                                               <?php 
-										$city = $event->query("select * from tbl_venue_gallery");
+										$city = $event->query("SELECT vg.id, vg.img, vg.status, v.loc_title AS venue_title FROM tbl_venue_gallery vg LEFT JOIN tbl_veneu v ON vg.vid = v.loc_id ORDER BY vg.id DESC");
 										$i=0;
 										while($row = $city->fetch_assoc())
 										{
@@ -45,12 +45,12 @@ include 'include/sidebar.php';
                                                     <?php echo $i; ?>
                                                 </td>
 												<td>
-                                                    <?php $e = $event->query("select * from tbl_veneu where loc_id=".(int)$row['vid']."")->fetch_assoc(); echo htmlspecialchars($e['loc_title'] ?? '');?>
+                                                    <?php echo htmlspecialchars($row['venue_title'] ?? '');?>
                                                 </td>
 												
                                                 
                                                 <td class="align-middle">
-                                                   <img src="<?php echo $row['img']; ?>" width="100" height="100"/>
+                                                   <img src="<?php echo htmlspecialchars($row['img']); ?>" width="100" height="100" loading="lazy" decoding="async"/>
                                                 </td>
 												
                                                 

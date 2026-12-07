@@ -13,7 +13,12 @@ $search_params = '';
 
 if (!empty($search)) {
     $search_escaped = $event->real_escape_string($search);
-    $search_condition = "WHERE (name LIKE '%$search_escaped%' OR email LIKE '%$search_escaped%' OR mobile LIKE '%$search_escaped%' OR code LIKE '%$search_escaped%' OR refercode LIKE '%$search_escaped%')";
+    if (ctype_digit($search)) {
+        // Index-friendly search for mobile / referral codes
+        $search_condition = "WHERE (mobile LIKE '$search_escaped%' OR code = '$search_escaped' OR refercode = '$search_escaped' OR id = " . (int)$search . ")";
+    } else {
+        $search_condition = "WHERE (name LIKE '$search_escaped%' OR email LIKE '$search_escaped%' OR mobile LIKE '$search_escaped%' OR name LIKE '%$search_escaped%')";
+    }
     $search_params = '&search=' . urlencode($search);
 }
 
@@ -22,10 +27,18 @@ $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Get total number of records (with search)
-$total_query = "SELECT COUNT(*) as total FROM `tbl_user` $search_condition";
-$total_stmt = $event->query($total_query);
-$total_records = $total_stmt->fetch_assoc()['total'];
+// Fast total count (session-cached 60s when unfiltered to avoid scanning 95k+ rows every click)
+if (empty($search)) {
+    if (!isset($_SESSION['_cg_user_cnt']) || !isset($_SESSION['_cg_user_cnt_ts']) || (time() - (int)$_SESSION['_cg_user_cnt_ts']) > 60) {
+        $_SESSION['_cg_user_cnt'] = (int)$event->query("SELECT COUNT(id) FROM `tbl_user`")->fetch_row()[0];
+        $_SESSION['_cg_user_cnt_ts'] = time();
+    }
+    $total_records = (int)$_SESSION['_cg_user_cnt'];
+} else {
+    $total_query = "SELECT COUNT(id) as total FROM `tbl_user` $search_condition";
+    $total_stmt = $event->query($total_query);
+    $total_records = (int)$total_stmt->fetch_assoc()['total'];
+}
 $total_pages = ceil($total_records / $records_per_page);
 ?>
 
@@ -117,17 +130,18 @@ $total_pages = ceil($total_records / $records_per_page);
                                 </thead>
                                 <tbody>
                                     <?php 
-                                    // Main query with search condition
-                                    $main_query = "SELECT * FROM `tbl_user` $search_condition ORDER BY id DESC LIMIT $records_per_page OFFSET $offset";
+                                    // Select ONLY displayed columns
+                                    $main_query = "SELECT id, pro_pic, name, email, mobile, rdate, status, code, refercode, wallet FROM `tbl_user` $search_condition ORDER BY id DESC LIMIT $records_per_page OFFSET $offset";
                                     $stmt = $event->query($main_query);
                                     $i = $offset;
                                     
                                     if ($stmt && $stmt->num_rows > 0) {
                                         while($row = $stmt->fetch_assoc()) {
                                             $i = $i + 1;
+                                            $uAvatar = !empty($row['pro_pic']) ? $row['pro_pic'] : 'images/profile/pic1.jpg';
                                     ?>
                                     <tr>
-                                        <td><img class="rounded-circle" width="35" src="<?php echo $row['pro_pic'];?>" alt=""></td>
+                                        <td><img class="rounded-circle" width="35" height="35" src="<?php echo htmlspecialchars($uAvatar); ?>" alt="" loading="lazy" decoding="async"></td>
                                         <td><?php echo htmlspecialchars($row['name']);?></td>
                                         <td><?php echo htmlspecialchars($row['email']);?></td>
                                         <td><?php echo htmlspecialchars($row['mobile']);?></td>

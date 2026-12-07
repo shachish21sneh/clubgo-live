@@ -34,7 +34,7 @@ include 'include/sidebar.php';
                                         </thead>
                                         <tbody>
                                               <?php 
-										$city = $event->query("SELECT m.*, e.title AS event_title FROM tbl_menu m LEFT JOIN tbl_event e ON m.eid = e.id ORDER BY m.id DESC");
+										$city = $event->query("SELECT m.id, m.img, m.status, e.title AS event_title, mc.title AS menu_cat_title FROM tbl_menu m LEFT JOIN tbl_event e ON m.eid = e.id LEFT JOIN menu_category mc ON m.menu_cat_id = mc.id ORDER BY m.id DESC");
 										$i=0;
 										while($row = $city->fetch_assoc())
 										{
@@ -45,14 +45,14 @@ include 'include/sidebar.php';
                                                     <?php echo $i; ?>
                                                 </td>
 												<td>
-                                                    <?php echo htmlspecialchars($row['event_title']);?>
+                                                    <?php echo htmlspecialchars($row['event_title'] ?? '');?>
                                                 </td>
 												<td>
-                                                    <?php $e = $event->query("select * from menu_category where id=".(int)$row['menu_cat_id']."")->fetch_assoc(); echo htmlspecialchars($e['title'] ?? '');?>
+                                                    <?php echo htmlspecialchars($row['menu_cat_title'] ?? '');?>
                                                 </td>
                                                 
                                                 <td class="align-middle">
-                                                   <img src="<?php echo $row['img']; ?>" width="100" height="100"/>
+                                                   <img src="<?php echo htmlspecialchars($row['img']); ?>" width="100" height="100" loading="lazy" decoding="async"/>
                                                 </td>
 												
                                                 

@@ -22,10 +22,14 @@ $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Get total number of records (with search)
-$total_query = "SELECT COUNT(*) as total FROM `tbl_veneu` LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id $search_condition";
-$total_stmt = $event->query($total_query);
-$total_records = $total_stmt->fetch_assoc()['total'];
+// Fast total count (skip JOIN when unfiltered)
+if (empty($search)) {
+    $total_records = (int)$event->query("SELECT COUNT(loc_id) FROM `tbl_veneu`")->fetch_row()[0];
+} else {
+    $total_query = "SELECT COUNT(tbl_veneu.loc_id) as total FROM `tbl_veneu` LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id $search_condition";
+    $total_stmt = $event->query($total_query);
+    $total_records = (int)$total_stmt->fetch_assoc()['total'];
+}
 $total_pages = ceil($total_records / $records_per_page);
 ?>
 
@@ -125,8 +129,8 @@ $total_pages = ceil($total_records / $records_per_page);
                                 </thead>
                                 <tbody>
                                     <?php 
-                                    // Main query with search condition
-                                    $main_query = "SELECT tbl_veneu.*, tbl_city.name as cityname FROM `tbl_veneu` 
+                                    // Lean column selection (avoids transferring unused JSON/HTML blobs)
+                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.loc_title, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
                                                   LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id 
                                                   $search_condition 
                                                   ORDER BY tbl_veneu.loc_id DESC 

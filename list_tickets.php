@@ -45,31 +45,35 @@ include 'include/sidebar.php';
                                         <tbody>
 										<?php 
 										$eid_filter = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-										$city = $event->query("select * from tbl_ticket where eid=" . $eid_filter);
+										$city = $event->query("SELECT t.id, t.type, t.price, t.subtotal, t.cou_amt, t.total_ticket, t.tax, t.wall_amt, t.total_amt, t.transaction_id, t.ticket_type, t.cancle_comment, t.is_review, t.total_star, t.review_comment,
+												e.title AS event_title, u.name AS user_name, p.title AS payment_title
+												FROM tbl_ticket t
+												LEFT JOIN tbl_event e ON t.eid = e.id
+												LEFT JOIN tbl_user u ON t.uid = u.id
+												LEFT JOIN tbl_payment_list p ON t.p_method_id = p.id
+												WHERE t.eid = $eid_filter
+												ORDER BY t.id DESC");
 										$i=0;
 										while($row = $city->fetch_assoc())
 										{
 											$i = $i + 1;
-											$eve = $event->query("SELECT * FROM `tbl_event` where id=".(int)$row['eid'])->fetch_assoc();
-	$user = $event->query("SELECT * FROM `tbl_user` where id=".(int)$row['uid'])->fetch_assoc();
-	$pdata = $event->query("select * from tbl_payment_list where id=".(int)$row['p_method_id'])->fetch_assoc();
 											?>
                                             <tr>
                                                 <td>
                                                     <?php echo $i; ?>
                                                 </td>
 												<td> <?php echo $row['id']; ?></td>
-												<td> <?php echo htmlspecialchars($eve['title'] ?? ''); ?></td>
-                                                <td> <?php echo htmlspecialchars($user['name'] ?? ''); ?></td>
+												<td> <?php echo htmlspecialchars($row['event_title'] ?? ''); ?></td>
+                                                <td> <?php echo htmlspecialchars($row['user_name'] ?? ''); ?></td>
 												<td> <?php echo htmlspecialchars($row['type'] ?? ''); ?></td>
 												<td> <strong><?php echo $row['price'].$set['currency']; ?></strong></td>
 												<td> <strong><?php echo $row['subtotal'].$set['currency']; ?></strong></td>
 												<td> <strong><?php echo $row['cou_amt'].$set['currency']; ?></strong></td>
-												<td> <strong><?php echo $row['total_ticket'].$set['currency']; ?></strong></td>
+												<td> <strong><?php echo $row['total_ticket']; ?></strong></td>
 												<td> <strong><?php echo $row['tax'].$set['currency']; ?></strong></td>
 												<td> <strong><?php echo $row['wall_amt'].$set['currency']; ?></strong></td>
 												<td> <strong><?php echo $row['total_amt'].$set['currency']; ?></strong></td>
-												<td> <?php echo htmlspecialchars($pdata['title'] ?? '').'<br><strong>'.htmlspecialchars($row['transaction_id'] ?? '').'</strong>'; ?></td>
+												<td> <?php echo htmlspecialchars($row['payment_title'] ?? '').'<br><strong>'.htmlspecialchars($row['transaction_id'] ?? '').'</strong>'; ?></td>
 												
                                               
 												

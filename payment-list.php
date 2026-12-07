@@ -143,7 +143,7 @@ $total_pages = ceil($total_records / $records_per_page);
                                             </div>
                                         </td>
                                         <td class="align-middle text-center">
-                                            <img src="<?php echo $row['img']; ?>" width="60" height="60" class="rounded border"/>
+                                            <img src="<?php echo htmlspecialchars($row['img']); ?>" width="60" height="60" class="rounded border" loading="lazy" decoding="async"/>
                                         </td>
                                         <?php if($row['status'] == 1) { ?>
                                         <td><span class="badge badge-success">Publish</span></td>

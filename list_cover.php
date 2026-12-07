@@ -50,7 +50,7 @@ include 'include/sidebar.php';
                                                 </td>
                                                 
                                                 <td class="align-middle">
-                                                   <img src="<?php echo $row['img']; ?>" width="100" height="100"/>
+                                                   <img src="<?php echo htmlspecialchars($row['img']); ?>" width="100" height="100" loading="lazy" decoding="async"/>
                                                 </td>
 												
                                                 

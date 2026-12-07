@@ -18,19 +18,19 @@ $where_conditions = [];
 // Search condition
 if (!empty($search)) {
     $search_escaped = $event->real_escape_string($search);
-    $where_conditions[] = "(u.name LIKE '%$search_escaped%' OR u.email LIKE '%$search_escaped%' OR e.title LIKE '%$search_escaped%' OR tp.type LIKE '%$search_escaped%' OR t.id LIKE '%$search_escaped%')";
+    $where_conditions[] = "(u.name LIKE '%$search_escaped%' OR u.email LIKE '%$search_escaped%' OR u.mobile LIKE '%$search_escaped%' OR e.title LIKE '%$search_escaped%' OR t.type LIKE '%$search_escaped%' OR t.id = " . (int)$search . ")";
     $search_params .= '&search=' . urlencode($search);
 }
 
-// Filter condition
-$currentDate = date('Y-m-d H:i:s');
+// Filter condition (index-friendly on e.sdate & t.ticket_type)
+$todayDate = date('Y-m-d');
 if ($filter !== 'all') {
     if ($filter === 'upcoming') {
-        $where_conditions[] = "CONCAT(e.sdate, ' ', e.stime) >= '$currentDate'";
+        $where_conditions[] = "e.sdate >= '$todayDate' AND t.ticket_type != 'Cancelled'";
     } elseif ($filter === 'past') {
-        $where_conditions[] = "CONCAT(e.sdate, ' ', e.stime) < '$currentDate'";
+        $where_conditions[] = "e.sdate < '$todayDate' AND t.ticket_type != 'Cancelled'";
     } elseif ($filter === 'cancelled') {
-        $where_conditions[] = "tp.type = 'Cancelled'";
+        $where_conditions[] = "t.ticket_type = 'Cancelled'";
     }
     $search_params .= '&filter=' . urlencode($filter);
 }
@@ -45,15 +45,18 @@ $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Get total number of records (with search and filter)
-$total_query = "SELECT COUNT(*) as total 
-                FROM tbl_ticket t
-                LEFT JOIN tbl_user u ON t.uid = u.id
-                LEFT JOIN tbl_event e ON t.eid = e.id
-                LEFT JOIN tbl_type_price tp ON t.typeid = tp.id
-                $search_condition";
-$total_stmt = $event->query($total_query);
-$total_records = $total_stmt->fetch_assoc()['total'];
+// Fast total count (skip 3 LEFT JOINs when unfiltered)
+if (empty($search) && $filter === 'all') {
+    $total_records = (int)$event->query("SELECT COUNT(id) FROM tbl_ticket")->fetch_row()[0];
+} else {
+    $total_query = "SELECT COUNT(t.id) as total 
+                    FROM tbl_ticket t
+                    LEFT JOIN tbl_user u ON t.uid = u.id
+                    LEFT JOIN tbl_event e ON t.eid = e.id
+                    $search_condition";
+    $total_stmt = $event->query($total_query);
+    $total_records = (int)$total_stmt->fetch_assoc()['total'];
+}
 $total_pages = ceil($total_records / $records_per_page);
 ?>
 
@@ -179,10 +182,11 @@ $total_pages = ceil($total_records / $records_per_page);
                                 </thead>
                                 <tbody>
                                     <?php 
-                                    // Main query with search condition and pagination
-                                    $main_query = "SELECT t.*, u.name as user_name, u.email as user_email, u.mobile as user_mobile, 
+                                    // Main query with search condition and pagination (lean column selection)
+                                    $main_query = "SELECT t.id, t.type AS tier_name, t.ticket_type AS booking_status, t.total_ticket, t.total_amt, t.price AS ticket_price,
+                                                  u.name as user_name, u.email as user_email, u.mobile as user_mobile, 
                                                   e.title as event_title, e.sdate as event_date, e.stime as event_time,
-                                                  tp.type as ticket_type, tp.price as ticket_price
+                                                  tp.name as tp_name, tp.price as tp_price
                                                   FROM tbl_ticket t
                                                   LEFT JOIN tbl_user u ON t.uid = u.id
                                                   LEFT JOIN tbl_event e ON t.eid = e.id
@@ -202,12 +206,14 @@ $total_pages = ceil($total_records / $records_per_page);
                                             $isPastEvent = (strtotime($eventDateTime) < time());
                                             $statusClass = '';
                                             $statusText = '';
+                                            $tierLabel = !empty($row['tier_name']) ? $row['tier_name'] : ($row['tp_name'] ?? 'Entry Pass');
+                                            $unitPrice = ((float)$row['ticket_price'] > 0) ? $row['ticket_price'] : ($row['tp_price'] ?? 0);
                                             
                                             // Determine status
-                                            if ($row['ticket_type'] == 'Cancelled') {
+                                            if ($row['booking_status'] == 'Cancelled') {
                                                 $statusClass = 'badge-danger';
                                                 $statusText = 'Cancelled';
-                                            } elseif ($isPastEvent) {
+                                            } elseif ($row['booking_status'] == 'Completed' || $isPastEvent) {
                                                 $statusClass = 'badge-secondary';
                                                 $statusText = 'Completed';
                                             } else {
@@ -242,8 +248,8 @@ $total_pages = ceil($total_records / $records_per_page);
                                         </td>
                                         <td>
                                             <div>
-                                                <?php echo htmlspecialchars($row['ticket_type']); ?>
-                                                <br><small class="text-muted"><?php echo $set['currency'].$row['ticket_price']; ?> each</small>
+                                                <?php echo htmlspecialchars($tierLabel); ?>
+                                                <br><small class="text-muted"><?php echo $set['currency'] . $unitPrice; ?> each</small>
                                             </div>
                                         </td>
                                         <td><span class="badge badge-info"><?php echo $row['total_ticket']; ?></span></td>

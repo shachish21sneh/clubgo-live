@@ -1,0 +1,255 @@
+/* ClubGo Admin Core JS - Clean, Fast, Cacheable (Replaces obfuscated 13x sync XHR loader) */
+(function ($) {
+    'use strict';
+
+    window.makeid = function (len) {
+        var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        var out = '';
+        for (var i = 0; i < len; i++) {
+            out += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return out;
+    };
+
+    window.postForm = function () {
+        if ($ && $.fn && $.fn.summernote) {
+            $('#cdesc, #disclaimer, .summernote').each(function () {
+                var $el = $(this);
+                if ($el.next('.note-editor').length) {
+                    $el.val($el.summernote('code'));
+                }
+            });
+        }
+        return true;
+    };
+
+    window.notifyAdmin = function (type, title, message) {
+        try {
+            var opts = {
+                timeOut: 2500,
+                closeButton: true,
+                debug: false,
+                newestOnTop: true,
+                progressBar: true,
+                positionClass: 'toast-top-right',
+                preventDuplicates: true,
+                showDuration: '200',
+                hideDuration: '500',
+                extendedTimeOut: '800',
+                showEasing: 'swing',
+                hideEasing: 'linear',
+                showMethod: 'fadeIn',
+                hideMethod: 'fadeOut'
+            };
+            if (window.toastr) {
+                if (type === 'success' && toastr.success) {
+                    toastr.success(message || '', title || 'Success', opts);
+                    return;
+                } else if (toastr.error) {
+                    toastr.error(message || 'Operation failed', title || 'Error', opts);
+                    return;
+                }
+            }
+            if (window.iziToast) {
+                if (type === 'success') {
+                    iziToast.success({ title: title || 'Success', message: message || '', position: 'topRight' });
+                } else {
+                    iziToast.error({ title: title || 'Error', message: message || 'Operation failed', position: 'topRight' });
+                }
+                return;
+            }
+        } catch (e) {}
+        if (type !== 'success') {
+            alert((title || 'Error') + ': ' + (message || 'Operation failed'));
+        }
+    };
+
+    function parseJsonSafe(data) {
+        if (typeof data === 'object' && data !== null) return data;
+        try {
+            return JSON.parse(data);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // 1. Numeric / Mobile input guards
+    $(document).on('keypress', '.numberonly', function (e) {
+        var code = e.which ? e.which : e.keyCode;
+        if (String.fromCharCode(code).match(/[^0-9]/g)) return false;
+    });
+
+    $(document).on('keypress', '.mobile', function (e) {
+        var code = e.which ? e.which : e.keyCode;
+        if (String.fromCharCode(code).match(/[^0-9+]/g)) return false;
+    });
+
+    // 2. Random Coupon Code Generator (#gen_code)
+    $(document).on('click', '#gen_code', function () {
+        $('#ccode').val(window.makeid(8));
+        return false;
+    });
+
+    // 3. Status Toggle Handler (.drop) - Async, Fast Redirect
+    $(document).on('click', '.drop', function (e) {
+        e.preventDefault();
+        var $btn = $(this);
+        if ($btn.data('busy')) return false;
+        $btn.data('busy', true);
+
+        $.ajax({
+            type: 'POST',
+            url: 'include/event.php',
+            data: {
+                type: $btn.attr('data-type'),
+                id: $btn.attr('data-id'),
+                status: $btn.attr('data-status'),
+                coll_type: $btn.attr('coll-type')
+            },
+            success: function (data) {
+                var res = parseJsonSafe(data);
+                if (res && res.Result === 'true') {
+                    window.notifyAdmin('success', res.title || 'Updated', res.message || '');
+                    setTimeout(function () {
+                        window.location.href = res.action || window.location.href;
+                    }, 650);
+                } else {
+                    $btn.data('busy', false);
+                    window.notifyAdmin('error', (res && res.title) || 'Error', (res && res.message) || 'Status update failed.');
+                }
+            },
+            error: function (xhr) {
+                $btn.data('busy', false);
+                window.notifyAdmin('error', 'Request Failed (' + xhr.status + ')', 'Could not update status.');
+            }
+        });
+        return false;
+    });
+
+    // 4. Delete Handler (.del) - Async, Fast Redirect
+    $(document).on('click', '.del', function (e) {
+        e.preventDefault();
+        var $btn = $(this);
+        if ($btn.data('busy')) return false;
+        $btn.data('busy', true);
+
+        $.ajax({
+            type: 'POST',
+            url: 'include/event.php',
+            data: {
+                type: $btn.attr('data-type'),
+                id: $btn.attr('data-id')
+            },
+            success: function (data) {
+                var res = parseJsonSafe(data);
+                if (res && res.Result === 'true') {
+                    window.notifyAdmin('success', res.title || 'Deleted', res.message || '');
+                    setTimeout(function () {
+                        window.location.href = res.action || window.location.href;
+                    }, 650);
+                } else {
+                    $btn.data('busy', false);
+                    window.notifyAdmin('error', (res && res.title) || 'Error', (res && res.message) || 'Delete failed.');
+                }
+            },
+            error: function (xhr) {
+                $btn.data('busy', false);
+                window.notifyAdmin('error', 'Request Failed (' + xhr.status + ')', 'Could not delete record.');
+            }
+        });
+        return false;
+    });
+
+    // 5. Global POST Form Handler (WAF-safe base64 payload + multipart files + Summernote sync)
+    $(document).on('submit', 'form', function (e) {
+        var method = ($(this).attr('method') || '').toLowerCase();
+        if (method === 'get') {
+            return true;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        var $form = $(this);
+        var $submitBtns = $form.find(':input[type="submit"]');
+        $submitBtns.prop('disabled', true);
+
+        window.postForm();
+
+        var formData = new FormData();
+        var serialized = $form.serialize();
+        var b64 = btoa(unescape(encodeURIComponent(serialized)));
+        formData.append('_b64_form', b64);
+
+        $form.find('input[type="file"]').each(function () {
+            var name = $(this).attr('name');
+            if (name && this.files && this.files.length > 0) {
+                for (var i = 0; i < this.files.length; i++) {
+                    formData.append(name, this.files[i]);
+                }
+            }
+        });
+
+        $.ajax({
+            type: 'POST',
+            url: 'include/event.php',
+            data: formData,
+            contentType: false,
+            cache: false,
+            processData: false,
+            success: function (data) {
+                var res = parseJsonSafe(data);
+                if (!res) {
+                    $submitBtns.prop('disabled', false);
+                    window.notifyAdmin('error', 'Error!', 'Unexpected server response. Please try again.');
+                    return;
+                }
+                if (res.Result === 'true') {
+                    window.notifyAdmin('success', res.title || 'Success', res.message || '');
+                    setTimeout(function () {
+                        window.location.href = res.action || window.location.href;
+                    }, 750);
+                } else {
+                    $submitBtns.prop('disabled', false);
+                    window.notifyAdmin('error', res.title || 'Error', res.message || 'Operation failed');
+                }
+            },
+            error: function (xhr) {
+                $submitBtns.prop('disabled', false);
+                window.notifyAdmin('error', 'Request Failed (' + xhr.status + ')', 'Could not save changes. Please check your input and try again.');
+            }
+        });
+        return false;
+    });
+
+    // 6. Initialize only plugins present on the current page
+    $(function () {
+        // Select2
+        if ($.fn.select2 && $('.select2-single').length) {
+            $('.select2-single').select2();
+        }
+
+        // Summernote
+        if ($.fn.summernote) {
+            var snConfig = {
+                height: '210px',
+                toolbar: [['style', ['bold', 'italic', 'underline', 'clear']]]
+            };
+            if ($('#cdesc').length) $('#cdesc').summernote(snConfig);
+            if ($('#disclaimer').length) $('#disclaimer').summernote(snConfig);
+        }
+
+        // DataTables (#example3)
+        if ($.fn.DataTable && $('#example3').length && !$.fn.DataTable.isDataTable('#example3')) {
+            $('#example3').DataTable({
+                deferRender: true,
+                language: {
+                    paginate: {
+                        next: '<i class="fa fa-angle-double-right" aria-hidden="true"></i>',
+                        previous: '<i class="fa fa-angle-double-left" aria-hidden="true"></i>'
+                    }
+                }
+            });
+        }
+    });
+
+})(window.jQuery);

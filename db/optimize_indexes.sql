@@ -1,20 +1,26 @@
--- Optimize Indexes for ClubGo Database
+-- Optimize Indexes for ClubGo Database (Admin Panel, Website & Mobile API)
 SET sql_mode='';
 
 -- Fix any legacy 0000-00-00 datetime values
 UPDATE tbl_event SET updated_at = CURRENT_TIMESTAMP WHERE updated_at IS NULL OR updated_at = '0000-00-00 00:00:00';
 ALTER TABLE tbl_event MODIFY COLUMN updated_at datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
 
--- tbl_user (105,000+ rows)
+-- tbl_user (95,000+ rows)
 ALTER TABLE `tbl_user` ADD INDEX `idx_user_mobile` (`mobile`);
 ALTER TABLE `tbl_user` ADD INDEX `idx_user_email` (`email`);
 ALTER TABLE `tbl_user` ADD INDEX `idx_user_code` (`code`);
 ALTER TABLE `tbl_user` ADD INDEX `idx_user_status_mobile` (`status`, `mobile`);
+ALTER TABLE `tbl_user` ADD INDEX `idx_user_refercode` (`refercode`);
+ALTER TABLE `tbl_user` ADD INDEX `idx_user_rdate` (`rdate`);
+ALTER TABLE `tbl_user` ADD INDEX `idx_user_name` (`name`(50));
 
 -- tbl_ticket
 ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_eid_uid` (`eid`, `uid`);
 ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_uid` (`uid`);
 ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_eid_type` (`eid`, `ticket_type`);
+ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_type_amt` (`ticket_type`, `total_amt`);
+ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_typeid` (`typeid`);
+ALTER TABLE `tbl_ticket` ADD INDEX `idx_ticket_created` (`created_at`);
 
 -- tbl_fav & tbl_fav_venue
 ALTER TABLE `tbl_fav` ADD INDEX `idx_fav_uid_eid` (`uid`, `eid`);
@@ -24,16 +30,29 @@ ALTER TABLE `tbl_fav_venue` ADD INDEX `idx_fav_venue_uid_vid` (`uid`, `vid`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_status_sdate` (`status`, `sdate`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_status_id` (`status`, `id`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_loc_id` (`loc_id`, `status`);
+ALTER TABLE `tbl_event` ADD INDEX `idx_event_evstatus_sdate` (`event_status`, `sdate`);
 
 -- tbl_type_price
 ALTER TABLE `tbl_type_price` ADD INDEX `idx_typeprice_eid_price` (`eid`, `price`);
 
--- Media & Meta tables
+-- Media, Menu & Meta tables
 ALTER TABLE `tbl_sponsore` ADD INDEX `idx_sponsore_eid_status` (`eid`, `status`);
 ALTER TABLE `tbl_gallery` ADD INDEX `idx_gallery_eid_status` (`eid`, `status`);
 ALTER TABLE `tbl_cover` ADD INDEX `idx_cover_eid_status` (`eid`, `status`);
+ALTER TABLE `tbl_menu` ADD INDEX `idx_menu_eid_status` (`eid`, `status`);
+ALTER TABLE `tbl_menu` ADD INDEX `idx_menu_cat` (`menu_cat_id`);
+ALTER TABLE `tbl_venue_gallery` ADD INDEX `idx_vgal_vid_status` (`vid`, `status`);
+ALTER TABLE `tbl_venue_menu` ADD INDEX `idx_vmenu_vid_status` (`vid`, `status`);
+ALTER TABLE `tbl_venue_menu` ADD INDEX `idx_vmenu_cat` (`menu_cat_id`);
 
--- OTP verification (21,000+ rows)
+-- Notifications, Wallet, Coupons, Packages, FAQ
+ALTER TABLE `tbl_notification` ADD INDEX `idx_notif_uid_id` (`uid`, `id`);
+ALTER TABLE `wallet_report` ADD INDEX `idx_wallet_uid_id` (`uid`, `id`);
+ALTER TABLE `tbl_coupon` ADD INDEX `idx_coupon_status_cdate` (`status`, `cdate`);
+ALTER TABLE `tbl_package_items` ADD INDEX `idx_pkgitem_pkg_status` (`package_id`, `status`);
+ALTER TABLE `tbl_faq` ADD INDEX `idx_faq_fid_status` (`fid`, `status`);
+
+-- OTP verification (10,000+ rows)
 ALTER TABLE `tbl_otp_verification` ADD INDEX `idx_otp_mobile` (`mobile`, `otp`);
 
 -- Venue status & city

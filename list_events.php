@@ -1,47 +1,8 @@
 <?php 
-// Optional: enable PHP error display while debugging
-// Turn off in production
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
 include 'include/top.php';
 include 'include/sidebar.php';
 
-// Debug mode: set to true to show SQL errors and queries
-$DEBUG = true;
-
-// Helper for running queries with optional debug output
-function run_query($conn, $sql, $debug = false) {
-    $res = $conn->query($sql);
-    if ($res === false) {
-        if ($debug) {
-            // die with useful debug info
-            die("<strong>MySQL error:</strong> " . htmlspecialchars($conn->error) 
-                . "<br><strong>SQL:</strong> " . htmlspecialchars($sql));
-        } else {
-            die("Database error. Please contact admin.");
-        }
-    }
-    return $res;
-}
-
-// Detect correct venue table name (tbl_veneu or tbl_veneu)
 $venue_table = 'tbl_veneu';
-$check1 = $event->query("SHOW TABLES LIKE 'tbl_veneu'");
-if (!$check1) {
-    if ($DEBUG) die("Error checking tables: " . htmlspecialchars($event->error));
-}
-if ($check1->num_rows === 0) {
-    $check2 = $event->query("SHOW TABLES LIKE 'tbl_veneu'");
-    if ($check2 && $check2->num_rows > 0) {
-        $venue_table = 'tbl_veneu';
-    } else {
-        // Neither table exists — keep 'tbl_veneu' but notify (if debug)
-        if ($DEBUG) {
-            die("Neither 'tbl_veneu' nor 'tbl_veneu' table found. Please verify your DB tables with SHOW TABLES;");
-        }
-    }
-}
 
 // Page size handling
 $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
@@ -49,9 +10,12 @@ $records_per_page = in_array($records_per_page, [10, 25, 50, 100]) ? $records_pe
 
 $today = date('Y-m-d');
 
-// Keep event_status synced with current date
-$event->query("UPDATE tbl_event SET event_status='Completed' WHERE sdate < '$today' AND event_status='Pending'");
-$event->query("UPDATE tbl_event SET event_status='Pending' WHERE sdate >= '$today' AND event_status='Completed'");
+// Sync event_status at most once every 5 minutes per session (avoids write locks on every page view)
+if (empty($_SESSION['_cg_ev_status_sync']) || (time() - (int)$_SESSION['_cg_ev_status_sync']) > 300) {
+    $event->query("UPDATE tbl_event SET event_status='Completed' WHERE event_status='Pending' AND sdate < '$today'");
+    $event->query("UPDATE tbl_event SET event_status='Pending' WHERE event_status='Completed' AND sdate >= '$today'");
+    $_SESSION['_cg_ev_status_sync'] = time();
+}
 
 // Search functionality
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
@@ -60,9 +24,8 @@ $search_params = '';
 
 if ($search !== '') {
     $search_escaped = $event->real_escape_string($search);
-    // use fully qualified names to avoid ambiguity
     $where_clauses[] = "(tbl_event.title LIKE '%$search_escaped%' 
-                            OR tbl_event.id LIKE '%$search_escaped%' 
+                            OR tbl_event.id = '" . (int)$search . "' 
                             OR tbl_event.event_status LIKE '%$search_escaped%' 
                             OR tbl_event.sdate LIKE '%$search_escaped%'
                             OR {$venue_table}.loc_title LIKE '%$search_escaped%')";
@@ -76,25 +39,24 @@ $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Get total number of records (with search)
-$total_query = "SELECT COUNT(*) as total 
-                FROM tbl_event 
-                LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id 
-                $search_condition";
-$total_stmt = run_query($event, $total_query, $DEBUG);
-$total_row = $total_stmt->fetch_assoc();
+// Fast total count (skip JOIN when no search active)
+if ($search === '') {
+    $total_row = $event->query("SELECT COUNT(id) as total FROM tbl_event")->fetch_assoc();
+} else {
+    $total_row = $event->query("SELECT COUNT(tbl_event.id) as total FROM tbl_event LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id $search_condition")->fetch_assoc();
+}
 $total_records = isset($total_row['total']) ? (int)$total_row['total'] : 0;
 $total_pages = ($total_records > 0) ? ceil($total_records / $records_per_page) : 0;
 
-// Main query with JOIN (direct table names)
-$main_query = "SELECT tbl_event.*, {$venue_table}.loc_title as venue_name 
+// Main query: select ONLY columns rendered in table (avoids loading large HTML description/disclaimer blobs)
+$main_query = "SELECT tbl_event.id, tbl_event.title, tbl_event.sdate, tbl_event.stime, tbl_event.etime, tbl_event.status, tbl_event.event_status, {$venue_table}.loc_title as venue_name 
                FROM tbl_event 
                LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id 
                $search_condition 
                ORDER BY tbl_event.id DESC 
                LIMIT " . (int)$records_per_page . " OFFSET " . (int)$offset;
 
-$city = run_query($event, $main_query, $DEBUG);
+$city = $event->query($main_query);
 $i = $offset;
 ?>
 
@@ -215,14 +177,6 @@ $i = $offset;
                                         <td><?php echo htmlspecialchars($row['venue_name']); ?></td>
                                         <td><?php echo htmlspecialchars($row['sdate']); ?></td>
                                         <td><?php echo date("g:i A", strtotime($row['stime'])) . '<br> TO <br>' . date("g:i A", strtotime($row['etime'])); ?></td>
-                                        <!-- <td>
-                                            <?php 
-                                            $tdata_q = "SELECT SUM(tlimit) as total_ticket FROM tbl_type_price WHERE eid=" . (int)$row['id'];
-                                            $tdata_res = $event->query($tdata_q);
-                                            $tdata = $tdata_res ? $tdata_res->fetch_assoc() : null;
-                                            echo empty($tdata['total_ticket']) ? '0 Tickets' : htmlspecialchars($tdata['total_ticket']) . ' Tickets';
-                                            ?>
-                                        </td> -->
                                         <?php if($row['status'] == 1) { ?>
                                             <td><a href="javascript:void(0)" class="badge badge-success drop" data-id="<?php echo $row['id'];?>" data-status="0" data-type="update_status" coll-type="event" title="Click to Unpublish">Publish</a></td>
                                         <?php } else { ?>
