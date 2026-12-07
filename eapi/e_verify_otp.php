@@ -1,63 +1,143 @@
 <?php
 require dirname(dirname(__FILE__)) . '/include/eventconfig.php';
+
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 require dirname(dirname(__FILE__)) . '/firebase/baseFile.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
 $data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    $data = $_POST;
+}
 
-if ($data['mobile'] == '' || $data['otp'] == '') {
-    $returnArr = array("ResponseCode" => "401", "Result" => "false", "ResponseMsg" => "Mobile and OTP are required!");
+$rawMobile = isset($data['mobile']) ? trim((string)$data['mobile']) : '';
+$cleanMobile = preg_replace('/[\s\-]+/', '', $rawMobile);
+if (preg_match('/^\+?91(\d{10})$/', $cleanMobile, $m)) {
+    $cleanMobile = $m[1];
+}
+
+$rawOtp = isset($data['otp']) ? preg_replace('/\s+/', '', (string)$data['otp']) : '';
+$rawDeviceToken = isset($data['device_token']) ? trim((string)$data['device_token']) : '';
+$rawDeviceType = isset($data['device_type']) ? trim((string)$data['device_type']) : '';
+$rawType = isset($data['type']) ? trim((string)$data['type']) : 'Login';
+
+if ($cleanMobile === '' || $rawOtp === '') {
+    $returnArr = array(
+        "ResponseCode" => "401",
+        "Result" => "false",
+        "ResponseMsg" => "Mobile and OTP are required!"
+    );
 } else {
-    $mobile = strip_tags(mysqli_real_escape_string($event, $data['mobile']));
-    $otp = strip_tags(mysqli_real_escape_string($event, $data['otp']));
-    $device_token = strip_tags(mysqli_real_escape_string($event, $data['device_token']));
-    $device_type = strip_tags(mysqli_real_escape_string($event, $data['device_type']));
-    $check = $event->query("SELECT * FROM tbl_otp_verification 
-        WHERE mobile = '" . $mobile . "' 
-        AND otp = '" . $otp . "' 
-        AND status = 0 
-        ORDER BY created_at DESC LIMIT 1");
+    $mobile = strip_tags(mysqli_real_escape_string($event, $cleanMobile));
+    $otp = strip_tags(mysqli_real_escape_string($event, $rawOtp));
+    $device_token = strip_tags(mysqli_real_escape_string($event, $rawDeviceToken));
+    $device_type = strip_tags(mysqli_real_escape_string($event, $rawDeviceType));
+    $type = $rawType !== '' ? $rawType : 'Login';
 
-    if ($check->num_rows != 0) {
-        $data = $check->fetch_assoc();
-        $createdTime = strtotime($data['created_at']);
-        $now = time();
-        $difference = $now - $createdTime;
-        // if ($difference <= 300) // 5 minutes
-        // {
-            // Valid OTP
-            $event->query("UPDATE tbl_otp_verification SET status = 1 WHERE id = '" . $data['id'] . "'");
-            $status = $event->query("select * from tbl_user where mobile='" . $mobile . "' and status = 1");
-            if ($status->num_rows != 0) {
+    $check = $event->query(
+        "SELECT id, otp, status, created_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_sec
+         FROM tbl_otp_verification
+         WHERE mobile = '" . $mobile . "'
+           AND otp = '" . $otp . "'
+           AND status = 0
+         ORDER BY id DESC
+         LIMIT 1"
+    );
 
-                if ($device_token != '' and $device_type != '') {
-                    $event->query("update tbl_user set device_token='" . $device_token . "', device_type='" . $device_type . "' where mobile='" . $mobile . "'");
+    if ($check && $check->num_rows > 0) {
+        $otpRow = $check->fetch_assoc();
+        $otpRowId = (int)$otpRow['id'];
+
+        if (strcasecmp($type, 'Reset') === 0) {
+            $userCheck = $event->query(
+                "SELECT id FROM tbl_user WHERE mobile = '" . $mobile . "' ORDER BY id ASC LIMIT 1"
+            );
+            if ($userCheck && $userCheck->num_rows > 0) {
+                $event->query("UPDATE tbl_otp_verification SET status = 1 WHERE id = " . $otpRowId);
+                $returnArr = array(
+                    "ResponseCode" => "200",
+                    "Result" => "true",
+                    "ResponseMsg" => "OTP verified successfully!"
+                );
+            } else {
+                $returnArr = array(
+                    "ResponseCode" => "401",
+                    "Result" => "false",
+                    "ResponseMsg" => "Mobile number not registered! Please sign up first."
+                );
+            }
+        } else {
+            // Validate active user BEFORE marking OTP as used (status = 1)
+            $activeUserRes = $event->query(
+                "SELECT * FROM tbl_user WHERE mobile = '" . $mobile . "' AND status = 1 ORDER BY id ASC LIMIT 1"
+            );
+
+            if ($activeUserRes && $activeUserRes->num_rows > 0) {
+                $user = $activeUserRes->fetch_assoc();
+                $userId = (int)$user['id'];
+
+                $event->query("UPDATE tbl_otp_verification SET status = 1 WHERE id = " . $otpRowId);
+
+                if ($device_token !== '' && $device_type !== '') {
+                    $event->query(
+                        "UPDATE tbl_user
+                         SET device_token = '" . $device_token . "', device_type = '" . $device_type . "'
+                         WHERE id = " . $userId
+                    );
                 }
 
-                $c = $event->query("select * from tbl_user where mobile='" . $mobile . "'  and status = 1");
-                $c = $c->fetch_assoc();
+                $freshUserRes = $event->query("SELECT * FROM tbl_user WHERE id = " . $userId . " LIMIT 1");
+                $c = ($freshUserRes && $freshUserRes->num_rows > 0) ? $freshUserRes->fetch_assoc() : $user;
 
-                $name = $c['name'];
-
+                $name = isset($c['name']) ? (string)$c['name'] : '';
                 $notification = [
                     'title' => 'Account Login',
                     'body' => ucfirst($name) . ", Welcome in ClubGo"
                 ];
-                if ($device_token != '' and $device_type != '') {
-                    sendNotificationBase($device_token, $notification);
+
+                if ($rawDeviceToken !== '' && $rawDeviceType !== '') {
+                    try {
+                        sendNotificationBase($rawDeviceToken, $notification);
+                    } catch (Throwable $e) {
+                        error_log('OTP login FCM notification error: ' . $e->getMessage());
+                    }
                 }
 
-
-                $returnArr = array("UserLogin" => $c, "ResponseCode" => "200", "Result" => "true", "ResponseMsg" => "Login successfully!");
+                $returnArr = array(
+                    "UserLogin" => $c,
+                    "ResponseCode" => "200",
+                    "Result" => "true",
+                    "ResponseMsg" => "Login successfully!"
+                );
             } else {
-                $returnArr = array("ResponseCode" => "401", "Result" => "false", "ResponseMsg" => "Your Status Deactivate!!!");
+                $anyUserRes = $event->query(
+                    "SELECT id, status FROM tbl_user WHERE mobile = '" . $mobile . "' ORDER BY id ASC LIMIT 1"
+                );
+                if ($anyUserRes && $anyUserRes->num_rows > 0) {
+                    $returnArr = array(
+                        "ResponseCode" => "401",
+                        "Result" => "false",
+                        "ResponseMsg" => "Your Status Deactivate!!!"
+                    );
+                } else {
+                    $returnArr = array(
+                        "ResponseCode" => "401",
+                        "Result" => "false",
+                        "ResponseMsg" => "Mobile number not registered! Please sign up first."
+                    );
+                }
             }
-            //$returnArr = array("ResponseCode"=>"200","Result"=>"true","ResponseMsg"=>"OTP Verified Successfully!");
-        // } else {
-        //     // Expired
-        //     $event->query("UPDATE tbl_otp_verification SET status = 2 WHERE id = '" . $data['id'] . "'");
-        //     $returnArr = array("ResponseCode" => "401", "Result" => "false", "ResponseMsg" => "OTP Expired!");
-        // }
+        }
     } else {
-        $returnArr = array("ResponseCode" => "401", "Result" => "false", "ResponseMsg" => "Invalid OTP or Already Verified!","res"=>$difference);
+        $returnArr = array(
+            "ResponseCode" => "401",
+            "Result" => "false",
+            "ResponseMsg" => "Invalid OTP or Already Verified!"
+        );
     }
 }
 
