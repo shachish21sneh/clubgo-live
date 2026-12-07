@@ -2,23 +2,68 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
-$pageTitle = 'Explore Events, DJ Nights & Parties - ' . ($set['webname'] ?? 'ClubGo');
-require_once 'includes/header.php';
-
-$currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-$searchQ = trim($_GET['q'] ?? '');
-$selectedCatId = isset($_GET['cat']) ? (int)$_GET['cat'] : 0;
-$dateFilter = $_GET['date'] ?? 'all';
-$isFree = isset($_GET['free']) && $_GET['free'] == '1';
-
-// Fetch Categories for sidebar/top filter
+// Load Active Categories first (needed for slug resolution & 301 SEO redirects)
 $categories = [];
+$catById = [];
+$catBySlug = [];
 $catQuery = $event->query("SELECT * FROM tbl_cat WHERE status=1 ORDER BY id ASC");
 if ($catQuery) {
     while ($cat = $catQuery->fetch_assoc()) {
+        $cSlug = cg_slugify($cat['title'], 'category');
+        $cat['slug'] = $cSlug;
         $categories[] = $cat;
+        $catById[(int)$cat['id']] = $cat;
+        $catBySlug[$cSlug] = $cat;
     }
 }
+
+$searchQ = trim($_GET['q'] ?? '');
+$selectedCatId = isset($_GET['cat']) ? (int)$_GET['cat'] : 0;
+$selectedCatSlug = trim((string)($_GET['cat_slug'] ?? ''));
+$selectedCatTitle = '';
+
+if ($selectedCatSlug !== '' && isset($catBySlug[strtolower($selectedCatSlug)])) {
+    $matchedCat = $catBySlug[strtolower($selectedCatSlug)];
+    $selectedCatId = (int)$matchedCat['id'];
+    $selectedCatSlug = $matchedCat['slug'];
+    $selectedCatTitle = $matchedCat['title'];
+} elseif ($selectedCatId > 0 && isset($catById[$selectedCatId])) {
+    $selectedCatSlug = $catById[$selectedCatId]['slug'];
+    $selectedCatTitle = $catById[$selectedCatId]['title'];
+} else {
+    $selectedCatId = 0;
+    $selectedCatSlug = '';
+}
+
+$dateFilter = $_GET['date'] ?? 'all';
+if (!in_array($dateFilter, ['all', 'today', 'tomorrow', 'weekend'], true)) {
+    $dateFilter = 'all';
+}
+$isFree = isset($_GET['free']) && $_GET['free'] == '1';
+
+// 301 Permanent SEO Redirect from legacy events.php?... URLs (e.g. events.php?free=1 -> /v2/offers, events.php?cat=5 -> /v2/events/category/techno)
+if (cg_is_legacy_php_request('events.php')) {
+    cg_redirect_301(cg_events_url($selectedCatSlug, $dateFilter, $isFree, $searchQ));
+}
+
+$webName = $set['webname'] ?? 'ClubGo';
+if ($selectedCatTitle !== '') {
+    $pageTitle = $selectedCatTitle . ' Events & Parties - ' . $webName;
+    $pageDescription = 'Book passes, VIP tables & guestlist for the best ' . $selectedCatTitle . ' events and nightlife parties on ' . $webName . '.';
+} elseif ($isFree) {
+    $pageTitle = 'Free Guestlist Passes & Nightlife Offers - ' . $webName;
+    $pageDescription = 'Explore free club entry, ladies night offers, and exclusive guestlist passes in your city with ' . $webName . '.';
+} elseif ($dateFilter !== 'all') {
+    $pageTitle = ucfirst($dateFilter) . "'s Parties & Nightlife Events - " . $webName;
+    $pageDescription = 'Discover ' . $dateFilter . "'s top DJ nights, live music, and club parties on " . $webName . '.';
+} else {
+    $pageTitle = 'Explore Events, DJ Nights & Parties - ' . $webName;
+    $pageDescription = 'Find top DJ nights, concerts, club guestlists, and live performances in your city on ' . $webName . '.';
+}
+$canonicalUrl = cg_absolute_url(cg_events_url($selectedCatSlug, $dateFilter, $isFree, ''));
+require_once 'includes/header.php';
+
+$currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 
 // Build SQL Query (Current & Future events only)
 $today = date('Y-m-d');
@@ -107,7 +152,19 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
     <div class="container">
         <!-- Page Header & Filter Bar -->
         <div style="margin-bottom: 28px;">
-            <h1 style="font-size: 28px; font-weight: 800; margin-bottom: 8px;">Explore All Events & Parties</h1>
+            <h1 style="font-size: 28px; font-weight: 800; margin-bottom: 8px;">
+                <?php
+                if ($selectedCatTitle !== '') {
+                    echo htmlspecialchars($selectedCatTitle) . ' Events & Parties';
+                } elseif ($isFree) {
+                    echo 'Offers & Free Guestlist Passes';
+                } elseif ($dateFilter !== 'all') {
+                    echo ucfirst($dateFilter) . "'s Events & Parties";
+                } else {
+                    echo 'Explore All Events & Parties';
+                }
+                ?>
+            </h1>
             <p style="color: var(--text-muted); font-size: 14px;">Find top DJ nights, concerts, club guestlists, and live performances in your city.</p>
         </div>
 
@@ -116,11 +173,11 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
             
             <!-- Category Pills Filter -->
             <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['cat' => 0])); ?>" class="badge <?php echo ($selectedCatId === 0) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
+                <a href="<?php echo htmlspecialchars(cg_events_url('', $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === 0) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
                     All Categories
                 </a>
                 <?php foreach ($categories as $cat): ?>
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['cat' => $cat['id']])); ?>" class="badge <?php echo ($selectedCatId === (int)$cat['id']) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
+                <a href="<?php echo htmlspecialchars(cg_events_url($cat['slug'], $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === (int)$cat['id']) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
                     <?php echo htmlspecialchars($cat['title']); ?>
                 </a>
                 <?php endforeach; ?>
@@ -128,16 +185,16 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
 
             <!-- Date & Free Fast Filters -->
             <div style="display: flex; gap: 8px; align-items: center;">
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['date' => 'today'])); ?>" class="btn btn-sm <?php echo ($dateFilter === 'today') ? 'btn-primary' : 'btn-secondary'; ?>">
+                <a href="<?php echo htmlspecialchars(cg_events_url($selectedCatSlug, $dateFilter === 'today' ? 'all' : 'today', $isFree, $searchQ)); ?>" class="btn btn-sm <?php echo ($dateFilter === 'today') ? 'btn-primary' : 'btn-secondary'; ?>">
                     Today
                 </a>
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['date' => 'tomorrow'])); ?>" class="btn btn-sm <?php echo ($dateFilter === 'tomorrow') ? 'btn-primary' : 'btn-secondary'; ?>">
+                <a href="<?php echo htmlspecialchars(cg_events_url($selectedCatSlug, $dateFilter === 'tomorrow' ? 'all' : 'tomorrow', $isFree, $searchQ)); ?>" class="btn btn-sm <?php echo ($dateFilter === 'tomorrow') ? 'btn-primary' : 'btn-secondary'; ?>">
                     Tomorrow
                 </a>
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['date' => 'weekend'])); ?>" class="btn btn-sm <?php echo ($dateFilter === 'weekend') ? 'btn-primary' : 'btn-secondary'; ?>">
+                <a href="<?php echo htmlspecialchars(cg_events_url($selectedCatSlug, $dateFilter === 'weekend' ? 'all' : 'weekend', $isFree, $searchQ)); ?>" class="btn btn-sm <?php echo ($dateFilter === 'weekend') ? 'btn-primary' : 'btn-secondary'; ?>">
                     Weekend
                 </a>
-                <a href="events.php?<?php echo http_build_query(array_merge($_GET, ['free' => ($isFree ? '0' : '1')])); ?>" class="btn btn-sm <?php echo $isFree ? 'btn-primary' : 'btn-secondary'; ?>" style="border-color: var(--success); color: <?php echo $isFree ? '#fff' : 'var(--success)'; ?>;">
+                <a href="<?php echo htmlspecialchars(cg_events_url($selectedCatSlug, $dateFilter, !$isFree, $searchQ)); ?>" class="btn btn-sm <?php echo $isFree ? 'btn-primary' : 'btn-secondary'; ?>" style="border-color: var(--success); color: <?php echo $isFree ? '#fff' : 'var(--success)'; ?>;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     Free / Guestlist
                 </a>
@@ -217,7 +274,7 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
             <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 16px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <h3 style="font-size:18px; margin-bottom:6px;">No events matched your search</h3>
             <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Try clearing filters or search for another club, artist, or music genre.</p>
-            <a href="events.php" class="btn btn-secondary">Reset All Filters</a>
+            <a href="events" class="btn btn-secondary">Reset All Filters</a>
         </div>
         <?php endif; ?>
     </div>

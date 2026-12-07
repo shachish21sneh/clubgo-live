@@ -1,7 +1,7 @@
 <?php
 /**
  * ClubGo SEO URL & Slug Helpers
- * Clean title-based URLs: /v2/venue/<venue-slug> and /v2/event/<event-slug>
+ * Clean title-based URLs across the entire website (no .php extensions or numeric IDs).
  */
 
 if (!function_exists('cg_slugify')) {
@@ -40,7 +40,25 @@ if (!function_exists('cg_absolute_url')) {
             || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
         $scheme = $isHttps ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'www.clubgo.in';
-        return $scheme . '://' . $host . cg_base_path() . ltrim($relativePath, '/');
+        return $scheme . '://' . $host . cg_base_path() . ltrim((string)$relativePath, '/');
+    }
+}
+
+if (!function_exists('cg_is_legacy_php_request')) {
+    function cg_is_legacy_php_request($phpFilename) {
+        if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+            return false;
+        }
+        $reqPath = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        return (bool)preg_match('#/' . preg_quote($phpFilename, '#') . '$#i', $reqPath);
+    }
+}
+
+if (!function_exists('cg_redirect_301')) {
+    function cg_redirect_301($relativePath = '') {
+        header('HTTP/1.1 301 Moved Permanently');
+        header('Location: ' . cg_absolute_url($relativePath));
+        exit;
     }
 }
 
@@ -88,7 +106,7 @@ if (!function_exists('cg_venue_url')) {
                 return 'venue_detail.php?id=' . (int)$venue['loc_id'];
             }
         }
-        return 'venues.php';
+        return 'venues';
     }
 }
 
@@ -106,6 +124,95 @@ if (!function_exists('cg_event_url')) {
                 return 'event_detail.php?id=' . (int)$ev['id'];
             }
         }
-        return 'events.php';
+        return 'events';
+    }
+}
+
+if (!function_exists('cg_book_url')) {
+    function cg_book_url($ev) {
+        if (is_array($ev)) {
+            $slug = trim((string)($ev['slug'] ?? ''));
+            if ($slug === '' && !empty($ev['title'])) {
+                $slug = cg_slugify($ev['title'], 'event');
+            }
+            if ($slug !== '') {
+                return 'book/' . rawurlencode($slug);
+            }
+            if (!empty($ev['id'])) {
+                return 'book_ticket.php?eid=' . (int)$ev['id'];
+            }
+        }
+        return 'events';
+    }
+}
+
+if (!function_exists('cg_category_url')) {
+    function cg_category_url($cat) {
+        $title = is_array($cat) ? ($cat['title'] ?? '') : (string)$cat;
+        $slug = cg_slugify($title, '');
+        return $slug !== '' ? ('events/category/' . rawurlencode($slug)) : 'events';
+    }
+}
+
+if (!function_exists('cg_events_url')) {
+    function cg_events_url($catSlug = '', $date = 'all', $isFree = false, $searchQ = '') {
+        $catSlug = trim((string)$catSlug);
+        $date = trim((string)$date);
+        $searchQ = trim((string)$searchQ);
+        $q = [];
+
+        if ($catSlug !== '') {
+            $path = 'events/category/' . rawurlencode($catSlug);
+            if (in_array($date, ['today', 'tomorrow', 'weekend'], true)) {
+                $q['date'] = $date;
+            }
+            if ($isFree) {
+                $q['free'] = '1';
+            }
+        } elseif ($isFree && !in_array($date, ['today', 'tomorrow', 'weekend'], true) && $searchQ === '') {
+            return 'offers';
+        } elseif (in_array($date, ['today', 'tomorrow', 'weekend'], true)) {
+            $path = 'events/' . $date;
+            if ($isFree) {
+                $q['free'] = '1';
+            }
+        } else {
+            $path = $isFree ? 'offers' : 'events';
+        }
+
+        if ($searchQ !== '') {
+            $q['q'] = $searchQ;
+        }
+        return !empty($q) ? ($path . '?' . http_build_query($q)) : $path;
+    }
+}
+
+if (!function_exists('cg_venues_url')) {
+    function cg_venues_url($vcatSlug = '', $cityId = 0, $searchQ = '') {
+        $vcatSlug = trim((string)$vcatSlug);
+        $searchQ = trim((string)$searchQ);
+        $path = $vcatSlug !== '' ? ('venues/' . rawurlencode($vcatSlug)) : 'venues';
+        $q = [];
+        if ((int)$cityId > 0) {
+            $q['city'] = (int)$cityId;
+        }
+        if ($searchQ !== '') {
+            $q['q'] = $searchQ;
+        }
+        return !empty($q) ? ($path . '?' . http_build_query($q)) : $path;
+    }
+}
+
+if (!function_exists('cg_page_url')) {
+    function cg_page_url($page) {
+        $title = is_array($page) ? ($page['title'] ?? '') : (string)$page;
+        $slug = cg_slugify($title, 'info');
+        return 'page/' . rawurlencode($slug);
+    }
+}
+
+if (!function_exists('cg_ticket_url')) {
+    function cg_ticket_url($tid, $confirmed = false) {
+        return 'ticket/' . (int)$tid . ($confirmed ? '?confirmed=1' : '');
     }
 }

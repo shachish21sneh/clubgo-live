@@ -4,8 +4,11 @@ require_once 'include/eventmania.php';
 
 $tid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($tid <= 0) {
-    header("Location: my_tickets.php");
+    header('Location: ' . cg_base_path() . 'my-tickets');
     exit;
+}
+if (cg_is_legacy_php_request('ticket_view.php')) {
+    cg_redirect_301(cg_ticket_url($tid, isset($_GET['confirmed']) && $_GET['confirmed'] == '1'));
 }
 
 $tQuery = $event->query("SELECT t.*, e.title as event_title, e.slug as event_slug, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time
@@ -16,7 +19,7 @@ $tQuery = $event->query("SELECT t.*, e.title as event_title, e.slug as event_slu
                          WHERE t.id = $tid LIMIT 1");
 
 if (!$tQuery || $tQuery->num_rows === 0) {
-    header("Location: my_tickets.php");
+    header('Location: ' . cg_base_path() . 'my-tickets');
     exit;
 }
 
@@ -83,7 +86,7 @@ $qrPayload = json_encode([
         
         <!-- Top Actions Bar -->
         <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; max-width:560px; margin:0 auto 18px;">
-            <a href="my_tickets.php" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
+            <a href="my-tickets" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 My Bookings
             </a>
@@ -240,7 +243,7 @@ $qrPayload = json_encode([
 
             <!-- Bottom Actions below Ticket Card -->
             <div class="no-print" style="display:flex; flex-wrap:wrap; gap:12px; margin-top:20px;">
-                <a href="my_tickets.php" class="btn btn-outline" style="flex:1; min-width:140px;">My Bookings</a>
+                <a href="my-tickets" class="btn btn-outline" style="flex:1; min-width:140px;">My Bookings</a>
                 <?php if ($isOwner && !$isCancelled && !$isCompleted): ?>
                 <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px; color:var(--danger); border-color:var(--danger);" onclick="openModal('cancelSingleTicketModal')">
                     Cancel Booking

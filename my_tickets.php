@@ -2,7 +2,13 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+if (cg_is_legacy_php_request('my_tickets.php')) {
+    $tabParam = isset($_GET['tab']) ? ('?tab=' . urlencode($_GET['tab'])) : '';
+    cg_redirect_301('my-tickets' . $tabParam);
+}
+
 $pageTitle = 'My Tickets & Bookings - ' . ($set['webname'] ?? 'ClubGo');
+$canonicalUrl = cg_absolute_url('my-tickets');
 require_once 'includes/header.php';
 
 $currency = $set['currency'] ?? '₹';
@@ -54,7 +60,7 @@ function renderTicketCard($t, $tabKind, $currency) {
     ?>
     <div class="cg-ticket-list-card">
         <div class="cg-ticket-list-top">
-            <a href="ticket_view.php?id=<?php echo (int)$t['id']; ?>" class="cg-ticket-thumb">
+            <a href="ticket/<?php echo (int)$t['id']; ?>" class="cg-ticket-thumb">
                 <img src="<?php echo htmlspecialchars(get_image_url($passImg)); ?>" alt="<?php echo htmlspecialchars($t['event_title'] ?? 'Event'); ?>">
             </a>
             <div class="cg-ticket-list-info">
@@ -64,7 +70,7 @@ function renderTicketCard($t, $tabKind, $currency) {
                             <?php echo $tabKind === 'cancelled' ? 'Cancelled' : ($tabKind === 'completed' ? 'Completed' : 'Confirmed'); ?>
                         </span>
                         <h3 style="font-size:17px; font-weight:800; margin-bottom:4px; line-height:1.3;">
-                            <a href="ticket_view.php?id=<?php echo (int)$t['id']; ?>"><?php echo htmlspecialchars($t['event_title'] ?: 'ClubGo Event'); ?></a>
+                            <a href="ticket/<?php echo (int)$t['id']; ?>"><?php echo htmlspecialchars($t['event_title'] ?: 'ClubGo Event'); ?></a>
                         </h3>
                     </div>
                     <div style="text-align:right;">
@@ -106,7 +112,7 @@ function renderTicketCard($t, $tabKind, $currency) {
                 <button type="button" class="btn btn-outline btn-sm btn-pill" style="flex:1;" onclick="openCancelModal(<?php echo (int)$t['id']; ?>)">
                     Cancel Booking
                 </button>
-                <a href="ticket_view.php?id=<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
+                <a href="ticket/<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
                     View E-Ticket
                 </a>
             <?php elseif ($tabKind === 'completed'): ?>
@@ -115,11 +121,11 @@ function renderTicketCard($t, $tabKind, $currency) {
                     Review
                 </button>
                 <?php endif; ?>
-                <a href="ticket_view.php?id=<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
+                <a href="ticket/<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
                     View E-Ticket
                 </a>
             <?php else: ?>
-                <a href="ticket_view.php?id=<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1; max-width:260px; margin:0 auto;">
+                <a href="ticket/<?php echo (int)$t['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1; max-width:260px; margin:0 auto;">
                     View E-Ticket
                 </a>
             <?php endif; ?>
@@ -137,7 +143,7 @@ function renderTicketCard($t, $tabKind, $currency) {
                 <span class="section-tag">My Bookings</span>
                 <h1 class="section-title">Tickets</h1>
             </div>
-            <a href="events.php" class="btn btn-primary btn-sm btn-pill">Book New Event</a>
+            <a href="events" class="btn btn-primary btn-sm btn-pill">Book New Event</a>
         </div>
 
         <?php if ($uid <= 0): ?>
@@ -173,7 +179,7 @@ function renderTicketCard($t, $tabKind, $currency) {
                             <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 14px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
                             <h3 style="font-size:18px; margin-bottom:6px;">Looks like you haven't booked yet</h3>
                             <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Explore upcoming parties, club nights, and guestlist passes.</p>
-                            <a href="events.php" class="btn btn-primary">Explore Events</a>
+                            <a href="events" class="btn btn-primary">Explore Events</a>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -352,7 +358,7 @@ function confirmCancelBooking() {
     .then(r => r.json())
     .then(res => {
         if (res.status === 'success') {
-            window.location.href = 'my_tickets.php?tab=cancelled';
+            window.location.href = 'my-tickets?tab=cancelled';
         } else {
             btn.disabled = false;
             btn.innerText = 'Confirm';
@@ -402,7 +408,7 @@ function submitTicketReview() {
     .then(r => r.json())
     .then(res => {
         if (res.status === 'success') {
-            window.location.href = 'my_tickets.php?tab=completed';
+            window.location.href = 'my-tickets?tab=completed';
         } else {
             btn.disabled = false;
             btn.innerText = 'Submit';

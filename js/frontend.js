@@ -2,14 +2,20 @@
  * ClubGo Frontend Interactive JavaScript
  */
 document.addEventListener('DOMContentLoaded', () => {
-  // Mobile Nav Active State (supports clean SEO /venue/<slug> and /event/<slug> URLs)
-  const fullPath = window.location.pathname;
-  let currentPath = fullPath.split('/').pop() || 'index.php';
-  if (fullPath.includes('/venue/')) currentPath = 'venues.php';
-  else if (fullPath.includes('/event/')) currentPath = 'events.php';
-  document.querySelectorAll('.bottom-nav-item, .nav-link').forEach(link => {
-    const href = link.getAttribute('href');
-    if (href && (href === currentPath || (currentPath === '' && href === 'index.php'))) {
+  // Active Nav Highlighting (supports clean SEO routes: /, /events, /offers, /venues, /saved, /my-tickets, etc.)
+  const fullPath = window.location.pathname.replace(/\/+$/, '');
+  const lastSeg = fullPath.split('/').pop() || '';
+  let activeNav = 'home';
+  if (fullPath.includes('/offers')) activeNav = 'offers';
+  else if (fullPath.includes('/events') || fullPath.includes('/event/') || fullPath.includes('/book/')) activeNav = 'events';
+  else if (fullPath.includes('/venues') || fullPath.includes('/venue/')) activeNav = 'venues';
+  else if (fullPath.includes('/saved') || lastSeg === 'bookmarks.php') activeNav = 'saved';
+  else if (fullPath.includes('/my-tickets') || fullPath.includes('/ticket/') || lastSeg === 'my_tickets.php') activeNav = 'tickets';
+  else if (lastSeg === 'events.php') activeNav = window.location.search.includes('free=1') ? 'offers' : 'events';
+  else if (lastSeg === 'venues.php') activeNav = 'venues';
+
+  document.querySelectorAll('.bottom-nav-item[data-nav], .nav-link[data-nav]').forEach(link => {
+    if (link.dataset.nav === activeNav) {
       link.classList.add('active');
     }
   });

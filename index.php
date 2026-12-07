@@ -2,7 +2,18 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+// 301 SEO Redirects: index.php?cat=5 -> /v2/events/category/<slug>, index.php -> /v2/
+if (isset($_GET['cat']) && (int)$_GET['cat'] > 0) {
+    $catRow = $event->query("SELECT id, title FROM tbl_cat WHERE id=" . (int)$_GET['cat'] . " AND status=1 LIMIT 1")->fetch_assoc();
+    cg_redirect_301($catRow ? cg_category_url($catRow) : 'events');
+}
+if (cg_is_legacy_php_request('index.php') && empty($_GET)) {
+    cg_redirect_301('');
+}
+
 $pageTitle = ($set['webname'] ?? 'ClubGo') . ' - Explore Parties, Clubs & Nightlife Events';
+$pageDescription = 'Discover and book the best parties, DJ nights, live music, club passes, free guestlists, and nightlife venues in your city with ClubGo.';
+$canonicalUrl = cg_absolute_url('');
 require_once 'includes/header.php';
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -171,12 +182,12 @@ if ($venuesResult) {
     <section class="category-section">
         <div class="container">
             <div class="category-scroll">
-                <a href="index.php" class="category-chip <?php echo ($selectedCatId === 0) ? 'active' : ''; ?>">
+                <a href="events" class="category-chip <?php echo ($selectedCatId === 0) ? 'active' : ''; ?>">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                     <span>All Events</span>
                 </a>
                 <?php foreach ($categories as $cat): ?>
-                <a href="index.php?cat=<?php echo $cat['id']; ?>" class="category-chip <?php echo ($selectedCatId === (int)$cat['id']) ? 'active' : ''; ?>">
+                <a href="<?php echo htmlspecialchars(cg_category_url($cat)); ?>" class="category-chip <?php echo ($selectedCatId === (int)$cat['id']) ? 'active' : ''; ?>">
                     <?php if (!empty($cat['img'])): ?>
                         <img src="<?php echo htmlspecialchars(get_image_url($cat['img'])); ?>" alt="<?php echo htmlspecialchars($cat['title']); ?>">
                     <?php endif; ?>
@@ -195,7 +206,7 @@ if ($venuesResult) {
                     <span class="section-tag">Happening in <?php echo htmlspecialchars($selectedCityName); ?></span>
                     <h2 class="section-title">Upcoming Nightlife & Events</h2>
                 </div>
-                <a href="events.php" class="section-link">
+                <a href="events" class="section-link">
                     <span>See All Events</span>
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>
@@ -273,7 +284,7 @@ if ($venuesResult) {
                 <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 16px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <h3 style="font-size:18px; margin-bottom:6px;">No events found in this category</h3>
                 <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Try selecting another category or explore all parties happening in your city.</p>
-                <a href="index.php" class="btn btn-secondary">View All Events</a>
+                <a href="events" class="btn btn-secondary">View All Events</a>
             </div>
             <?php endif; ?>
         </div>
@@ -289,7 +300,7 @@ if ($venuesResult) {
                     <p class="promo-subtitle">Share your referral link with friends. When they register and book their first event pass, both of you earn instant wallet cashback for free drinks & passes.</p>
                 </div>
                 <div class="promo-actions">
-                    <a href="wallet.php" class="btn btn-primary btn-lg" style="background:#fff; color:var(--primary); box-shadow:0 6px 20px rgba(0,0,0,0.15);">
+                    <a href="wallet" class="btn btn-primary btn-lg" style="background:#fff; color:var(--primary); box-shadow:0 6px 20px rgba(0,0,0,0.15);">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
                         Invite Friends Now
                     </a>
@@ -307,7 +318,7 @@ if ($venuesResult) {
                     <span class="section-tag">Premium Destinations</span>
                     <h2 class="section-title">Popular Clubs & Lounges</h2>
                 </div>
-                <a href="venues.php" class="section-link">
+                <a href="venues" class="section-link">
                     <span>Explore All Clubs</span>
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>

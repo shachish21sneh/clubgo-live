@@ -60,7 +60,7 @@ if (!empty($_SESSION['user_id'])) {
         <div class="container header-container">
             <!-- Left: Brand Logo & Location -->
             <div class="header-left">
-                <a href="index.php" class="brand-logo" id="siteLogo">
+                <a href="./" class="brand-logo" id="siteLogo">
                     <img src="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/logo-red.svg')); ?>" alt="ClubGo">
                     <span style="display:none; font-weight:800; letter-spacing:-0.5px;">Club<span style="color:var(--primary);">Go</span></span>
                 </a>
@@ -83,15 +83,15 @@ if (!empty($_SESSION['user_id'])) {
             <!-- Right: Nav Links & User Actions -->
             <div class="header-right">
                 <nav class="nav-links">
-                    <a href="index.php" class="nav-link">Home</a>
-                    <a href="events.php" class="nav-link">Explore Events</a>
-                    <a href="venues.php" class="nav-link">Clubs & Venues</a>
-                    <a href="events.php?free=1" class="nav-link">Offers & Guestlist</a>
+                    <a href="./" class="nav-link" data-nav="home">Home</a>
+                    <a href="events" class="nav-link" data-nav="events">Explore Events</a>
+                    <a href="venues" class="nav-link" data-nav="venues">Clubs & Venues</a>
+                    <a href="offers" class="nav-link" data-nav="offers">Offers & Guestlist</a>
                 </nav>
 
                 <?php if ($loggedInUser): ?>
                     <!-- Wallet Pill -->
-                    <a href="wallet.php" class="wallet-badge-btn" title="Your ClubGo Wallet">
+                    <a href="wallet" class="wallet-badge-btn" title="Your ClubGo Wallet">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                         <span>₹ <?php echo number_format($loggedInUser['wallet'] ?? 0); ?></span>
                     </a>
@@ -110,19 +110,19 @@ if (!empty($_SESSION['user_id'])) {
                                 <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($loggedInUser['name']); ?></div>
                                 <div style="font-size:12px; color:var(--text-muted);"><?php echo htmlspecialchars($loggedInUser['mobile']); ?></div>
                             </div>
-                            <a href="my_tickets.php" class="user-menu-item">
+                            <a href="my-tickets" class="user-menu-item">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
                                 My Bookings / Passes
                             </a>
-                            <a href="wallet.php" class="user-menu-item">
+                            <a href="wallet" class="user-menu-item">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                                 ClubGo Wallet
                             </a>
-                            <a href="bookmarks.php" class="user-menu-item">
+                            <a href="saved" class="user-menu-item">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
                                 Saved Events
                             </a>
-                            <a href="user_profile.php" class="user-menu-item">
+                            <a href="profile" class="user-menu-item">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                                 Profile Settings
                             </a>

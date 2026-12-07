@@ -8,15 +8,15 @@
 <footer>
     <div class="container foot">
       <nav class="foot-links">
-        <a href="index.php">Home</a>
+        <a href="./">Home</a>
         <span>•</span>
-        <a href="page.php?slug=about-us">About Us</a>
+        <a href="page/contact-us">Contact Us</a>
         <span>•</span>
-        <a href="page.php?slug=contact-us">Contact Us</a>
+        <a href="page/terms-and-conditions">Terms and Conditions</a>
         <span>•</span>
-        <a href="page.php?slug=terms-and-conditions">Terms and Conditions</a>
+        <a href="page/privacy-policy">Privacy Policy</a>
         <span>•</span>
-        <a href="page.php?slug=privacy-policy">Privacy Policy</a>
+        <a href="page/help">Help</a>
       </nav>
       <div class="copyright">© <?php echo date('Y'); ?> ClubGo. All rights reserved.</div>
     </div>

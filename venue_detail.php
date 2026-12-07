@@ -35,7 +35,7 @@ if ($reqSlug !== '') {
 }
 
 if (!$venue) {
-    header('Location: ' . cg_base_path() . 'venues.php');
+    header('Location: ' . cg_base_path() . 'venues');
     exit;
 }
 
@@ -185,7 +185,7 @@ if (!empty($venue['loc_similer_venue'])) {
     <div class="container">
         
         <div style="margin-bottom: 20px;">
-            <a href="venues.php" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
+            <a href="venues" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 Back to Venues
             </a>
@@ -414,7 +414,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                             RSVP
                                         </button>
                                     <?php else: ?>
-                                        <a href="book_ticket.php?eid=<?php echo (int)$vev['id']; ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
+                                        <a href="<?php echo htmlspecialchars(cg_book_url($vev)); ?>" class="btn btn-primary btn-sm btn-pill" style="flex:1;">
                                             Buy Ticket
                                         </a>
                                     <?php endif; ?>
@@ -429,7 +429,7 @@ if (!empty($venue['loc_similer_venue'])) {
                     <?php else: ?>
                     <div class="detail-info-card" style="text-align:center; padding:32px 20px;">
                         <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">No upcoming public events currently scheduled for this venue.</p>
-                        <a href="events.php" class="btn btn-primary btn-sm btn-pill">Explore Upcoming Parties</a>
+                        <a href="events" class="btn btn-primary btn-sm btn-pill">Explore Upcoming Parties</a>
                     </div>
                     <?php endif; ?>
                 </div>
@@ -496,7 +496,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                         RSVP Now
                                     </button>
                                 <?php else: ?>
-                                    <a href="book_ticket.php?eid=<?php echo (int)$se['id']; ?>" class="btn btn-primary btn-sm w-100">
+                                    <a href="<?php echo htmlspecialchars(cg_book_url($se)); ?>" class="btn btn-primary btn-sm w-100">
                                         Buy Ticket
                                     </a>
                                 <?php endif; ?>
@@ -511,7 +511,7 @@ if (!empty($venue['loc_similer_venue'])) {
                             <div><strong>Cuisines:</strong> <?php echo htmlspecialchars(implode(', ', array_slice($cuisinesList, 0, 4))); ?></div>
                             <?php endif; ?>
                         </div>
-                        <a href="events.php" class="btn btn-primary btn-lg w-100">
+                        <a href="events" class="btn btn-primary btn-lg w-100">
                             Explore All Upcoming Parties
                         </a>
                     <?php endif; ?>

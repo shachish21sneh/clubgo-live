@@ -2,20 +2,44 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+$reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
 $eid = isset($_GET['eid']) ? (int)$_GET['eid'] : 0;
-if ($eid <= 0) {
-    header("Location: events.php");
+$ev = null;
+
+if ($reqSlug !== '') {
+    $escSlug = $event->real_escape_string($reqSlug);
+    $evQuery = @$event->query("SELECT * FROM tbl_event WHERE slug='$escSlug' AND status=1 LIMIT 1");
+    if ($evQuery && $evQuery->num_rows > 0) {
+        $ev = $evQuery->fetch_assoc();
+    } else {
+        $allEv = $event->query("SELECT * FROM tbl_event WHERE status=1 ORDER BY id DESC");
+        if ($allEv) {
+            while ($row = $allEv->fetch_assoc()) {
+                if (cg_slugify($row['title'], 'event') === strtolower($reqSlug)) {
+                    $ev = $row;
+                    break;
+                }
+            }
+        }
+    }
+} elseif ($eid > 0) {
+    $evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1 LIMIT 1");
+    if ($evQuery && $evQuery->num_rows > 0) {
+        $ev = $evQuery->fetch_assoc();
+        if (cg_is_legacy_php_request('book_ticket.php')) {
+            cg_redirect_301(cg_book_url($ev));
+        }
+    }
+}
+
+if (!$ev) {
+    header('Location: ' . cg_base_path() . 'events');
     exit;
 }
 
-$evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1 LIMIT 1");
-if (!$evQuery || $evQuery->num_rows === 0) {
-    header("Location: events.php");
-    exit;
-}
-
-$ev = $evQuery->fetch_assoc();
+$eid = (int)$ev['id'];
 $pageTitle = 'Book Tickets - ' . $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo');
+$canonicalUrl = cg_absolute_url(cg_book_url($ev));
 require_once 'includes/header.php';
 
 $currency = $set['currency'] ?? '₹';
@@ -172,7 +196,7 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
             <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 14px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
             <h2 style="font-size:20px; font-weight:800; margin-bottom:8px;">No Tickets Available</h2>
             <p style="font-size:14px; color:var(--text-muted); margin-bottom:20px;">Tickets for this event haven't been released yet or are currently sold out.</p>
-            <a href="events.php" class="btn btn-primary">Explore Other Events</a>
+            <a href="events" class="btn btn-primary">Explore Other Events</a>
         </div>
 
         <?php else: ?>
@@ -1111,7 +1135,7 @@ function submitFinalBooking() {
     .then(r => r.json())
     .then(res => {
         if (res.status === 'success' && res.order_id) {
-            window.location.href = 'ticket_view.php?id=' + res.order_id + '&confirmed=1';
+            window.location.href = 'ticket/' + res.order_id + '?confirmed=1';
         } else {
             btn.disabled = false;
             btn.innerText = 'CONTINUE & CONFIRM BOOKING';

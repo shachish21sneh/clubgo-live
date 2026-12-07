@@ -2,14 +2,59 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
-$pid = isset($_GET['id']) ? (int)$_GET['id'] : 1;
-$pQuery = $event->query("SELECT * FROM tbl_page WHERE id=$pid AND status=1");
-if (!$pQuery || $pQuery->num_rows === 0) {
-    $pQuery = $event->query("SELECT * FROM tbl_page WHERE status=1 LIMIT 1");
+$reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
+$pid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$pageData = null;
+
+$allPages = [];
+$pRes = $event->query("SELECT * FROM tbl_page WHERE status=1 ORDER BY id ASC");
+if ($pRes) {
+    while ($row = $pRes->fetch_assoc()) {
+        $row['slug'] = cg_slugify($row['title'], 'page');
+        $allPages[] = $row;
+    }
 }
 
-$pageData = $pQuery->fetch_assoc();
-$pageTitle = ($pageData['title'] ?? 'Information') . ' - ' . ($set['webname'] ?? 'ClubGo');
+if ($reqSlug !== '') {
+    $normSlug = strtolower(cg_slugify($reqSlug, ''));
+    foreach ($allPages as $p) {
+        if ($p['slug'] === $normSlug) {
+            $pageData = $p;
+            break;
+        }
+    }
+    // Helpful alias matching (e.g. help-and-faqs -> help, support -> contact-us)
+    if (!$pageData) {
+        foreach ($allPages as $p) {
+            if (strpos($normSlug, $p['slug']) !== false || strpos($p['slug'], $normSlug) !== false) {
+                $pageData = $p;
+                break;
+            }
+        }
+    }
+} elseif ($pid > 0) {
+    foreach ($allPages as $p) {
+        if ((int)$p['id'] === $pid) {
+            $pageData = $p;
+            break;
+        }
+    }
+}
+
+if (!$pageData && !empty($allPages)) {
+    $pageData = $allPages[0];
+}
+
+// 301 Permanent SEO Redirect from legacy page.php?id=... or page.php?slug=... -> /v2/page/<slug>
+if ($pageData && cg_is_legacy_php_request('page.php')) {
+    cg_redirect_301(cg_page_url($pageData));
+}
+
+$cleanTitle = trim((string)($pageData['title'] ?? 'Information'));
+$pageTitle = $cleanTitle . ' - ' . ($set['webname'] ?? 'ClubGo');
+$plainDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($pageData['description'] ?? ''))));
+$pageDescription = $plainDesc !== '' ? mb_substr($plainDesc, 0, 155) : ($cleanTitle . ' on ' . ($set['webname'] ?? 'ClubGo'));
+$canonicalUrl = $pageData ? cg_absolute_url(cg_page_url($pageData)) : cg_absolute_url('');
 require_once 'includes/header.php';
 ?>
 
@@ -17,7 +62,7 @@ require_once 'includes/header.php';
     <div class="container" style="max-width:850px;">
         <div class="detail-info-card">
             <h1 style="font-size:26px; font-weight:800; margin-bottom:20px; border-bottom:1px solid var(--border-light); padding-bottom:16px;">
-                <?php echo htmlspecialchars($pageData['title'] ?? 'Information'); ?>
+                <?php echo htmlspecialchars($cleanTitle); ?>
             </h1>
 
             <div style="font-size:15px; color:var(--text-secondary); line-height:1.8;">

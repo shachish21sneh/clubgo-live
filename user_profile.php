@@ -2,9 +2,13 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+if (cg_is_legacy_php_request('user_profile.php')) {
+    cg_redirect_301('profile');
+}
+
 $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 if ($uid <= 0) {
-    header("Location: index.php");
+    header('Location: ' . cg_base_path());
     exit;
 }
 
@@ -40,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $user = $event->query("SELECT * FROM tbl_user WHERE id=$uid")->fetch_assoc();
 $pageTitle = 'Profile Settings - ' . ($set['webname'] ?? 'ClubGo');
+$canonicalUrl = cg_absolute_url('profile');
 require_once 'includes/header.php';
 ?>
 

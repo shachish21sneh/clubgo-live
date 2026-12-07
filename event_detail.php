@@ -34,7 +34,7 @@ if ($reqSlug !== '') {
 }
 
 if (!$ev) {
-    header('Location: ' . cg_base_path() . 'events.php');
+    header('Location: ' . cg_base_path() . 'events');
     exit;
 }
 
@@ -188,7 +188,7 @@ if (!empty($ev['similer_event'])) {
         
         <!-- Breadcrumb / Back Link -->
         <div style="margin-bottom: 20px;">
-            <a href="events.php" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
+            <a href="events" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 Back to Events
             </a>
@@ -515,7 +515,7 @@ if (!empty($ev['similer_event'])) {
                         </div>
 
                         <?php if (!empty($ticketTypes)): ?>
-                        <a href="book_ticket.php?eid=<?php echo $eid; ?>" class="btn btn-primary btn-lg w-100" style="margin-top:4px;">
+                        <a href="<?php echo htmlspecialchars(cg_book_url($ev)); ?>" class="btn btn-primary btn-lg w-100" style="margin-top:4px;">
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
                             BUY TICKET
                         </a>

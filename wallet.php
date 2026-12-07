@@ -2,7 +2,12 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+if (cg_is_legacy_php_request('wallet.php')) {
+    cg_redirect_301('wallet');
+}
+
 $pageTitle = 'ClubGo Wallet & Cashbacks - ' . ($set['webname'] ?? 'ClubGo');
+$canonicalUrl = cg_absolute_url('wallet');
 require_once 'includes/header.php';
 
 $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;

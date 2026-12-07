@@ -2,7 +2,12 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+if (cg_is_legacy_php_request('bookmarks.php')) {
+    cg_redirect_301('saved');
+}
+
 $pageTitle = 'Saved Events & Favorites - ' . ($set['webname'] ?? 'ClubGo');
+$canonicalUrl = cg_absolute_url('saved');
 require_once 'includes/header.php';
 
 $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -115,7 +120,7 @@ if ($uid > 0) {
                 <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 16px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
                 <h3 style="font-size:18px; margin-bottom:6px;">No saved events yet</h3>
                 <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Click the heart icon on any party or club card to save it for later.</p>
-                <a href="events.php" class="btn btn-primary">Discover Events</a>
+                <a href="events" class="btn btn-primary">Discover Events</a>
             </div>
             <?php endif; ?>
 

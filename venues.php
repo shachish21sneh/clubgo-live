@@ -2,22 +2,56 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
-$pageTitle = 'Top Nightclubs, Lounges & Party Venues - ' . ($set['webname'] ?? 'ClubGo');
-require_once 'includes/header.php';
-
-$currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-$selectedCity = isset($_GET['city']) ? (int)$_GET['city'] : $selectedCityId;
-$selectedVCat = isset($_GET['vcat']) ? (int)$_GET['vcat'] : 0;
-$searchQ = trim($_GET['q'] ?? '');
-
-// Fetch Venue Categories (mirrors eapi/e_venue_cat.php & ExploreVenuePage.dart)
+// Fetch Venue Categories first (for slug resolution & 301 SEO redirects)
 $venueCats = [];
+$vcatById = [];
+$vcatBySlug = [];
 $vcRes = $event->query("SELECT * FROM tbl_venue_category WHERE status='A' ORDER BY id ASC");
 if ($vcRes) {
     while ($vc = $vcRes->fetch_assoc()) {
+        $vSlug = cg_slugify($vc['name'], 'venue-category');
+        $vc['slug'] = $vSlug;
         $venueCats[] = $vc;
+        $vcatById[(int)$vc['id']] = $vc;
+        $vcatBySlug[$vSlug] = $vc;
     }
 }
+
+$selectedVCat = isset($_GET['vcat']) ? (int)$_GET['vcat'] : 0;
+$selectedVCatSlug = trim((string)($_GET['vcat_slug'] ?? ''));
+$selectedVCatName = '';
+
+if ($selectedVCatSlug !== '' && isset($vcatBySlug[strtolower($selectedVCatSlug)])) {
+    $matchedVC = $vcatBySlug[strtolower($selectedVCatSlug)];
+    $selectedVCat = (int)$matchedVC['id'];
+    $selectedVCatSlug = $matchedVC['slug'];
+    $selectedVCatName = $matchedVC['name'];
+} elseif ($selectedVCat > 0 && isset($vcatById[$selectedVCat])) {
+    $selectedVCatSlug = $vcatById[$selectedVCat]['slug'];
+    $selectedVCatName = $vcatById[$selectedVCat]['name'];
+} else {
+    $selectedVCat = 0;
+    $selectedVCatSlug = '';
+}
+
+$searchQ = trim($_GET['q'] ?? '');
+$explicitCity = isset($_GET['city']) ? (int)$_GET['city'] : 0;
+
+// 301 Permanent SEO Redirect from legacy venues.php / venues.php?vcat=... -> /v2/venues or /v2/venues/<slug>
+if (cg_is_legacy_php_request('venues.php')) {
+    cg_redirect_301(cg_venues_url($selectedVCatSlug, $explicitCity, $searchQ));
+}
+
+$webName = $set['webname'] ?? 'ClubGo';
+$pageTitle = ($selectedVCatName !== '' ? ('Top ' . $selectedVCatName . ' Venues & Nightlife') : 'Top Nightclubs, Lounges & Party Venues') . ' - ' . $webName;
+$pageDescription = $selectedVCatName !== ''
+    ? ('Explore top ' . $selectedVCatName . ' venues, opening hours, menus, and upcoming events on ' . $webName . '.')
+    : ('Discover top nightclubs, lounges, cafes, and party venues with upcoming events and booking on ' . $webName . '.');
+$canonicalUrl = cg_absolute_url(cg_venues_url($selectedVCatSlug, 0, ''));
+require_once 'includes/header.php';
+
+$currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$selectedCity = $explicitCity > 0 ? $explicitCity : $selectedCityId;
 
 $sql = "SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_status='A'";
 
@@ -100,11 +134,11 @@ function getVenueTodayHours($venue, $dayName) {
         <!-- Venue Category Chips (mirrors ExploreVenuePage.dart) -->
         <?php if (!empty($venueCats)): ?>
         <div class="category-scroll" style="margin-bottom: 24px;">
-            <a href="venues.php?<?php echo http_build_query(array_merge($_GET, ['vcat' => 0])); ?>" class="category-chip <?php echo ($selectedVCat === 0) ? 'active' : ''; ?>">
+            <a href="<?php echo htmlspecialchars(cg_venues_url('', $explicitCity, $searchQ)); ?>" class="category-chip <?php echo ($selectedVCat === 0) ? 'active' : ''; ?>">
                 <span>All Venues</span>
             </a>
             <?php foreach ($venueCats as $vc): ?>
-            <a href="venues.php?<?php echo http_build_query(array_merge($_GET, ['vcat' => (int)$vc['id']])); ?>" class="category-chip <?php echo ($selectedVCat === (int)$vc['id']) ? 'active' : ''; ?>">
+            <a href="<?php echo htmlspecialchars(cg_venues_url($vc['slug'], $explicitCity, $searchQ)); ?>" class="category-chip <?php echo ($selectedVCat === (int)$vc['id']) ? 'active' : ''; ?>">
                 <span><?php echo htmlspecialchars($vc['name']); ?></span>
             </a>
             <?php endforeach; ?>
@@ -160,7 +194,7 @@ function getVenueTodayHours($venue, $dayName) {
             <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Try choosing another category or city from the location selector.</p>
             <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
                 <?php if ($selectedVCat > 0): ?>
-                    <a href="venues.php" class="btn btn-secondary">All Venue Categories</a>
+                    <a href="venues" class="btn btn-secondary">All Venue Categories</a>
                 <?php endif; ?>
                 <button type="button" class="btn btn-primary" onclick="openModal('cityModal')">Switch City</button>
             </div>
