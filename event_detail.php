@@ -18,20 +18,32 @@ $ev = $evQuery->fetch_assoc();
 $pageTitle = $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo');
 require_once 'includes/header.php';
 
+$currency = $set['currency'] ?? '₹';
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 $sdate = date_create($ev['sdate']);
-$formattedDate = date_format($sdate, 'l, d F Y');
+$formattedDate = $sdate ? date_format($sdate, 'l, d F Y') : '';
 $formattedTime = date("g:i A", strtotime($ev['stime'])) . ' to ' . date("g:i A", strtotime($ev['etime']));
+
+$isNonBooking = (strtoupper(trim((string)($ev['non_booking'] ?? ''))) === 'TRUE');
+$rsvpNumber = trim((string)($ev['user_number'] ?? ''));
+$rsvpLink = trim((string)($ev['user_link'] ?? ''));
+if ($rsvpLink !== '' && !preg_match('/^https?:\/\//i', $rsvpLink)) {
+    $rsvpLink = 'https://' . $rsvpLink;
+} elseif ($rsvpLink !== '') {
+    $rsvpLink = preg_replace('/^https?:\/\//i', 'https://', $rsvpLink);
+}
 
 // Fetch Category Names
 $catTitles = [];
 if (!empty($ev['cid'])) {
-    $cids = array_map('intval', explode(',', $ev['cid']));
-    $cidsStr = implode(',', $cids);
-    $catRes = $event->query("SELECT title FROM tbl_cat WHERE id IN ($cidsStr)");
-    if ($catRes) {
-        while ($cRow = $catRes->fetch_assoc()) {
-            $catTitles[] = $cRow['title'];
+    $cids = array_filter(array_map('intval', explode(',', $ev['cid'])));
+    if (!empty($cids)) {
+        $cidsStr = implode(',', $cids);
+        $catRes = $event->query("SELECT title FROM tbl_cat WHERE id IN ($cidsStr)");
+        if ($catRes) {
+            while ($cRow = $catRes->fetch_assoc()) {
+                $catTitles[] = $cRow['title'];
+            }
         }
     }
 }
@@ -54,13 +66,40 @@ if ($galQuery) {
     }
 }
 
-// Fetch Ticket Types
+// Fetch Event Menu Images grouped by category (mirrors eapi/e_event_data.php & Menu_View.dart)
+$groupedMenu = [];
+$menuQuery = $event->query("SELECT vm.id, vm.img, mc.title AS menu_category_title FROM tbl_menu vm JOIN menu_category mc ON vm.menu_cat_id = mc.id WHERE vm.eid = $eid AND vm.status = 1");
+if ($menuQuery) {
+    while ($mRow = $menuQuery->fetch_assoc()) {
+        $catName = $mRow['menu_category_title'] ?: 'Menu';
+        if (!isset($groupedMenu[$catName])) $groupedMenu[$catName] = [];
+        $groupedMenu[$catName][] = $mRow['img'];
+    }
+}
+$hasMenuSection = (!empty($groupedMenu) || !empty(trim((string)($ev['menu_description'] ?? ''))));
+
+// Parse Custom Headlines (mirrors HeadlineFAQStyle.dart)
+$customHeadlines = [];
+if (!empty($ev['headline_json'])) {
+    $decodedH = json_decode($ev['headline_json'], true);
+    if (is_array($decodedH)) {
+        foreach ($decodedH as $item) {
+            if (!empty($item['title']) || !empty($item['description'])) {
+                $customHeadlines[] = $item;
+            }
+        }
+    }
+}
+
+// Fetch Ticket Types & Total Going
 $ticketTypes = [];
-$tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1");
+$tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 $minPrice = 0;
+$totalGoing = 0;
 if ($tQuery) {
     while ($t = $tQuery->fetch_assoc()) {
         $ticketTypes[] = $t;
+        $totalGoing += (int)($t['ticket_book'] ?? 0);
         $prices = array_filter([(float)$t['price'], (float)$t['couple_price'], (float)$t['female_price'], (float)$t['male_price']], function($p) { return $p > 0; });
         if (!empty($prices)) {
             $lowest = min($prices);
@@ -85,16 +124,25 @@ if ($currentUid > 0) {
     $isBookmarked = ($fCheck && $fCheck->num_rows > 0);
 }
 
+// Google Maps Direction URL
+$latVal = trim((string)($ev['latitude'] ?? ''));
+$lngVal = trim((string)($ev['longtitude'] ?? ''));
+$hasCoords = ($latVal !== '' && $lngVal !== '' && (float)$latVal != 0 && (float)$lngVal != 0);
+$mapQuery = $hasCoords ? ($latVal . ',' . $lngVal) : ($ev['address'] ?: $ev['place_name']);
+$mapUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode($mapQuery);
+
 // Similar Events (Current & Future only)
 $similarEvents = [];
 $today = date('Y-m-d');
 if (!empty($ev['similer_event'])) {
-    $simIds = array_map('intval', explode(',', $ev['similer_event']));
-    $simStr = implode(',', $simIds);
-    $simRes = $event->query("SELECT id, title, img, cover_img, sdate, place_name, address FROM tbl_event WHERE id IN ($simStr) AND status=1 AND sdate >= '$today' ORDER BY sdate ASC LIMIT 3");
-    if ($simRes) {
-        while ($sRow = $simRes->fetch_assoc()) {
-            $similarEvents[] = $sRow;
+    $simIds = array_filter(array_map('intval', explode(',', $ev['similer_event'])));
+    if (!empty($simIds)) {
+        $simStr = implode(',', $simIds);
+        $simRes = $event->query("SELECT id, title, img, cover_img, sdate, stime, place_name, address, payment_type, non_booking FROM tbl_event WHERE id IN ($simStr) AND status=1 AND sdate >= '$today' ORDER BY sdate ASC LIMIT 3");
+        if ($simRes) {
+            while ($sRow = $simRes->fetch_assoc()) {
+                $similarEvents[] = $sRow;
+            }
         }
     }
 }
@@ -116,7 +164,7 @@ if (!empty($ev['similer_event'])) {
             <div class="detail-main">
                 
                 <!-- Main Cover Media -->
-                <div class="detail-gallery">
+                <div class="detail-gallery" style="cursor:pointer;" onclick="openLightbox(document.getElementById('mainDetailImg').src)">
                     <img src="<?php echo htmlspecialchars(get_image_url($galleryImages[0] ?? $ev['img'])); ?>" alt="<?php echo htmlspecialchars($ev['title']); ?>" id="mainDetailImg">
                 </div>
 
@@ -140,6 +188,9 @@ if (!empty($ev['similer_event'])) {
                                 <?php if ($ev['payment_type'] === 'F'): ?>
                                     <span class="badge badge-success">Free Entry / Guestlist</span>
                                 <?php endif; ?>
+                                <?php if ($totalGoing > 0): ?>
+                                    <span class="badge badge-accent"><?php echo $totalGoing; ?>+ Going</span>
+                                <?php endif; ?>
                             </div>
                             <h1 style="font-size:26px; font-weight:800; line-height:1.3;"><?php echo htmlspecialchars($ev['title']); ?></h1>
                         </div>
@@ -150,7 +201,7 @@ if (!empty($ev['similer_event'])) {
                         </button>
                     </div>
 
-                    <!-- Meta Grid (Date, Time, Location) -->
+                    <!-- Meta Grid (Date, Time, Location + Directions) -->
                     <div class="detail-meta-grid">
                         <div class="detail-meta-item">
                             <div class="meta-icon-box">
@@ -167,41 +218,73 @@ if (!empty($ev['similer_event'])) {
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </div>
-                            <div>
+                            <div style="flex:1;">
                                 <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location & Venue</div>
-                                <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?></div>
-                                <div style="font-size:13px; color:var(--text-muted);"><?php echo htmlspecialchars($ev['address'] ?: ''); ?></div>
+                                <div style="font-weight:700; font-size:14px;">
+                                    <?php if (!empty($ev['loc_id'])): ?>
+                                        <a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?></a>
+                                    <?php else: ?>
+                                        <?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?>
+                                    <?php endif; ?>
+                                </div>
+                                <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;"><?php echo htmlspecialchars($ev['address'] ?: ''); ?></div>
+                                <?php if (!empty($mapQuery)): ?>
+                                <a href="<?php echo htmlspecialchars($mapUrl); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary);">
+                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                                    Get Direction
+                                </a>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
 
                     <!-- Sponsor / Host Row if available -->
                     <?php if (!empty($sponsors)): ?>
-                    <div style="display:flex; align-items:center; gap:12px; padding-top:16px; border-top:1px solid var(--border-light);">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding-top:16px; border-top:1px solid var(--border-light);">
                         <span style="font-size:13px; font-weight:600; color:var(--text-muted);">Organized by:</span>
-                        <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
                             <?php foreach ($sponsors as $sp): ?>
-                                <?php if (!empty($sp['img'])): ?>
-                                    <img src="<?php echo htmlspecialchars(get_image_url($sp['img'])); ?>" alt="<?php echo htmlspecialchars($sp['title']); ?>" style="height:28px; width:auto; border-radius:var(--radius-xs); object-fit:contain;">
-                                <?php endif; ?>
-                                <span style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($sp['title']); ?></span>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <?php if (!empty($sp['img'])): ?>
+                                        <img src="<?php echo htmlspecialchars(get_image_url($sp['img'])); ?>" alt="<?php echo htmlspecialchars($sp['title']); ?>" style="height:30px; width:30px; border-radius:var(--radius-xs); object-fit:cover;">
+                                    <?php endif; ?>
+                                    <span style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($sp['title']); ?></span>
+                                </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
                     <?php endif; ?>
                 </div>
 
-                <!-- Tabbed Sections: Overview, Lineup, Dress Code, Terms -->
+                <!-- Custom Headlines Card (mirrors HeadlineFAQStyle.dart) -->
+                <?php if (!empty($customHeadlines)): ?>
+                <div class="detail-info-card">
+                    <h3 style="font-size:18px; font-weight:800; margin-bottom:14px;">Event Highlights</h3>
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                        <?php foreach ($customHeadlines as $hlIdx => $hl): ?>
+                        <div style="<?php echo $hlIdx > 0 ? 'padding-top:12px; border-top:1px solid var(--border-light);' : ''; ?>">
+                            <div style="font-weight:700; font-size:15px; margin-bottom:4px;"><?php echo htmlspecialchars($hl['title'] ?? ''); ?></div>
+                            <div style="font-size:14px; color:var(--text-secondary); line-height:1.6;"><?php echo nl2br(htmlspecialchars($hl['description'] ?? '')); ?></div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <!-- Tabbed Sections: About, Menu, Dress Code, Floor Plan, Terms -->
                 <div class="detail-info-card">
                     <div class="tabs-nav">
                         <button type="button" class="tab-btn active" data-tab="tabAbout">About Event</button>
+                        <?php if ($hasMenuSection): ?>
+                        <button type="button" class="tab-btn" data-tab="tabMenu">Menu</button>
+                        <?php endif; ?>
                         <?php if (!empty($ev['dress_img'])): ?>
                         <button type="button" class="tab-btn" data-tab="tabDress">Dress Code</button>
                         <?php endif; ?>
                         <?php if (!empty($ev['floor_img'])): ?>
                         <button type="button" class="tab-btn" data-tab="tabFloor">Floor Plan</button>
                         <?php endif; ?>
-                        <button type="button" class="tab-btn" data-tab="tabTerms">Terms & Guidelines</button>
+                        <button type="button" class="tab-btn" data-tab="tabTerms">Terms & Conditions</button>
                     </div>
 
                     <!-- Tab: About Event -->
@@ -211,11 +294,35 @@ if (!empty($ev['similer_event'])) {
                         </div>
                     </div>
 
+                    <!-- Tab: Menu (mirrors EventDetails.dart Menu & Menu Description) -->
+                    <?php if ($hasMenuSection): ?>
+                    <div class="tab-content" id="tabMenu">
+                        <?php if (!empty($groupedMenu)): ?>
+                            <?php foreach ($groupedMenu as $mCat => $mImgs): ?>
+                            <div style="margin-bottom:20px;">
+                                <h4 style="font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; color:var(--primary);"><?php echo htmlspecialchars($mCat); ?></h4>
+                                <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                                    <?php foreach ($mImgs as $mImg): ?>
+                                    <img src="<?php echo htmlspecialchars(get_image_url($mImg)); ?>" alt="<?php echo htmlspecialchars($mCat); ?>" style="width:120px; height:160px; object-fit:cover; border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--border);" onclick="openLightbox(this.src)">
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+
+                        <?php if (!empty(trim((string)($ev['menu_description'] ?? '')))): ?>
+                            <div style="padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                                <?php echo nl2br(htmlspecialchars($ev['menu_description'])); ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+
                     <!-- Tab: Dress Code -->
                     <?php if (!empty($ev['dress_img'])): ?>
                     <div class="tab-content" id="tabDress">
                         <h4 style="margin-bottom:12px;">Venue Dress Code Guidelines</h4>
-                        <img src="<?php echo htmlspecialchars(get_image_url($ev['dress_img'])); ?>" alt="Dress Code" style="max-width:100%; border-radius:var(--radius-md);">
+                        <img src="<?php echo htmlspecialchars(get_image_url($ev['dress_img'])); ?>" alt="Dress Code" style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;" onclick="openLightbox(this.src)">
                     </div>
                     <?php endif; ?>
 
@@ -223,7 +330,7 @@ if (!empty($ev['similer_event'])) {
                     <?php if (!empty($ev['floor_img'])): ?>
                     <div class="tab-content" id="tabFloor">
                         <h4 style="margin-bottom:12px;">Venue Layout & VIP Tables</h4>
-                        <img src="<?php echo htmlspecialchars(get_image_url($ev['floor_img'])); ?>" alt="Floor Plan" style="max-width:100%; border-radius:var(--radius-md);">
+                        <img src="<?php echo htmlspecialchars(get_image_url($ev['floor_img'])); ?>" alt="Floor Plan" style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;" onclick="openLightbox(this.src)">
                     </div>
                     <?php endif; ?>
 
@@ -254,7 +361,7 @@ if (!empty($ev['similer_event'])) {
                 <!-- Similar Events Recommendation -->
                 <?php if (!empty($similarEvents)): ?>
                 <div>
-                    <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">You Might Also Like</h3>
+                    <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Similar Events</h3>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
                         <?php foreach ($similarEvents as $sim): 
                             $simDate = date_create($sim['sdate']);
@@ -264,11 +371,14 @@ if (!empty($ev['similer_event'])) {
                                 <img src="<?php echo htmlspecialchars(get_image_url(!empty($sim['cover_img']) ? $sim['cover_img'] : $sim['img'])); ?>" alt="<?php echo htmlspecialchars($sim['title']); ?>">
                             </div>
                             <div class="event-card-content" style="padding:14px;">
-                                <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:4px;"><?php echo date_format($simDate, 'd M Y'); ?></div>
+                                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--primary); margin-bottom:4px;">
+                                    <span><?php echo $simDate ? date_format($simDate, 'd M Y') : ''; ?></span>
+                                    <span><?php echo ($sim['payment_type'] === 'F') ? 'Free' : 'Paid'; ?></span>
+                                </div>
                                 <h4 style="font-size:15px; font-weight:700; margin-bottom:6px;">
                                     <a href="event_detail.php?id=<?php echo $sim['id']; ?>"><?php echo htmlspecialchars($sim['title']); ?></a>
                                 </h4>
-                                <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($sim['place_name'] ?: 'Venue'); ?></div>
+                                <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($sim['place_name'] ?: ($sim['address'] ?: 'Venue')); ?></div>
                             </div>
                         </div>
                         <?php endforeach; ?>
@@ -277,57 +387,107 @@ if (!empty($ev['similer_event'])) {
                 <?php endif; ?>
             </div>
 
-            <!-- Right: Sticky Booking Drawer -->
+            <!-- Right: Sticky Booking Drawer (exact match to EventDetails.dart RSVP vs BUY TICKET) -->
             <div>
                 <div class="booking-sidebar">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-                        <div>
-                            <span class="price-label">Ticket Starting From</span>
-                            <div class="price-amount" style="font-size:24px; color:var(--primary);">
-                                <?php echo ($minPrice > 0) ? ('₹ ' . number_format($minPrice)) : '<span style="color:var(--success);">Free Guestlist</span>'; ?>
-                            </div>
-                        </div>
-                        <span class="badge badge-success">Instant Confirmation</span>
-                    </div>
-
-                    <hr style="border:none; border-top:1px solid var(--border);">
-
-                    <div>
-                        <h4 style="font-size:15px; font-weight:700; margin-bottom:10px;">Available Passes & Tickets</h4>
-                        <?php if (!empty($ticketTypes)): ?>
-                            <?php foreach ($ticketTypes as $tt): 
-                                $tPrice = (float)$tt['price'];
-                                $cPrice = (float)$tt['couple_price'];
-                                $fPrice = (float)$tt['female_price'];
-                                $mPrice = (float)$tt['male_price'];
-                            ?>
-                            <div class="booking-ticket-type">
-                                <div class="ticket-header">
-                                    <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'General Entry'); ?></div>
-                                    <div class="ticket-price-val">
-                                        <?php if ($tPrice > 0): ?>
-                                            ₹ <?php echo number_format($tPrice); ?>
-                                        <?php elseif ($cPrice > 0): ?>
-                                            ₹ <?php echo number_format($cPrice); ?> <small style="font-size:11px; font-weight:500;">(Couple)</small>
-                                        <?php else: ?>
-                                            <span style="color:var(--success);">Free Pass</span>
-                                        <?php endif; ?>
-                                    </div>
+                    <?php if ($isNonBooking): ?>
+                        <!-- RSVP Mode -->
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                            <div>
+                                <span class="price-label">Booking Mode</span>
+                                <div class="price-amount" style="font-size:22px; color:var(--primary);">
+                                    <?php echo ($ev['payment_type'] === 'F') ? '<span style="color:var(--success);">Free RSVP / Guestlist</span>' : 'Direct RSVP'; ?>
                                 </div>
-                                <?php if (!empty($tt['details'])): ?>
-                                    <p style="font-size:12px; color:var(--text-muted); margin-bottom:4px;"><?php echo htmlspecialchars($tt['details']); ?></p>
-                                <?php endif; ?>
                             </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <p style="font-size:13px; color:var(--text-muted);">Standard club guestlist and cover charges apply at gate.</p>
-                        <?php endif; ?>
-                    </div>
+                            <span class="badge badge-primary">RSVP Only</span>
+                        </div>
 
-                    <a href="book_ticket.php?eid=<?php echo $eid; ?>" class="btn btn-primary btn-lg w-100" style="margin-top:8px;">
-                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
-                        Select Tickets & Book
-                    </a>
+                        <hr style="border:none; border-top:1px solid var(--border);">
+
+                        <p style="font-size:13px; color:var(--text-muted); line-height:1.6;">
+                            Reserve your guestlist spot or VIP table directly with the event organizer.
+                        </p>
+
+                        <button type="button" class="btn btn-primary btn-lg w-100" onclick="openModal('rsvpModal')">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                            RSVP
+                        </button>
+
+                    <?php else: ?>
+                        <!-- Standard Ticket Booking Mode -->
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                            <div>
+                                <span class="price-label">Ticket Starting From</span>
+                                <div class="price-amount" style="font-size:24px; color:var(--primary);">
+                                    <?php echo ($minPrice > 0) ? (htmlspecialchars($currency) . ' ' . number_format($minPrice)) : '<span style="color:var(--success);">Free Guestlist</span>'; ?>
+                                </div>
+                            </div>
+                            <span class="badge badge-success">Pay At Venue</span>
+                        </div>
+
+                        <hr style="border:none; border-top:1px solid var(--border);">
+
+                        <div>
+                            <h4 style="font-size:15px; font-weight:700; margin-bottom:10px;">Available Passes & Time Slots</h4>
+                            <?php if (!empty($ticketTypes)): ?>
+                                <?php foreach ($ticketTypes as $tt): 
+                                    $isSingle = (strtolower(trim((string)($tt['entry_type'] ?? 'couple'))) === 'single');
+                                    $tPrice = (float)$tt['price'];
+                                    $cPrice = (float)$tt['couple_price'];
+                                    $fPrice = (float)$tt['female_price'];
+                                    $mPrice = (float)$tt['male_price'];
+                                    $ratio = !empty($tt['couple_ratio']) ? $tt['couple_ratio'] : '1:3';
+                                    $sTimeLbl = !empty($tt['start_time']) ? date('g:i A', strtotime($tt['start_time'])) : '';
+                                    $eTimeLbl = !empty($tt['end_time']) ? date('g:i A', strtotime($tt['end_time'])) : '';
+                                ?>
+                                <div class="booking-ticket-type">
+                                    <div class="ticket-header">
+                                        <div>
+                                            <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'General Entry'); ?></div>
+                                            <?php if ($sTimeLbl): ?>
+                                                <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                                                    Entry: <?php echo $sTimeLbl . ($eTimeLbl ? ' – ' . $eTimeLbl : ''); ?> • Ratio <?php echo htmlspecialchars($ratio); ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="ticket-price-val" style="font-size:14px;">
+                                            <?php if ($isSingle): ?>
+                                                <?php echo ($tPrice > 0) ? ($currency . number_format($tPrice)) : '<span style="color:var(--success);">Free</span>'; ?>
+                                            <?php else: ?>
+                                                <?php echo ($cPrice > 0) ? ($currency . number_format($cPrice)) : '<span style="color:var(--success);">Free Couple</span>'; ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                    <?php if (!$isSingle): ?>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+                                        <span>Couple: <strong><?php echo $currency . number_format($cPrice); ?></strong></span>
+                                        <span>•</span>
+                                        <span>Male: <strong><?php echo $currency . number_format($mPrice); ?></strong></span>
+                                        <span>•</span>
+                                        <span>Female: <strong><?php echo $currency . number_format($fPrice); ?></strong></span>
+                                    </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($tt['details'])): ?>
+                                        <p style="font-size:12px; color:var(--text-muted); margin-top:4px; margin-bottom:0;"><?php echo htmlspecialchars($tt['details']); ?></p>
+                                    <?php endif; ?>
+                                </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <p style="font-size:13px; color:var(--text-muted);">No ticket passes available for online booking at this moment.</p>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if (!empty($ticketTypes)): ?>
+                        <a href="book_ticket.php?eid=<?php echo $eid; ?>" class="btn btn-primary btn-lg w-100" style="margin-top:4px;">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                            BUY TICKET
+                        </a>
+                        <?php else: ?>
+                        <button type="button" class="btn btn-secondary btn-lg w-100" disabled style="opacity:0.6; cursor:not-allowed;">
+                            No Tickets Available
+                        </button>
+                        <?php endif; ?>
+                    <?php endif; ?>
 
                     <div style="font-size:12px; text-align:center; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:6px;">
                         <svg width="14" height="14" fill="none" stroke="var(--success)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -338,5 +498,70 @@ if (!empty($ev['similer_event'])) {
         </div>
     </div>
 </main>
+
+<!-- RSVP "Continue Booking With" Modal (mirrors EventDetails.dart lines 145-275) -->
+<div class="modal-backdrop" id="rsvpModal">
+    <div class="modal-box" style="max-width:440px;">
+        <div class="modal-header">
+            <div class="modal-title">Continue Booking With</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('rsvpModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" style="text-align:center;">
+            <p style="font-size:14px; color:var(--text-muted); margin-bottom:18px;">
+                Choose your preferred option to confirm RSVP for <strong><?php echo htmlspecialchars($ev['title']); ?></strong>:
+            </p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <?php if ($rsvpNumber !== ''): ?>
+                    <div style="font-size:18px; font-weight:800; color:var(--text-main); padding:10px; background:var(--bg-alt); border-radius:var(--radius-sm);">
+                        <?php echo htmlspecialchars($rsvpNumber); ?>
+                    </div>
+                    <a href="tel:<?php echo htmlspecialchars(preg_replace('/\s+/', '', $rsvpNumber)); ?>" class="btn btn-primary w-100">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                        Call to Book
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($rsvpLink !== ''): ?>
+                    <div style="font-size:13px; color:var(--text-secondary); word-break:break-all; padding:8px 10px; background:var(--bg-alt); border-radius:var(--radius-sm); <?php echo $rsvpNumber !== '' ? 'margin-top:6px;' : ''; ?>">
+                        <?php echo htmlspecialchars($rsvpLink); ?>
+                    </div>
+                    <a href="<?php echo htmlspecialchars($rsvpLink); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-100" style="background:linear-gradient(135deg, #16a34a 0%, #22c55e 100%); box-shadow:0 4px 14px rgba(34,197,94,0.3);">
+                        Book via Link / WhatsApp
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($rsvpNumber === '' && $rsvpLink === ''): ?>
+                    <div style="padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-weight:600;">
+                        Please Contact To Administrator
+                    </div>
+                <?php endif; ?>
+
+                <button type="button" class="btn btn-secondary w-100" onclick="closeModal('rsvpModal')" style="margin-top:4px;">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lightbox Image Modal -->
+<div class="modal-backdrop" id="imageLightboxModal">
+    <div class="modal-box" style="max-width:860px; background:transparent; border:none; box-shadow:none; align-items:center;">
+        <button type="button" class="modal-close-btn" onclick="closeModal('imageLightboxModal')" style="align-self:flex-end; background:#fff; margin-bottom:10px;">
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <img id="lightboxImg" src="" alt="Preview" style="max-height:80vh; max-width:100%; border-radius:var(--radius-md); object-fit:contain;">
+    </div>
+</div>
+
+<script>
+function openLightbox(src) {
+    const img = document.getElementById('lightboxImg');
+    if (img && src) {
+        img.src = src;
+        openModal('imageLightboxModal');
+    }
+}
+</script>
 
 <?php require_once 'includes/footer.php'; ?>

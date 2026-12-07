@@ -8,433 +8,1131 @@ if ($eid <= 0) {
     exit;
 }
 
-$evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1");
+$evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1 LIMIT 1");
 if (!$evQuery || $evQuery->num_rows === 0) {
     header("Location: events.php");
     exit;
 }
 
 $ev = $evQuery->fetch_assoc();
-$pageTitle = 'Book Tickets - ' . $ev['title'];
-
-// Process Ticket Booking Submission
-$bookingError = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'confirm_booking') {
-    $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-    
-    // If guest user submitted name/mobile, create or find user
-    if ($uid <= 0) {
-        $guestName = trim($_POST['guest_name'] ?? '');
-        $guestMobile = trim($_POST['guest_mobile'] ?? '');
-        $guestEmail = trim($_POST['guest_email'] ?? '');
-
-        if (empty($guestName) || empty($guestMobile)) {
-            $bookingError = 'Please provide your name and mobile number for the ticket booking.';
-        } else {
-            $escMobile = $event->real_escape_string($guestMobile);
-            $uCheck = $event->query("SELECT * FROM tbl_user WHERE mobile='$escMobile' LIMIT 1");
-            if ($uCheck && $uCheck->num_rows > 0) {
-                $uRow = $uCheck->fetch_assoc();
-                $uid = (int)$uRow['id'];
-            } else {
-                $escName = $event->real_escape_string($guestName);
-                $escEmail = $event->real_escape_string($guestEmail ?: ($guestMobile . '@clubgo.in'));
-                $myCode = rand(1000, 9999);
-                $now = date('Y-m-d H:i:s');
-                $event->query("INSERT INTO tbl_user (name, email, mobile, password, ccode, code, wallet, status, rdate) VALUES ('$escName', '$escEmail', '$escMobile', '" . md5('123456') . "', '+91', $myCode, '0', 1, '$now')");
-                $uid = (int)$event->insert_id;
-            }
-            $_SESSION['user_id'] = $uid;
-            $_SESSION['user_name'] = $guestName;
-            $_SESSION['user_mobile'] = $guestMobile;
-        }
-    }
-
-    if ($uid > 0 && empty($bookingError)) {
-        $typeId = (int)($_POST['typeid'] ?? 0);
-        $ticketType = trim($_POST['ticket_type_name'] ?? 'General Entry');
-        $ticketPrice = (float)($_POST['ticket_price'] ?? 0);
-        $totalQty = (int)($_POST['total_qty'] ?? 1);
-        $subtotal = $ticketPrice * $totalQty;
-
-        $couponAmt = (float)($_POST['coupon_discount'] ?? 0);
-        $walletAmt = (float)($_POST['wallet_discount'] ?? 0);
-        $taxPercent = (float)($set['tax'] ?? 0);
-        $taxAmt = round(($subtotal * $taxPercent) / 100, 2);
-        
-        $totalAmt = max(0, ($subtotal + $taxAmt) - ($couponAmt + $walletAmt));
-
-        $selectDate = trim($_POST['select_date'] ?? $ev['sdate']);
-        $arrivalTime = trim($_POST['arrival_time'] ?? $ev['stime']);
-        $guestsCouple = (int)($_POST['guests_couple'] ?? 0);
-        $guestsMale = (int)($_POST['guests_male'] ?? 0);
-        $guestsFemale = (int)($_POST['guests_female'] ?? 0);
-        
-        $pMethodId = 1; // Standard / Online / Free
-        $transactionId = 'CG' . strtoupper(uniqid());
-
-        // Insert into tbl_ticket
-        $h = new Eventmania();
-        $fields = ["p_method_id", "transaction_id", "eid", "type", "price", "subtotal", "cou_amt", "total_ticket", "total_amt", "uid", "wall_amt", "typeid", "tax", "select_date", "arrival_time", "guests_couple", "guests_male", "guests_female"];
-        $dataVals = [$pMethodId, $transactionId, $eid, $ticketType, $ticketPrice, $subtotal, $couponAmt, $totalQty, $totalAmt, $uid, $walletAmt, $typeId, $taxAmt, $selectDate, $arrivalTime, $guestsCouple, $guestsMale, $guestsFemale];
-
-        $ticketId = $h->eventinsertdata_Api_Id($fields, $dataVals, 'tbl_ticket');
-
-        if ($ticketId) {
-            // Update booked tickets count in tbl_type_price
-            if ($typeId > 0) {
-                $bookRow = $event->query("SELECT ticket_book FROM tbl_type_price WHERE eid=$eid AND id=$typeId")->fetch_assoc();
-                $curBook = (int)($bookRow['ticket_book'] ?? 0) + $totalQty;
-                $event->query("UPDATE tbl_type_price SET ticket_book=$curBook WHERE eid=$eid AND id=$typeId");
-            }
-
-            // Deduct wallet if used
-            if ($walletAmt > 0) {
-                $uData = $event->query("SELECT wallet FROM tbl_user WHERE id=$uid")->fetch_assoc();
-                $curWallet = (float)($uData['wallet'] ?? 0);
-                $newWallet = max(0, $curWallet - $walletAmt);
-                $event->query("UPDATE tbl_user SET wallet=$newWallet WHERE id=$uid");
-                
-                $timestamp = date('Y-m-d H:i:s');
-                $event->query("INSERT INTO wallet_report (uid, message, status, amt, tdate) VALUES ($uid, 'Wallet Used for Booking #$ticketId', 'Debit', '$walletAmt', '$timestamp')");
-            }
-
-            header("Location: ticket_view.php?id=" . $ticketId);
-            exit;
-        } else {
-            $bookingError = 'Failed to generate ticket. Please try again.';
-        }
-    }
-}
-
+$pageTitle = 'Book Tickets - ' . $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo');
 require_once 'includes/header.php';
 
-// Fetch Ticket Types for this event
-$ticketTypes = [];
-$tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1");
-if ($tQuery) {
-    while ($t = $tQuery->fetch_assoc()) {
-        $ticketTypes[] = $t;
+$currency = $set['currency'] ?? '₹';
+$isNonBooking = (strtoupper(trim((string)($ev['non_booking'] ?? ''))) === 'TRUE');
+$rsvpNumber = trim((string)($ev['user_number'] ?? ''));
+$rsvpLink = trim((string)($ev['user_link'] ?? ''));
+if ($rsvpLink !== '' && !preg_match('/^https?:\/\//i', $rsvpLink)) {
+    $rsvpLink = 'https://' . $rsvpLink;
+} elseif ($rsvpLink !== '') {
+    $rsvpLink = preg_replace('/^https?:\/\//i', 'https://', $rsvpLink);
+}
+
+// Fetch Categories
+$catTitles = [];
+if (!empty($ev['cid'])) {
+    $cids = array_filter(array_map('intval', explode(',', $ev['cid'])));
+    if (!empty($cids)) {
+        $cRes = $event->query("SELECT title FROM tbl_cat WHERE id IN (" . implode(',', $cids) . ")");
+        if ($cRes) {
+            while ($cr = $cRes->fetch_assoc()) $catTitles[] = $cr['title'];
+        }
     }
 }
-$firstType = !empty($ticketTypes) ? $ticketTypes[0] : null;
-$defaultPrice = 0;
-if ($firstType) {
-    $prices = array_filter([(float)$firstType['price'], (float)$firstType['couple_price'], (float)$firstType['female_price'], (float)$firstType['male_price']], function($p) { return $p > 0; });
-    $defaultPrice = !empty($prices) ? min($prices) : 0;
+
+// Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php)
+$ticketList = [];
+$tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
+if ($tQuery) {
+    while ($row = $tQuery->fetch_assoc()) {
+        $ticketList[] = [
+            'typeid' => (int)$row['id'],
+            'ticket_type' => $row['type'] ?? '',
+            'ticket_name' => $row['name'] ?: 'General Entry',
+            'ticket_details' => $row['details'] ?? '',
+            'ticket_price' => (float)($row['price'] ?? 0),
+            'ticket_stime' => !empty($row['start_time']) ? $row['start_time'] : ($ev['stime'] ?: '21:00:00'),
+            'ticket_etime' => !empty($row['end_time']) ? $row['end_time'] : ($ev['etime'] ?: '23:59:00'),
+            'ticket_limit' => max(0, (int)($row['tlimit'] ?? 0) - (int)($row['ticket_book'] ?? 0)),
+            'tlimit' => (int)($row['tlimit'] ?? 0),
+            'couple_ratio' => !empty(trim((string)($row['couple_ratio'] ?? ''))) ? trim((string)$row['couple_ratio']) : '1:3',
+            'entry_type' => strtolower(trim((string)($row['entry_type'] ?? 'couple'))),
+            'ticket_singlename' => $row['single_name'] ?? '',
+            'ticket_cprice' => (float)($row['couple_price'] ?? 0),
+            'ticket_cdiscount' => (float)($row['discount_couple_price'] ?? 0),
+            'ticket_cdesc' => trim((string)($row['description_couple'] ?? '')),
+            'ticket_fprice' => (float)($row['female_price'] ?? 0),
+            'ticket_fdiscount' => (float)($row['discount_female_price'] ?? 0),
+            'ticket_fdesc' => trim((string)($row['description_female'] ?? '')),
+            'ticket_mprice' => (float)($row['male_price'] ?? 0),
+            'ticket_mdiscount' => (float)($row['discount_male_price'] ?? 0),
+            'ticket_mdesc' => trim((string)($row['description_male'] ?? '')),
+        ];
+    }
+}
+
+// Fetch Active Coupons (auto-expire past coupons like eapi/e_couponlist.php)
+$todayStr = date('Y-m-d');
+$activeCoupons = [];
+$cQuery = $event->query("SELECT * FROM tbl_coupon WHERE status=1 ORDER BY id DESC");
+if ($cQuery) {
+    while ($cRow = $cQuery->fetch_assoc()) {
+        if (!empty($cRow['cdate']) && $cRow['cdate'] < $todayStr) {
+            $event->query("UPDATE tbl_coupon SET status=0 WHERE id=" . (int)$cRow['id']);
+        } else {
+            $activeCoupons[] = [
+                'id' => (int)$cRow['id'],
+                'c_img' => get_image_url($cRow['c_img'] ?? ''),
+                'cdate' => $cRow['cdate'],
+                'c_desc' => strip_tags((string)($cRow['c_desc'] ?? '')),
+                'c_value' => (float)$cRow['c_value'],
+                'coupon_code' => $cRow['c_title'],
+                'coupon_title' => $cRow['ctitle'] ?: $cRow['c_title'],
+                'min_amt' => (float)($cRow['min_amt'] ?? 0),
+            ];
+        }
+    }
 }
 
 $userWallet = !empty($loggedInUser) ? (float)($loggedInUser['wallet'] ?? 0) : 0;
-$taxRate = (float)($set['tax'] ?? 0);
+$sDateObj = date_create($ev['sdate']);
+$headerDateText = $sDateObj ? date_format($sDateObj, 'j M') : '';
+$headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) : '';
 ?>
 
-<main style="padding: 32px 0 60px;">
+<main style="padding: 28px 0 64px;">
     <div class="container">
-        
-        <div style="margin-bottom: 24px;">
+
+        <!-- Back Navigation -->
+        <div style="margin-bottom: 20px;">
             <a href="event_detail.php?id=<?php echo $eid; ?>" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 Back to Event Details
             </a>
         </div>
 
-        <div class="section-header" style="margin-bottom: 24px;">
-            <div class="section-title-wrap">
-                <span class="section-tag">Checkout & Ticket Pass</span>
-                <h1 style="font-size: 26px; font-weight: 800;"><?php echo htmlspecialchars($ev['title']); ?></h1>
+        <!-- Event Top Header Card (mirrors mobile app ticket.dart header) -->
+        <div class="detail-info-card" style="margin-bottom: 24px; padding: 22px 24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:240px;">
+                    <span class="section-tag" style="margin-bottom:4px; display:block;">Ticket Booking</span>
+                    <h1 style="font-size:24px; font-weight:800; margin-bottom:6px; line-height:1.3;"><?php echo htmlspecialchars($ev['title']); ?></h1>
+                    <?php if (!empty($catTitles)): ?>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                        <?php foreach ($catTitles as $ct): ?>
+                            <span class="badge badge-primary"><?php echo htmlspecialchars($ct); ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                    <div style="font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:6px;">
+                        <svg width="15" height="15" fill="none" stroke="var(--primary)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        <span><?php echo htmlspecialchars($ev['address'] ?: $ev['place_name']); ?></span>
+                    </div>
+                </div>
+                <div class="cg-date-corner-box">
+                    <div class="cg-date-corner-day"><?php echo htmlspecialchars($headerDateText); ?></div>
+                    <div class="cg-date-corner-time"><?php echo htmlspecialchars($headerTimeText); ?></div>
+                    <div class="cg-date-corner-sub">Onwards</div>
+                </div>
             </div>
         </div>
 
-        <?php if (!empty($bookingError)): ?>
-            <div style="padding:14px 18px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-md); font-weight:600; margin-bottom:24px;">
-                <?php echo htmlspecialchars($bookingError); ?>
+        <?php if ($isNonBooking): ?>
+        <!-- RSVP Non-Booking Mode (exact match to EventDetails.dart RSVP flow) -->
+        <div class="detail-info-card" style="max-width:600px; margin:0 auto; text-align:center; padding:40px 28px;">
+            <span class="badge badge-primary" style="margin-bottom:12px;">RSVP / Direct Guestlist</span>
+            <h2 style="font-size:22px; font-weight:800; margin-bottom:10px;">Continue Booking With</h2>
+            <p style="font-size:14px; color:var(--text-muted); margin-bottom:24px;">
+                Bookings & VIP table reservations for this event are handled directly via our guestlist host.
+            </p>
+            <div style="display:flex; flex-direction:column; gap:12px; max-width:360px; margin:0 auto;">
+                <?php if ($rsvpNumber !== ''): ?>
+                    <a href="tel:<?php echo htmlspecialchars(preg_replace('/\s+/', '', $rsvpNumber)); ?>" class="btn btn-primary btn-lg w-100">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                        Call <?php echo htmlspecialchars($rsvpNumber); ?>
+                    </a>
+                <?php endif; ?>
+                <?php if ($rsvpLink !== ''): ?>
+                    <a href="<?php echo htmlspecialchars($rsvpLink); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg w-100" style="background:linear-gradient(135deg, #16a34a 0%, #22c55e 100%); box-shadow:0 4px 14px rgba(34,197,94,0.3);">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                        Continue via WhatsApp / Booking Link
+                    </a>
+                <?php endif; ?>
+                <?php if ($rsvpNumber === '' && $rsvpLink === ''): ?>
+                    <div style="padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-weight:600; color:var(--text-secondary);">
+                        Please Contact To Administrator
+                    </div>
+                <?php endif; ?>
+                <a href="event_detail.php?id=<?php echo $eid; ?>" class="btn btn-secondary w-100">Back to Event</a>
             </div>
-        <?php endif; ?>
+        </div>
 
-        <form method="POST" id="checkoutForm">
-            <input type="hidden" name="action" value="confirm_booking">
-            <input type="hidden" name="typeid" id="selectedTypeId" value="<?php echo $firstType ? $firstType['id'] : 0; ?>">
-            <input type="hidden" name="ticket_type_name" id="selectedTypeName" value="<?php echo $firstType ? htmlspecialchars($firstType['name']) : 'General Entry'; ?>">
-            <input type="hidden" name="ticket_price" id="selectedTicketPrice" value="<?php echo $defaultPrice; ?>">
-            <input type="hidden" name="total_qty" id="selectedTotalQty" value="1">
-            <input type="hidden" name="coupon_discount" id="selectedCouponDiscount" value="0">
-            <input type="hidden" name="wallet_discount" id="selectedWalletDiscount" value="0">
+        <?php elseif (empty($ticketList)): ?>
+        <div class="detail-info-card" style="max-width:560px; margin:0 auto; text-align:center; padding:48px 24px;">
+            <svg width="48" height="48" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24" style="margin:0 auto 14px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+            <h2 style="font-size:20px; font-weight:800; margin-bottom:8px;">No Tickets Available</h2>
+            <p style="font-size:14px; color:var(--text-muted); margin-bottom:20px;">Tickets for this event haven't been released yet or are currently sold out.</p>
+            <a href="events.php" class="btn btn-primary">Explore Other Events</a>
+        </div>
 
-            <div class="detail-layout">
-                <!-- Left: Ticket Tier & Guest Selection -->
-                <div class="detail-main">
-                    
-                    <!-- 1. Select Ticket Pass Type -->
-                    <div class="detail-info-card">
-                        <h2 style="font-size:18px; font-weight:800; margin-bottom:16px;">1. Select Ticket / Entry Pass Type</h2>
-                        
-                        <?php if (!empty($ticketTypes)): ?>
-                            <div style="display:flex; flex-direction:column; gap:12px;">
-                                <?php foreach ($ticketTypes as $index => $tt): 
-                                    $tPrice = (float)$tt['price'];
-                                    $cPrice = (float)$tt['couple_price'];
-                                    $fPrice = (float)$tt['female_price'];
-                                    $mPrice = (float)$tt['male_price'];
-                                    $effectivePrice = $tPrice > 0 ? $tPrice : ($cPrice > 0 ? $cPrice : ($fPrice > 0 ? $fPrice : ($mPrice > 0 ? $mPrice : 0)));
-                                    $isSelected = ($index === 0);
-                                ?>
-                                <div class="booking-ticket-type <?php echo $isSelected ? 'selected' : ''; ?>" 
-                                     data-type-id="<?php echo $tt['id']; ?>"
-                                     data-type-name="<?php echo htmlspecialchars($tt['name'] ?: 'Pass'); ?>"
-                                     data-type-price="<?php echo $effectivePrice; ?>"
-                                     onclick="selectTicketTier(this)">
-                                    
-                                    <div class="ticket-header">
-                                        <div>
-                                            <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'Entry Pass'); ?></div>
-                                            <?php if (!empty($tt['details'])): ?>
-                                                <div style="font-size:13px; color:var(--text-muted);"><?php echo htmlspecialchars($tt['details']); ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div class="ticket-price-val" style="font-size:18px;">
-                                            <?php echo ($effectivePrice > 0) ? ('₹ ' . number_format($effectivePrice)) : '<span style="color:var(--success);">Free Entry</span>'; ?>
-                                        </div>
-                                    </div>
-                                </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="booking-ticket-type selected" data-type-id="0" data-type-name="Standard Entry" data-type-price="0">
-                                <div class="ticket-header">
-                                    <div>
-                                        <div class="ticket-name">Standard Club Guestlist</div>
-                                        <div style="font-size:13px; color:var(--text-muted);">Free club entry. Cover charge applies at venue gate.</div>
-                                    </div>
-                                    <div class="ticket-price-val" style="color:var(--success);">Free</div>
-                                </div>
-                            </div>
-                        <?php endif; ?>
+        <?php else: ?>
+        <!-- Main Interactive Ticket Booking Flow (exact mobile app steps) -->
+        <div class="detail-layout">
+            <!-- Left Column: Step 1 Date -> Step 2 Time -> Step 3 Ticket -> Step 4 Couple/Male/Female Counters -->
+            <div class="detail-main" style="gap: 20px;">
+
+                <!-- Inline Toast Notification Banner -->
+                <div id="bookingToast" class="cg-inline-toast" style="display:none;"></div>
+
+                <!-- Step 1: SELECT DATE -->
+                <div class="detail-info-card" style="padding:22px 24px;">
+                    <div class="cg-step-label">SELECT DATE</div>
+                    <div id="dateChipsContainer" class="cg-chip-scroll"></div>
+                </div>
+
+                <!-- Step 2: SELECT TIME -->
+                <div class="detail-info-card" style="padding:22px 24px;">
+                    <div class="cg-step-label">SELECT TIME</div>
+                    <div id="timeChipsContainer" class="cg-chip-scroll">
+                        <div class="cg-empty-hint">Please Select Date First</div>
+                    </div>
+                </div>
+
+                <!-- Step 3: TICKETS -->
+                <div class="detail-info-card" style="padding:22px 24px;">
+                    <div class="cg-step-label">TICKETS</div>
+                    <div id="ticketCardsContainer" class="cg-ticket-grid">
+                        <div class="cg-empty-hint">Please select a time slot to view available tickets</div>
+                    </div>
+                </div>
+
+                <!-- Step 4: GUEST SELECTION (Couple / Male / Female with Ratio Calculator) -->
+                <div class="detail-info-card" id="guestCounterCard" style="display:none; padding:22px 24px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                        <div class="cg-step-label" style="margin-bottom:0;">SELECT GUESTS</div>
+                        <span class="badge badge-primary" id="ratioRuleBadge">Couple : Male Ratio 1:3</span>
                     </div>
 
-                    <!-- 2. Quantity & Date/Time -->
-                    <div class="detail-info-card">
-                        <h2 style="font-size:18px; font-weight:800; margin-bottom:16px;">2. Quantity & Arrival Details</h2>
-                        
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); margin-bottom:18px;">
-                            <div>
-                                <div style="font-weight:700; font-size:15px;">Number of Passes</div>
-                                <div style="font-size:13px; color:var(--text-muted);">Max 10 passes per booking</div>
-                            </div>
-                            <div class="ticket-qty-control">
-                                <button type="button" class="qty-btn" onclick="updateQty(-1)">-</button>
-                                <span class="qty-display" id="qtyDisplay">1</span>
-                                <button type="button" class="qty-btn" onclick="updateQty(1)">+</button>
-                            </div>
-                        </div>
+                    <div id="ratioHintNote" style="font-size:12px; color:var(--text-muted); background:var(--bg-alt); padding:10px 14px; border-radius:var(--radius-sm); margin-bottom:16px;">
+                        Stag male entries follow the club's Couple-to-Male ratio rule. Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
+                    </div>
 
-                        <div class="detail-meta-grid" style="margin:0;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label class="form-label">Date of Event</label>
-                                <input type="date" name="select_date" class="form-control" value="<?php echo htmlspecialchars($ev['sdate']); ?>" required>
+                    <!-- Couple Row -->
+                    <div class="cg-guest-row">
+                        <div class="cg-guest-info">
+                            <div class="cg-guest-title">
+                                Couple <span class="cg-guest-price" id="couplePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
                             </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label class="form-label">Estimated Arrival Time</label>
-                                <input type="time" name="arrival_time" class="form-control" value="<?php echo htmlspecialchars($ev['stime']); ?>" required>
-                            </div>
+                            <div class="cg-guest-desc" id="coupleDescLabel"></div>
+                        </div>
+                        <div class="cg-counter-box">
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', -1)" aria-label="Remove Couple">−</button>
+                            <span class="cg-counter-val" id="coupleCounterVal">00</span>
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', 1)" aria-label="Add Couple">+</button>
                         </div>
                     </div>
 
-                    <!-- 3. Guest Information (if not logged in) -->
-                    <?php if (!$loggedInUser): ?>
-                    <div class="detail-info-card">
-                        <h2 style="font-size:18px; font-weight:800; margin-bottom:16px;">3. Primary Guest Details</h2>
-                        <div class="detail-meta-grid" style="margin:0 0 14px 0;">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label class="form-label">Full Name</label>
-                                <input type="text" name="guest_name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                    <!-- Male Row -->
+                    <div class="cg-guest-row">
+                        <div class="cg-guest-info">
+                            <div class="cg-guest-title">
+                                Male <span class="cg-guest-price" id="malePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
                             </div>
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label class="form-label">Mobile Number</label>
-                                <input type="tel" name="guest_mobile" class="form-control" placeholder="e.g. 9876543210" required>
+                            <div class="cg-guest-desc" id="maleDescLabel"></div>
+                        </div>
+                        <div class="cg-counter-box">
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('male', -1)" aria-label="Remove Male">−</button>
+                            <span class="cg-counter-val" id="maleCounterVal">00</span>
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('male', 1)" aria-label="Add Male">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Female Row -->
+                    <div class="cg-guest-row" style="border-bottom:none; padding-bottom:0;">
+                        <div class="cg-guest-info">
+                            <div class="cg-guest-title">
+                                Female <span class="cg-guest-price" id="femalePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                            </div>
+                            <div class="cg-guest-desc" id="femaleDescLabel"></div>
+                        </div>
+                        <div class="cg-counter-box">
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('female', -1)" aria-label="Remove Female">−</button>
+                            <span class="cg-counter-val" id="femaleCounterVal">00</span>
+                            <button type="button" class="cg-circle-btn" onclick="handleCounter('female', 1)" aria-label="Add Female">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Sticky Column: Coupon, Wallet, Price Breakdown & CONTINUE -->
+            <div>
+                <div class="booking-sidebar">
+                    <h3 style="font-size:18px; font-weight:800; margin-bottom:2px;">Booking Summary</h3>
+
+                    <!-- Apply Coupon Trigger (mirrors mobile app CouponList trigger) -->
+                    <button type="button" class="cg-coupon-trigger" id="applyCouponTriggerBtn" onclick="openCouponModal()">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <div style="width:36px; height:36px; border-radius:10px; background:var(--primary-subtle); color:var(--primary); display:flex; align-items:center; justify-content:center;">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                            </div>
+                            <div style="text-align:left;">
+                                <div id="couponTriggerTitle" style="font-weight:700; font-size:14px; color:var(--text-main);">Apply Coupon</div>
+                                <div style="font-size:12px; color:var(--text-muted);"><?php echo count($activeCoupons) > 0 ? (count($activeCoupons) . ' offer(s) available') : 'Enter a promo code'; ?></div>
                             </div>
                         </div>
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label class="form-label">Email Address (for ticket receipt)</label>
-                            <input type="email" name="guest_email" class="form-control" placeholder="e.g. rahul@example.com">
+                        <svg width="18" height="18" fill="none" stroke="var(--text-muted)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+
+                    <!-- Applied Voucher Card (mirrors mobile app Applied Voucher Code box) -->
+                    <div id="appliedVoucherCard" style="display:none; padding:12px 14px; border:1px dashed var(--success); background:var(--success-subtle); border-radius:var(--radius-sm); justify-content:space-between; align-items:flex-start; gap:10px;">
+                        <div>
+                            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--success);">Applied Voucher Code</div>
+                            <div id="appliedVoucherCode" style="font-weight:800; font-size:14px; color:var(--text-main);"></div>
+                            <div id="appliedVoucherTitle" style="font-size:12px; color:var(--text-secondary);"></div>
                         </div>
+                        <button type="button" onclick="removeAppliedCoupon()" style="background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:18px; line-height:1;" title="Remove Coupon">&times;</button>
+                    </div>
+
+                    <!-- Pay from Wallet (when logged in with balance > 0) -->
+                    <?php if ($userWallet > 0): ?>
+                    <div style="padding:12px 14px; background:linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border:1px solid #f59e0b; border-radius:var(--radius-sm); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div>
+                            <div style="font-weight:700; font-size:13px; color:#b45309;">Pay from ClubGo Wallet</div>
+                            <div style="font-size:12px; color:#92400e;">Available: <?php echo htmlspecialchars($currency); ?><?php echo number_format($userWallet, 2); ?></div>
+                        </div>
+                        <input type="checkbox" id="walletToggleSwitch" onchange="recalcPricing()" style="width:18px; height:18px; cursor:pointer;">
                     </div>
                     <?php endif; ?>
-                </div>
 
-                <!-- Right: Price Breakdown & Checkout Summary -->
-                <div>
-                    <div class="booking-sidebar">
-                        <h3 style="font-size:18px; font-weight:800; margin-bottom:14px;">Order Summary</h3>
-
-                        <!-- Promo Code Input -->
-                        <div style="margin-bottom:14px;">
-                            <label class="form-label">Have a Promo / Coupon Code?</label>
-                            <div style="display:flex; gap:8px;">
-                                <input type="text" id="couponCodeInput" class="form-control" placeholder="e.g. WELCOME5" style="text-transform:uppercase;">
-                                <button type="button" class="btn btn-secondary" onclick="applyCoupon()">Apply</button>
-                            </div>
-                            <div id="couponStatusMsg" style="font-size:12px; margin-top:6px;"></div>
+                    <!-- Live Selection Snapshot -->
+                    <div style="font-size:13px; color:var(--text-secondary); display:flex; flex-direction:column; gap:6px; padding:12px 14px; background:var(--bg-alt); border-radius:var(--radius-sm);">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-muted);">Date</span>
+                            <strong id="sidebarDateVal">—</strong>
                         </div>
-
-                        <!-- Wallet Balance Option -->
-                        <?php if ($userWallet > 0): ?>
-                        <div style="padding:14px; background:linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border:1px solid #f59e0b; border-radius:var(--radius-md); margin-bottom:14px;">
-                            <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <div>
-                                    <div style="font-weight:700; font-size:13px; color:#b45309;">Use ClubGo Wallet Balance</div>
-                                    <div style="font-size:12px; color:#92400e;">Available: ₹ <?php echo number_format($userWallet, 2); ?></div>
-                                </div>
-                                <input type="checkbox" id="useWalletCheckbox" onchange="toggleWalletUsage()" style="width:18px; height:18px; cursor:pointer;">
-                            </div>
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-muted);">Entry Time</span>
+                            <strong id="sidebarTimeVal">—</strong>
                         </div>
-                        <?php endif; ?>
-
-                        <!-- Breakdown Table -->
-                        <div style="display:flex; flex-direction:column; gap:10px; font-size:14px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-md);">
-                            <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--text-muted);">Pass Price (<span id="summaryQty">1</span>x)</span>
-                                <span style="font-weight:600;" id="summarySubtotal">₹ <?php echo number_format($defaultPrice, 2); ?></span>
-                            </div>
-                            <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--text-muted);">Taxes & Fees (<?php echo $taxRate; ?>%)</span>
-                                <span style="font-weight:600;" id="summaryTax">₹ <?php echo number_format(($defaultPrice * $taxRate) / 100, 2); ?></span>
-                            </div>
-                            <div style="display:flex; justify-content:space-between; color:var(--success); display:none;" id="couponRow">
-                                <span>Coupon Discount</span>
-                                <span style="font-weight:600;" id="summaryCoupon">- ₹ 0.00</span>
-                            </div>
-                            <div style="display:flex; justify-content:space-between; color:var(--accent); display:none;" id="walletRow">
-                                <span>Wallet Balance Applied</span>
-                                <span style="font-weight:600;" id="summaryWallet">- ₹ 0.00</span>
-                            </div>
-                            <hr style="border:none; border-top:1px solid var(--border);">
-                            <div style="display:flex; justify-content:space-between; font-size:16px; font-weight:800;">
-                                <span>Total Payable</span>
-                                <span style="color:var(--primary);" id="summaryGrandTotal">₹ <?php echo number_format($defaultPrice + ($defaultPrice * $taxRate) / 100, 2); ?></span>
-                            </div>
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-muted);">Ticket</span>
+                            <strong id="sidebarTicketVal">Not selected</strong>
                         </div>
-
-                        <button type="submit" class="btn btn-primary btn-lg w-100" style="margin-top:10px;">
-                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            Confirm & Generate Pass
-                        </button>
-
-                        <div style="font-size:12px; text-align:center; color:var(--text-muted);">
-                            By clicking confirm, you agree to ClubGo Booking Terms & Club Entry Policies.
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-muted);">Guests</span>
+                            <strong id="sidebarGuestsVal">0 Guests</strong>
                         </div>
                     </div>
+
+                    <!-- Price Rows (mirrors mobile app priceRow: Sub Total, Wallet, Coupon, Total / Pay At Venue) -->
+                    <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-muted);">Sub Total:</span>
+                            <span style="font-weight:700;" id="priceSubtotal"><?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
+                        <div style="display:none; justify-content:space-between; color:var(--success);" id="priceCouponRow">
+                            <span>Coupon Code:</span>
+                            <span style="font-weight:700;" id="priceCouponVal">- <?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
+                        <div style="display:none; justify-content:space-between; color:#b45309;" id="priceWalletRow">
+                            <span>Wallet:</span>
+                            <span style="font-weight:700;" id="priceWalletVal">- <?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
+                        <hr style="border:none; border-top:1px dashed var(--border);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:17px; font-weight:800;">
+                            <div>
+                                <div>Total:</div>
+                                <div style="font-size:11px; font-weight:600; color:var(--success);">Pay At Venue</div>
+                            </div>
+                            <span style="color:var(--primary); font-size:20px;" id="priceGrandTotal"><?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-primary btn-lg w-100" id="continueBookingBtn" onclick="openBookingSummaryModal()">
+                        CONTINUE
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </button>
                 </div>
             </div>
-        </form>
+        </div>
+        <?php endif; ?>
     </div>
 </main>
 
+<!-- Available Coupons Modal (mirrors mobile app CouponList.dart) -->
+<div class="modal-backdrop" id="couponModal">
+    <div class="modal-box" style="max-width:520px;">
+        <div class="modal-header">
+            <div class="modal-title">Available Coupons</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('couponModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <!-- Manual Coupon Entry -->
+            <div style="display:flex; gap:8px; margin-bottom:14px;">
+                <input type="text" id="manualCouponInput" class="form-control" placeholder="Enter voucher code" style="text-transform:uppercase;">
+                <button type="button" class="btn btn-primary" onclick="applyManualCoupon()">Apply</button>
+            </div>
+            <div id="manualCouponMsg" style="font-size:12px; margin-bottom:16px;"></div>
+
+            <!-- Active Coupons List -->
+            <div id="couponListContainer">
+                <?php if (!empty($activeCoupons)): ?>
+                    <?php foreach ($activeCoupons as $cp): ?>
+                    <div class="cg-coupon-item" data-min-amt="<?php echo $cp['min_amt']; ?>">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <span class="cg-coupon-code-pill"><?php echo htmlspecialchars($cp['coupon_code']); ?></span>
+                            <strong style="font-size:16px; color:var(--primary);"><?php echo htmlspecialchars($currency . number_format($cp['c_value'])); ?> OFF</strong>
+                        </div>
+                        <div style="font-weight:700; font-size:14px; margin-bottom:4px;"><?php echo htmlspecialchars($cp['coupon_title']); ?></div>
+                        <?php if (!empty($cp['c_desc'])): ?>
+                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"><?php echo htmlspecialchars($cp['c_desc']); ?></p>
+                        <?php endif; ?>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:11px; color:var(--text-muted);">Min order: <?php echo htmlspecialchars($currency . number_format($cp['min_amt'])); ?> • Valid till <?php echo htmlspecialchars($cp['cdate']); ?></span>
+                            <button type="button" class="btn btn-sm btn-outline cg-coupon-apply-btn"
+                                data-cid="<?php echo $cp['id']; ?>"
+                                data-code="<?php echo htmlspecialchars($cp['coupon_code']); ?>"
+                                data-title="<?php echo htmlspecialchars($cp['coupon_title']); ?>"
+                                data-val="<?php echo $cp['c_value']; ?>"
+                                data-min="<?php echo $cp['min_amt']; ?>"
+                                onclick="applyCouponFromList(this)">
+                                Apply
+                            </button>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">
+                        No active coupons available right now.
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Summary Confirmation Modal (exact mirror of continuebottomSheet() in ticket.dart) -->
+<div class="modal-backdrop" id="bookingSummaryModal">
+    <div class="modal-box" style="max-width:540px;">
+        <div class="modal-header">
+            <div class="modal-title">Booking Summary</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('bookingSummaryModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" style="padding:20px 24px;">
+            <div id="summaryErrorBox" style="display:none; padding:10px 14px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
+
+            <!-- User Details Row (or Guest Form if not logged in) -->
+            <?php if ($loggedInUser): ?>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
+                <div style="font-weight:800; font-size:15px; color:var(--text-main);"><?php echo htmlspecialchars($loggedInUser['name']); ?></div>
+                <div style="text-align:right; font-size:13px; color:var(--text-secondary);">
+                    <div><?php echo htmlspecialchars($loggedInUser['mobile']); ?></div>
+                    <div><?php echo htmlspecialchars($loggedInUser['email']); ?></div>
+                </div>
+            </div>
+            <?php else: ?>
+            <div style="background:var(--bg-alt); padding:14px; border-radius:var(--radius-md); margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <span style="font-weight:700; font-size:13px;">Primary Guest Details</span>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('bookingSummaryModal'); openModal('authModal');">Sign In / OTP</button>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                    <input type="text" id="summaryGuestName" class="form-control" style="height:40px; background:var(--surface);" placeholder="Full Name *" required>
+                    <input type="tel" id="summaryGuestMobile" class="form-control" style="height:40px; background:var(--surface);" placeholder="10-digit Mobile *" maxlength="10" required>
+                </div>
+                <input type="email" id="summaryGuestEmail" class="form-control" style="height:40px; background:var(--surface);" placeholder="Email Address (optional)">
+            </div>
+            <?php endif; ?>
+
+            <hr style="border:none; border-top:1.5px dashed var(--border); margin:14px 0;">
+
+            <!-- Event Title & Address -->
+            <div style="font-weight:800; font-size:16px; margin-bottom:3px;"><?php echo htmlspecialchars($ev['title']); ?></div>
+            <div style="font-size:13px; color:var(--text-muted); margin-bottom:14px;"><?php echo htmlspecialchars($ev['address'] ?: $ev['place_name']); ?></div>
+
+            <div class="cg-summary-grid">
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Ticket Type</div>
+                    <div class="cg-summary-val" id="modalTicketType">—</div>
+                </div>
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Guests</div>
+                    <div class="cg-summary-val" id="modalGuestsSummary">—</div>
+                </div>
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Selected Date</div>
+                    <div class="cg-summary-val" id="modalSelectedDate">—</div>
+                </div>
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Event Start Time</div>
+                    <div class="cg-summary-val" id="modalSelectedTime">—</div>
+                </div>
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Last Entry Time</div>
+                    <div class="cg-summary-val" id="modalLastEntryTime">—</div>
+                </div>
+                <div class="cg-summary-item">
+                    <div class="cg-summary-label">Pay At Venue</div>
+                    <div class="cg-summary-val" style="color:var(--primary); font-size:17px;" id="modalPayAtVenue"><?php echo htmlspecialchars($currency); ?>0.00</div>
+                </div>
+            </div>
+
+            <!-- Collapsible Terms Preview -->
+            <div id="termsPreviewBox" style="display:none; max-height:140px; overflow-y:auto; padding:12px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:12px; color:var(--text-secondary); margin-bottom:14px; line-height:1.6;">
+                <?php echo !empty($ev['term_and_condition']) ? $ev['term_and_condition'] : '<ul><li>Valid physical Govt ID proof is mandatory (21+).</li><li>Club rules and couple ratio policies apply at entry.</li></ul>'; ?>
+                <?php if (!empty($ev['disclaimer'])): ?>
+                    <div style="margin-top:8px;"><strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?></div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Required Terms Checkbox (mirrors ticket.dart lines 2258-2299) -->
+            <label style="display:flex; align-items:flex-start; gap:10px; font-size:13px; color:var(--text-secondary); cursor:pointer; margin:16px 0 18px;">
+                <input type="checkbox" id="acceptTermsCheckbox" style="width:18px; height:18px; margin-top:2px; accent-color:var(--primary); cursor:pointer; flex-shrink:0;">
+                <span>
+                    I confirm that I've reviewed the booking summary and agree to the
+                    <a href="javascript:void(0);" onclick="event.preventDefault(); const box = document.getElementById('termsPreviewBox'); box.style.display = (box.style.display === 'none' ? 'block' : 'none');" style="color:var(--primary); font-weight:700; text-decoration:underline;">terms and conditions.</a>
+                </span>
+            </label>
+
+            <button type="button" id="finalConfirmBookingBtn" class="btn btn-primary btn-lg w-100" onclick="submitFinalBooking()">
+                CONTINUE & CONFIRM BOOKING
+            </button>
+        </div>
+    </div>
+</div>
+
+<?php if (!$isNonBooking && !empty($ticketList)): ?>
 <script>
-let currentPrice = <?php echo (float)$defaultPrice; ?>;
-let currentQty = 1;
-let couponDiscount = 0;
-let walletDiscount = 0;
-const userWalletBal = <?php echo (float)$userWallet; ?>;
-const taxPercent = <?php echo (float)$taxRate; ?>;
+// Exact Mobile App TicketCalculator & Flow State (ported from TicketCalcuatore.dart + ticket.dart)
+const CURRENCY = <?php echo json_encode($currency); ?>;
+const EVENT_ID = <?php echo (int)$eid; ?>;
+const EVENT_SDATE = <?php echo json_encode($ev['sdate']); ?>;
+const EVENT_EDATE = <?php echo json_encode($ev['edate'] ?: $ev['sdate']); ?>;
+const USER_WALLET = <?php echo (float)$userWallet; ?>;
+const IS_LOGGED_IN = <?php echo $loggedInUser ? 'true' : 'false'; ?>;
+const TICKET_LIST = <?php echo json_encode($ticketList, JSON_UNESCAPED_UNICODE); ?>;
 
-function selectTicketTier(el) {
-    document.querySelectorAll('.booking-ticket-type').forEach(card => card.classList.remove('selected'));
-    el.classList.add('selected');
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS_FULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
-    const typeId = el.dataset.typeId;
-    const typeName = el.dataset.typeName;
-    const price = parseFloat(el.dataset.typePrice) || 0;
+let availableDates = [];
+let timeGroupedTickets = {};
+let uniqueTimes = [];
 
-    document.getElementById('selectedTypeId').value = typeId;
-    document.getElementById('selectedTypeName').value = typeName;
-    document.getElementById('selectedTicketPrice').value = price;
-    currentPrice = price;
+let selectedDateStr = ''; // YYYY-MM-DD
+let selectedTimeStr = ''; // HH:mm:ss
+let selectedTicket = null;
 
-    recalcTotal();
+// Calculator State
+let calc = {
+    couples: 0,
+    males: 0,
+    females: 0,
+    coupleRatio: 1,
+    maleRatio: 3
+};
+
+// Coupon & Pricing State
+let appliedCoupon = null; // { id, code, title, value, min_amt }
+let subtotal = 0;
+let couponAmt = 0;
+let walletAmt = 0;
+let grandTotal = 0;
+let totalTicketCount = 0;
+
+function showBookingToast(msg, type = 'info') {
+    const el = document.getElementById('bookingToast');
+    if (!el) return;
+    el.className = 'cg-inline-toast cg-toast-' + type;
+    el.innerText = msg;
+    el.style.display = 'block';
+    clearTimeout(window._cgToastTimer);
+    window._cgToastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 
-function updateQty(delta) {
-    currentQty = Math.max(1, Math.min(10, currentQty + delta));
-    document.getElementById('qtyDisplay').innerText = currentQty;
-    document.getElementById('selectedTotalQty').value = currentQty;
-    document.getElementById('summaryQty').innerText = currentQty;
-    recalcTotal();
+function parseYMD(str) {
+    if (!str) return null;
+    const parts = str.split(' ')[0].split('-');
+    if (parts.length !== 3) return null;
+    return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
 }
 
-function applyCoupon() {
-    const code = document.getElementById('couponCodeInput').value.trim();
-    const statusMsg = document.getElementById('couponStatusMsg');
-    const subtotal = currentPrice * currentQty;
+function toYMD(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
 
-    if (!code) {
-        statusMsg.innerHTML = '<span style="color:var(--danger);">Please enter a coupon code.</span>';
+function formatDateChip(d) {
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${day} ${MONTHS_SHORT[d.getMonth()]}, ${DAYS_FULL[d.getDay()]}`;
+}
+
+function formatTime12(time24) {
+    if (!time24) return '';
+    const parts = time24.split(':');
+    let h = parseInt(parts[0], 10) || 0;
+    const m = String(parseInt(parts[1], 10) || 0).padStart(2, '0');
+    const period = h >= 12 ? 'PM' : 'AM';
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${h}:${m} ${period}`;
+}
+
+function parseRatio(ratioStr) {
+    const parts = String(ratioStr || '1:3').split(':');
+    const cr = (parts.length === 2 && parseInt(parts[0], 10) > 0) ? parseInt(parts[0], 10) : 1;
+    const mr = (parts.length === 2 && parseInt(parts[1], 10) >= 0) ? parseInt(parts[1], 10) : 3;
+    return { cr, mr };
+}
+
+// 1. Generate Dates (mirrors generateDateList in ticket.dart)
+function initDatesAndTimes() {
+    const start = parseYMD(EVENT_SDATE);
+    const end = parseYMD(EVENT_EDATE);
+    availableDates = [];
+
+    if (start) {
+        if (!end || end <= start) {
+            availableDates.push(start);
+        } else {
+            let cur = new Date(start.getTime());
+            let guard = 0;
+            while (cur < end && guard < 60) {
+                availableDates.push(new Date(cur.getTime()));
+                cur.setDate(cur.getDate() + 1);
+                guard++;
+            }
+            if (availableDates.length === 0) availableDates.push(start);
+        }
+    }
+
+    // Group tickets by ticket_stime (mirrors groupTicketsByTime in ticket.dart)
+    timeGroupedTickets = {};
+    uniqueTimes = [];
+    TICKET_LIST.forEach(t => {
+        const tm = t.ticket_stime || '00:00:00';
+        if (!timeGroupedTickets[tm]) {
+            timeGroupedTickets[tm] = [];
+            uniqueTimes.push(tm);
+        }
+        timeGroupedTickets[tm].push(t);
+    });
+
+    // Auto-select today if present, else first non-past date
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    let defaultDate = null;
+    for (const d of availableDates) {
+        if (d.getTime() === today.getTime()) {
+            defaultDate = d;
+            break;
+        }
+    }
+    if (!defaultDate) {
+        defaultDate = availableDates.find(d => d >= today) || availableDates[0];
+    }
+    if (defaultDate) {
+        selectedDateStr = toYMD(defaultDate);
+    }
+
+    renderDates();
+    if (selectedDateStr) {
+        // Auto-select first available non-past time slot
+        const firstValidTime = findFirstAvailableTime(selectedDateStr);
+        if (firstValidTime) {
+            selectedTimeStr = firstValidTime;
+        }
+        renderTimes();
+        renderTickets();
+        // Auto-select first ticket tier if available
+        if (selectedTimeStr && timeGroupedTickets[selectedTimeStr] && timeGroupedTickets[selectedTimeStr].length > 0) {
+            selectTicketTier(timeGroupedTickets[selectedTimeStr][0]);
+        }
+    }
+}
+
+function isTimePastForDate(dateYmd, timeStr) {
+    const today = new Date();
+    const sel = parseYMD(dateYmd);
+    if (!sel) return false;
+    const isToday = (sel.getFullYear() === today.getFullYear() && sel.getMonth() === today.getMonth() && sel.getDate() === today.getDate());
+    if (!isToday) return false;
+
+    const parts = timeStr.split(':');
+    const hour = parseInt(parts[0], 10) || 0;
+    const minute = parseInt(parts[1], 10) || 0;
+
+    // Exact mobile app logic (ticket.dart lines 736-748): AM times (0-11) shift to next day
+    const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (hour < 12 ? 1 : 0), hour, minute, 0);
+    return checkDate < today;
+}
+
+function findFirstAvailableTime(dateYmd) {
+    for (const tm of uniqueTimes) {
+        if (!isTimePastForDate(dateYmd, tm)) return tm;
+    }
+    return uniqueTimes[0] || '';
+}
+
+function renderDates() {
+    const container = document.getElementById('dateChipsContainer');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    container.innerHTML = availableDates.map(d => {
+        const ymd = toYMD(d);
+        const isPast = d < today;
+        const isSelected = (ymd === selectedDateStr);
+        return `<button type="button" class="cg-select-chip ${isSelected ? 'active' : ''} ${isPast ? 'disabled' : ''}"
+                    ${isPast ? 'disabled' : `onclick="onSelectDate('${ymd}')"`}>
+                    ${formatDateChip(d)}
+                </button>`;
+    }).join('');
+
+    const selDateObj = parseYMD(selectedDateStr);
+    document.getElementById('sidebarDateVal').innerText = selDateObj ? formatDateChip(selDateObj) : '—';
+}
+
+function onSelectDate(ymd) {
+    selectedDateStr = ymd;
+    selectedTimeStr = findFirstAvailableTime(ymd);
+    selectedTicket = null;
+    resetCounters();
+    renderDates();
+    renderTimes();
+    renderTickets();
+    if (selectedTimeStr && timeGroupedTickets[selectedTimeStr] && timeGroupedTickets[selectedTimeStr].length > 0) {
+        selectTicketTier(timeGroupedTickets[selectedTimeStr][0]);
+    }
+}
+
+function renderTimes() {
+    const container = document.getElementById('timeChipsContainer');
+    if (!selectedDateStr) {
+        container.innerHTML = '<div class="cg-empty-hint">Please Select Date First</div>';
+        document.getElementById('sidebarTimeVal').innerText = '—';
         return;
     }
 
+    container.innerHTML = uniqueTimes.map(tm => {
+        const isPast = isTimePastForDate(selectedDateStr, tm);
+        const isSelected = (tm === selectedTimeStr);
+        return `<button type="button" class="cg-select-chip ${isSelected ? 'active' : ''} ${isPast ? 'disabled' : ''}"
+                    ${isPast ? 'disabled' : `onclick="onSelectTime('${tm}')"`}>
+                    ${formatTime12(tm)}
+                </button>`;
+    }).join('');
+
+    document.getElementById('sidebarTimeVal').innerText = selectedTimeStr ? formatTime12(selectedTimeStr) : '—';
+}
+
+function onSelectTime(tm) {
+    selectedTimeStr = tm;
+    selectedTicket = null;
+    resetCounters();
+    renderTimes();
+    renderTickets();
+    if (timeGroupedTickets[tm] && timeGroupedTickets[tm].length > 0) {
+        selectTicketTier(timeGroupedTickets[tm][0]);
+    }
+}
+
+function renderTickets() {
+    const container = document.getElementById('ticketCardsContainer');
+    if (!selectedTimeStr || !timeGroupedTickets[selectedTimeStr]) {
+        container.innerHTML = '<div class="cg-empty-hint">No tickets available for this time</div>';
+        document.getElementById('guestCounterCard').style.display = 'none';
+        document.getElementById('sidebarTicketVal').innerText = 'Not selected';
+        return;
+    }
+
+    const list = timeGroupedTickets[selectedTimeStr];
+    container.innerHTML = list.map((t, idx) => {
+        const isSelected = selectedTicket && selectedTicket.typeid === t.typeid;
+        const endLbl = t.ticket_etime ? (' - ' + formatTime12(t.ticket_etime)) : '';
+        const soldOut = (t.tlimit > 0 && t.ticket_limit <= 0);
+        return `<button type="button" class="cg-ticket-pill-card ${isSelected ? 'active' : ''} ${soldOut ? 'disabled' : ''}"
+                    ${soldOut ? 'disabled' : `onclick="onSelectTicketIndex(${idx})"`}>
+                    <div class="cg-ticket-pill-name">${escapeHtml(t.ticket_name)}</div>
+                    ${t.ticket_details ? `<div class="cg-ticket-pill-sub">${escapeHtml(t.ticket_details)}</div>` : ''}
+                    <div class="cg-ticket-pill-meta">
+                        <span>${formatTime12(t.ticket_stime)}${endLbl}</span>
+                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : `<span>Ratio ${escapeHtml(t.couple_ratio)}</span>`}
+                    </div>
+                </button>`;
+    }).join('');
+}
+
+function onSelectTicketIndex(idx) {
+    const list = timeGroupedTickets[selectedTimeStr] || [];
+    if (list[idx]) {
+        selectTicketTier(list[idx]);
+    }
+}
+
+function selectTicketTier(ticket) {
+    selectedTicket = ticket;
+    const { cr, mr } = parseRatio(ticket.couple_ratio);
+    calc = { couples: 0, males: 0, females: 0, coupleRatio: cr, maleRatio: mr };
+
+    // Remove coupon on ticket switch
+    appliedCoupon = null;
+    updateCouponUI();
+
+    // Update guest price & description labels (exact match to ticket.dart lines 982, 1228, 1474)
+    const isSingle = (ticket.entry_type === 'single');
+    document.getElementById('couplePriceLabel').innerText = CURRENCY + (isSingle ? 0 : ticket.ticket_cprice);
+    document.getElementById('malePriceLabel').innerText = CURRENCY + (isSingle ? ticket.ticket_price : ticket.ticket_mprice);
+    document.getElementById('femalePriceLabel').innerText = CURRENCY + (isSingle ? 0 : ticket.ticket_fprice);
+
+    document.getElementById('coupleDescLabel').innerText = ticket.ticket_cdesc || '';
+    document.getElementById('maleDescLabel').innerText = ticket.ticket_mdesc || '';
+    document.getElementById('femaleDescLabel').innerText = ticket.ticket_fdesc || '';
+
+    document.getElementById('ratioRuleBadge').innerText = `Couple : Male Ratio ${cr}:${mr}`;
+    document.getElementById('guestCounterCard').style.display = 'block';
+    document.getElementById('sidebarTicketVal').innerText = ticket.ticket_name;
+
+    renderTickets();
+    updateCounterDisplay();
+    recalcPricing();
+}
+
+function resetCounters() {
+    calc.couples = 0;
+    calc.males = 0;
+    calc.females = 0;
+    appliedCoupon = null;
+    updateCouponUI();
+    updateCounterDisplay();
+    recalcPricing();
+}
+
+// Exact TicketCalculator port (TicketCalcuatore.dart)
+function handleCounter(kind, delta) {
+    if (!selectedTicket) {
+        showBookingToast('Please select a ticket first.', 'error');
+        return;
+    }
+
+    if (kind === 'couple') {
+        if (delta > 0) {
+            calc.couples++;
+        } else if (calc.couples > 0) {
+            calc.couples--;
+        }
+    } else if (kind === 'male') {
+        if (delta > 0) {
+            if (calc.females > 0) {
+                calc.females--;
+                calc.couples++;
+                showBookingToast('1 Male + 1 Female automatically paired into 1 Couple!', 'info');
+            } else {
+                const maxMales = (calc.couples / calc.coupleRatio) * calc.maleRatio;
+                if ((calc.males + 1) <= maxMales) {
+                    calc.males++;
+                } else {
+                    showBookingToast(`Ratio rule (${calc.coupleRatio}:${calc.maleRatio}): Please add a Couple before adding more Male guests.`, 'error');
+                    return;
+                }
+            }
+        } else if (calc.males > 0) {
+            calc.males--;
+        }
+    } else if (kind === 'female') {
+        if (delta > 0) {
+            if (calc.males > 0) {
+                calc.males--;
+                calc.couples++;
+                showBookingToast('1 Female + 1 Male automatically paired into 1 Couple!', 'info');
+            } else {
+                calc.females++;
+            }
+        } else if (calc.females > 0) {
+            calc.females--;
+        }
+    }
+
+    updateCounterDisplay();
+    recalcPricing();
+}
+
+function pad2(n) {
+    return n > 9 ? String(n) : ('0' + n);
+}
+
+function updateCounterDisplay() {
+    document.getElementById('coupleCounterVal').innerText = pad2(calc.couples);
+    document.getElementById('maleCounterVal').innerText = pad2(calc.males);
+    document.getElementById('femaleCounterVal').innerText = pad2(calc.females);
+    document.getElementById('sidebarGuestsVal').innerText = `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
+}
+
+function recalcPricing() {
+    if (!selectedTicket) {
+        subtotal = 0;
+        totalTicketCount = 0;
+    } else if (selectedTicket.entry_type === 'single') {
+        totalTicketCount = (calc.couples * 2) + calc.males + calc.females;
+        subtotal = totalTicketCount * selectedTicket.ticket_price;
+    } else {
+        totalTicketCount = calc.couples + calc.males + calc.females;
+        subtotal = (calc.couples * selectedTicket.ticket_cprice) +
+                   (calc.males * selectedTicket.ticket_mprice) +
+                   (calc.females * selectedTicket.ticket_fprice);
+    }
+
+    // Re-check coupon minimum bill
+    if (appliedCoupon && subtotal < appliedCoupon.min_amt) {
+        appliedCoupon = null;
+        updateCouponUI();
+    }
+    couponAmt = appliedCoupon ? Math.min(subtotal, appliedCoupon.value) : 0;
+
+    const afterCoupon = Math.max(0, subtotal - couponAmt);
+
+    // Wallet toggle
+    const walletSwitch = document.getElementById('walletToggleSwitch');
+    if (walletSwitch && walletSwitch.checked && USER_WALLET > 0 && afterCoupon > 0) {
+        walletAmt = Math.min(USER_WALLET, afterCoupon);
+    } else {
+        walletAmt = 0;
+    }
+
+    grandTotal = Math.max(0, afterCoupon - walletAmt);
+
+    document.getElementById('priceSubtotal').innerText = CURRENCY + subtotal.toFixed(2);
+
+    const cRow = document.getElementById('priceCouponRow');
+    if (couponAmt > 0) {
+        cRow.style.display = 'flex';
+        document.getElementById('priceCouponVal').innerText = '- ' + CURRENCY + couponAmt.toFixed(2);
+    } else {
+        cRow.style.display = 'none';
+    }
+
+    const wRow = document.getElementById('priceWalletRow');
+    if (walletAmt > 0) {
+        wRow.style.display = 'flex';
+        document.getElementById('priceWalletVal').innerText = '- ' + CURRENCY + walletAmt.toFixed(2);
+    } else {
+        wRow.style.display = 'none';
+    }
+
+    document.getElementById('priceGrandTotal').innerText = CURRENCY + grandTotal.toFixed(2);
+}
+
+// Coupon Modal Logic
+function openCouponModal() {
+    document.getElementById('manualCouponMsg').innerHTML = '';
+    document.querySelectorAll('.cg-coupon-apply-btn').forEach(btn => {
+        const minAmt = parseFloat(btn.dataset.min) || 0;
+        if (subtotal >= minAmt && subtotal > 0) {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+        } else {
+            btn.disabled = true;
+            btn.style.opacity = '0.45';
+        }
+    });
+    openModal('couponModal');
+}
+
+function applyCouponFromList(btn) {
+    const cid = parseInt(btn.dataset.cid, 10);
+    fetch('auth_handler.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check_coupon', cid, amount: subtotal })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'success') {
+            appliedCoupon = {
+                id: res.coupon_id,
+                code: res.coupon_code,
+                title: res.title,
+                value: parseFloat(res.discount) || 0,
+                min_amt: parseFloat(res.min_amt) || 0
+            };
+            updateCouponUI();
+            recalcPricing();
+            closeModal('couponModal');
+            showBookingToast(res.message, 'success');
+        } else {
+            document.getElementById('manualCouponMsg').innerHTML = `<span style="color:var(--danger);font-weight:600;">${escapeHtml(res.message)}</span>`;
+        }
+    });
+}
+
+function applyManualCoupon() {
+    const code = document.getElementById('manualCouponInput').value.trim();
+    const msgEl = document.getElementById('manualCouponMsg');
+    if (!code) {
+        msgEl.innerHTML = '<span style="color:var(--danger);">Please enter a voucher code.</span>';
+        return;
+    }
     fetch('auth_handler.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'check_coupon', code, amount: subtotal })
     })
-    .then(res => res.json())
-    .then(data => {
-        if (data.status === 'success') {
-            couponDiscount = parseFloat(data.discount) || 0;
-            statusMsg.innerHTML = `<span style="color:var(--success); font-weight:600;">${data.message}</span>`;
-            document.getElementById('couponRow').style.display = 'flex';
-            document.getElementById('summaryCoupon').innerText = `- ₹ ${couponDiscount.toFixed(2)}`;
-            document.getElementById('selectedCouponDiscount').value = couponDiscount;
-            recalcTotal();
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'success') {
+            appliedCoupon = {
+                id: res.coupon_id,
+                code: res.coupon_code,
+                title: res.title,
+                value: parseFloat(res.discount) || 0,
+                min_amt: parseFloat(res.min_amt) || 0
+            };
+            updateCouponUI();
+            recalcPricing();
+            closeModal('couponModal');
+            showBookingToast(res.message, 'success');
         } else {
-            couponDiscount = 0;
-            statusMsg.innerHTML = `<span style="color:var(--danger);">${data.message}</span>`;
-            document.getElementById('couponRow').style.display = 'none';
-            document.getElementById('selectedCouponDiscount').value = 0;
-            recalcTotal();
+            msgEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">${escapeHtml(res.message)}</span>`;
         }
-    })
-    .catch(() => {
-        statusMsg.innerHTML = '<span style="color:var(--danger);">Failed to apply coupon.</span>';
     });
 }
 
-function toggleWalletUsage() {
-    const isChecked = document.getElementById('useWalletCheckbox')?.checked;
-    if (isChecked) {
-        const subtotal = currentPrice * currentQty;
-        const tax = (subtotal * taxPercent) / 100;
-        const netBeforeWallet = Math.max(0, (subtotal + tax) - couponDiscount);
-        walletDiscount = Math.min(userWalletBal, netBeforeWallet);
-        document.getElementById('walletRow').style.display = 'flex';
-        document.getElementById('summaryWallet').innerText = `- ₹ ${walletDiscount.toFixed(2)}`;
+function removeAppliedCoupon() {
+    appliedCoupon = null;
+    updateCouponUI();
+    recalcPricing();
+}
+
+function updateCouponUI() {
+    const titleEl = document.getElementById('couponTriggerTitle');
+    const cardEl = document.getElementById('appliedVoucherCard');
+    if (appliedCoupon) {
+        titleEl.innerText = 'Coupon applied!';
+        titleEl.style.color = 'var(--success)';
+        cardEl.style.display = 'flex';
+        document.getElementById('appliedVoucherCode').innerText = appliedCoupon.code;
+        document.getElementById('appliedVoucherTitle').innerText = appliedCoupon.title;
     } else {
-        walletDiscount = 0;
-        if (document.getElementById('walletRow')) {
-            document.getElementById('walletRow').style.display = 'none';
+        titleEl.innerText = 'Apply Coupon';
+        titleEl.style.color = 'var(--text-main)';
+        cardEl.style.display = 'none';
+    }
+}
+
+// Step 6: Open Booking Summary Modal (exact validation from ticket.dart lines 340-362)
+function openBookingSummaryModal() {
+    if (!selectedDateStr) {
+        showBookingToast('Please select a date first.', 'error');
+        return;
+    }
+    if (!selectedTimeStr || !selectedTicket) {
+        showBookingToast('Please select a time slot and ticket tier.', 'error');
+        return;
+    }
+    if (calc.couples === 0 && calc.males === 0 && calc.females === 0) {
+        showBookingToast('Please Select At Least One Ticket', 'error');
+        return;
+    }
+    const maxMales = (calc.couples / calc.coupleRatio) * calc.maleRatio;
+    if (calc.males > maxMales) {
+        showBookingToast(`Please select couple and male in ${calc.coupleRatio}:${calc.maleRatio} ratio`, 'error');
+        return;
+    }
+    if (selectedTicket.tlimit > 0 && totalTicketCount > selectedTicket.ticket_limit) {
+        showBookingToast(`Only ${selectedTicket.ticket_limit} pass(es) remaining for this tier.`, 'error');
+        return;
+    }
+
+    const selDateObj = parseYMD(selectedDateStr);
+    document.getElementById('modalTicketType').innerText = selectedTicket.ticket_name;
+    document.getElementById('modalGuestsSummary').innerText = `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
+    document.getElementById('modalSelectedDate').innerText = selDateObj ? formatDateChip(selDateObj) : selectedDateStr;
+    document.getElementById('modalSelectedTime').innerText = formatTime12(selectedTimeStr);
+    document.getElementById('modalLastEntryTime').innerText = formatTime12(selectedTicket.ticket_etime);
+    document.getElementById('modalPayAtVenue').innerText = CURRENCY + grandTotal.toFixed(2);
+    document.getElementById('summaryErrorBox').style.display = 'none';
+    document.getElementById('acceptTermsCheckbox').checked = false;
+
+    openModal('bookingSummaryModal');
+}
+
+function submitFinalBooking() {
+    const errBox = document.getElementById('summaryErrorBox');
+    errBox.style.display = 'none';
+
+    if (!document.getElementById('acceptTermsCheckbox').checked) {
+        errBox.innerText = 'Accept terms & Condition is required.';
+        errBox.style.display = 'block';
+        return;
+    }
+
+    const payload = {
+        action: 'book_ticket',
+        eid: EVENT_ID,
+        typeid: selectedTicket.typeid,
+        select_date: selectedDateStr,
+        arrival_time: selectedTimeStr,
+        guests_couple: calc.couples,
+        guests_male: calc.males,
+        guests_female: calc.females,
+        coupon_id: appliedCoupon ? appliedCoupon.id : 0,
+        use_wallet: !!(document.getElementById('walletToggleSwitch')?.checked)
+    };
+
+    if (!IS_LOGGED_IN) {
+        const gName = (document.getElementById('summaryGuestName')?.value || '').trim();
+        const gMobile = (document.getElementById('summaryGuestMobile')?.value || '').replace(/\D+/g, '');
+        const gEmail = (document.getElementById('summaryGuestEmail')?.value || '').trim();
+        if (!gName || gMobile.length < 10) {
+            errBox.innerText = 'Please enter your Full Name and valid 10-digit Mobile Number.';
+            errBox.style.display = 'block';
+            return;
         }
-    }
-    document.getElementById('selectedWalletDiscount').value = walletDiscount;
-    recalcTotal();
-}
-
-function recalcTotal() {
-    const subtotal = currentPrice * currentQty;
-    const tax = (subtotal * taxPercent) / 100;
-    
-    // Check wallet if active
-    if (document.getElementById('useWalletCheckbox')?.checked) {
-        const netBeforeWallet = Math.max(0, (subtotal + tax) - couponDiscount);
-        walletDiscount = Math.min(userWalletBal, netBeforeWallet);
-        document.getElementById('summaryWallet').innerText = `- ₹ ${walletDiscount.toFixed(2)}`;
-        document.getElementById('selectedWalletDiscount').value = walletDiscount;
+        payload.guest_name = gName;
+        payload.guest_mobile = gMobile;
+        payload.guest_email = gEmail;
     }
 
-    const grandTotal = Math.max(0, (subtotal + tax) - (couponDiscount + walletDiscount));
+    const btn = document.getElementById('finalConfirmBookingBtn');
+    btn.disabled = true;
+    btn.innerText = 'Confirming Booking...';
 
-    document.getElementById('summarySubtotal').innerText = `₹ ${subtotal.toFixed(2)}`;
-    document.getElementById('summaryTax').innerText = `₹ ${tax.toFixed(2)}`;
-    document.getElementById('summaryGrandTotal').innerText = `₹ ${grandTotal.toFixed(2)}`;
+    fetch('auth_handler.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'success' && res.order_id) {
+            window.location.href = 'ticket_view.php?id=' + res.order_id + '&confirmed=1';
+        } else {
+            btn.disabled = false;
+            btn.innerText = 'CONTINUE & CONFIRM BOOKING';
+            errBox.innerText = res.message || 'Could not complete booking. Please try again.';
+            errBox.style.display = 'block';
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerText = 'CONTINUE & CONFIRM BOOKING';
+        errBox.innerText = 'Network error. Please try again.';
+        errBox.style.display = 'block';
+    });
 }
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+document.addEventListener('DOMContentLoaded', initDatesAndTimes);
 </script>
+<?php endif; ?>
 
 <?php require_once 'includes/footer.php'; ?>

@@ -190,15 +190,22 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
                     </div>
 
                     <!-- Card Footer -->
+                    <?php $isEvRsvp = (strtoupper(trim($ev['non_booking'] ?? '')) === 'TRUE'); ?>
                     <div class="event-card-footer">
                         <div class="event-price-box">
-                            <span class="price-label"><?php echo ($ev['min_price'] > 0) ? 'Starting from' : 'Entry Status'; ?></span>
+                            <span class="price-label"><?php echo $isEvRsvp ? 'Booking Mode' : (($ev['min_price'] > 0) ? 'Starting from' : 'Entry Status'); ?></span>
                             <span class="price-amount">
-                                <?php echo ($ev['min_price'] > 0) ? ('₹ ' . number_format($ev['min_price'])) : '<span style="color:var(--success);">Free Guestlist</span>'; ?>
+                                <?php if ($isEvRsvp): ?>
+                                    <span style="color:var(--primary);">RSVP / Guestlist</span>
+                                <?php elseif ($ev['min_price'] > 0): ?>
+                                    ₹ <?php echo number_format($ev['min_price']); ?>
+                                <?php else: ?>
+                                    <span style="color:var(--success);">Free Guestlist</span>
+                                <?php endif; ?>
                             </span>
                         </div>
                         <a href="event_detail.php?id=<?php echo $ev['id']; ?>" class="btn btn-primary btn-sm btn-pill">
-                            Book Now
+                            <?php echo $isEvRsvp ? 'RSVP' : 'Book Now'; ?>
                         </a>
                     </div>
                 </div>

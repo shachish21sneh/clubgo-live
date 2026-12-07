@@ -1647,3 +1647,585 @@ h1, h2, h3, h4, h5, h6 {
     flex-direction: row;
   }
 }
+
+/* ==========================================================================
+   Mobile-App-Aligned Booking, Ticket & Venue Components (cg-*)
+   ========================================================================== */
+
+/* Event Header Date/Time Corner Box (book_ticket.php) */
+.cg-date-corner-box {
+  background: var(--primary-subtle);
+  border: 1.5px solid var(--primary);
+  border-radius: var(--radius-md);
+  padding: 12px 18px;
+  text-align: center;
+  min-width: 140px;
+  flex-shrink: 0;
+}
+
+.cg-date-corner-day {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cg-date-corner-time {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
+.cg-date-corner-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Step Labels & Horizontal Chip Selectors (Date / Time) */
+.cg-step-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.cg-chip-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cg-select-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.cg-select-chip:hover:not(.disabled):not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.cg-select-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: 0 4px 12px var(--primary-glow);
+}
+
+.cg-select-chip.disabled,
+.cg-select-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--bg-alt);
+  color: var(--text-muted);
+}
+
+.cg-empty-hint {
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--bg-alt);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Ticket Tier Pill Cards (Step 3) */
+.cg-ticket-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .cg-ticket-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.cg-ticket-pill-card {
+  text-align: left;
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-family);
+}
+
+.cg-ticket-pill-card:hover:not(.disabled):not(:disabled) {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.cg-ticket-pill-card.active {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  box-shadow: 0 0 0 2px var(--primary-glow);
+}
+
+.cg-ticket-pill-card.disabled,
+.cg-ticket-pill-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--bg-alt);
+}
+
+.cg-ticket-pill-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.cg-ticket-pill-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.cg-ticket-pill-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+/* Guest Counter Rows (Step 4: Couple / Male / Female) */
+.cg-guest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.cg-guest-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cg-guest-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cg-guest-price {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.cg-guest-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.cg-counter-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cg-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--primary);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.cg-circle-btn:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.cg-counter-val {
+  font-size: 16px;
+  font-weight: 800;
+  min-width: 26px;
+  text-align: center;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Coupon Trigger & Coupon List Modal */
+.cg-coupon-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--bg-alt);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-family: var(--font-family);
+}
+
+.cg-coupon-trigger:hover {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.cg-coupon-item {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  margin-bottom: 12px;
+  transition: border-color var(--transition-fast);
+}
+
+.cg-coupon-item:hover {
+  border-color: var(--primary);
+}
+
+.cg-coupon-code-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px dashed var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+/* Booking Summary Grid (inside Confirmation Modal) */
+.cg-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-alt);
+  border-radius: var(--radius-md);
+}
+
+.cg-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cg-summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cg-summary-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+/* Inline Toast Notification */
+.cg-inline-toast {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.cg-toast-info {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  border-color: var(--border-focus);
+}
+
+.cg-toast-success {
+  background: var(--success-subtle);
+  color: #065f46;
+  border-color: var(--success);
+}
+
+.cg-toast-error {
+  background: var(--danger-subtle);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* My Tickets: 3-Tab Status Switcher & Cards (my_tickets.php) */
+.cg-status-tabs {
+  display: flex;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 6px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-xs);
+}
+
+.cg-status-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.cg-status-tab:hover {
+  color: var(--text-main);
+}
+
+.cg-status-tab.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 4px 12px var(--primary-glow);
+}
+
+.cg-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--bg-alt);
+  color: var(--text-secondary);
+}
+
+.cg-status-tab.active .cg-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.cg-ticket-list-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.cg-ticket-list-card:hover {
+  border-color: var(--border-focus);
+  box-shadow: var(--shadow-md);
+}
+
+.cg-ticket-list-top {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.cg-ticket-thumb {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-alt);
+}
+
+@media (max-width: 540px) {
+  .cg-ticket-list-top {
+    flex-direction: column;
+  }
+  .cg-ticket-thumb {
+    width: 100%;
+    height: 160px;
+  }
+}
+
+.cg-ticket-list-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cg-ticket-list-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.cg-empty-tickets {
+  text-align: center;
+  padding: 56px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* Cancel Reason Radio List & Star Rating Picker */
+.cg-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cg-radio-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-alt);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.cg-radio-option:hover {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.cg-radio-option input[type="radio"] {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.cg-star-picker {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.cg-star-btn {
+  background: none;
+  border: none;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--border);
+  cursor: pointer;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+
+.cg-star-btn:hover {
+  transform: scale(1.12);
+}
+
+.cg-star-btn.active {
+  color: var(--accent);
+}
+
+/* Venue 7-Day Opening Hours Table (venue_detail.php) */
+.cg-hours-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cg-hours-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-alt);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.cg-hours-row.today {
+  background: var(--primary-subtle);
+  border: 1px solid var(--border-focus);
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+/* QR Code Canvas sizing */
+.ticket-pass-qr canvas,
+.ticket-pass-qr img {
+  width: 160px !important;
+  height: 160px !important;
+  display: block;
+}
+
+/* Printable E-Ticket Rules */
+@media print {
+  .site-header,
+  .site-footer,
+  .mobile-bottom-nav,
+  .modal-backdrop,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+
+  .ticket-pass-container {
+    margin: 0 auto !important;
+    max-width: 100% !important;
+  }
+
+  .ticket-pass {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+}

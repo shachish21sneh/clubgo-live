@@ -142,7 +142,7 @@ if ($venuesResult) {
                             <div style="display:flex; gap:12px;">
                                 <a href="event_detail.php?id=<?php echo $hev['id']; ?>" class="btn btn-primary btn-lg">
                                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
-                                    Book Passes Now
+                                    <?php echo (strtoupper(trim($hev['non_booking'] ?? '')) === 'TRUE') ? 'RSVP Now' : 'Book Passes Now'; ?>
                                 </a>
                                 <a href="event_detail.php?id=<?php echo $hev['id']; ?>" class="btn btn-secondary btn-lg" style="background:rgba(255,255,255,0.2); color:#fff; border-color:rgba(255,255,255,0.3); backdrop-filter:blur(8px);">
                                     View Details
@@ -246,15 +246,22 @@ if ($venuesResult) {
                         </div>
 
                         <!-- Card Footer -->
+                        <?php $isEvRsvp = (strtoupper(trim($ev['non_booking'] ?? '')) === 'TRUE'); ?>
                         <div class="event-card-footer">
                             <div class="event-price-box">
-                                <span class="price-label"><?php echo ($ev['min_price'] > 0) ? 'Starting from' : 'Entry Status'; ?></span>
+                                <span class="price-label"><?php echo $isEvRsvp ? 'Booking Mode' : (($ev['min_price'] > 0) ? 'Starting from' : 'Entry Status'); ?></span>
                                 <span class="price-amount">
-                                    <?php echo ($ev['min_price'] > 0) ? ('₹ ' . number_format($ev['min_price'])) : '<span style="color:var(--success);">Free / Guestlist</span>'; ?>
+                                    <?php if ($isEvRsvp): ?>
+                                        <span style="color:var(--primary);">RSVP / Guestlist</span>
+                                    <?php elseif ($ev['min_price'] > 0): ?>
+                                        ₹ <?php echo number_format($ev['min_price']); ?>
+                                    <?php else: ?>
+                                        <span style="color:var(--success);">Free / Guestlist</span>
+                                    <?php endif; ?>
                                 </span>
                             </div>
                             <a href="event_detail.php?id=<?php echo $ev['id']; ?>" class="btn btn-primary btn-sm btn-pill">
-                                Book Now
+                                <?php echo $isEvRsvp ? 'RSVP' : 'Book Now'; ?>
                             </a>
                         </div>
                     </div>
@@ -323,7 +330,28 @@ if ($venuesResult) {
                         
                         <div class="venue-timing">
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <span><?php echo !empty($ve['loc_start_time']) ? (date("g:i A", strtotime($ve['loc_start_time'])) . ' - ' . date("g:i A", strtotime($ve['loc_end_time']))) : 'Open Tonight'; ?></span>
+                            <span><?php
+                                $vHoursTxt = 'Open Tonight';
+                                $todayDay = date('l');
+                                if (!empty($ve['loc_days_json'])) {
+                                    $vSched = json_decode($ve['loc_days_json'], true);
+                                    if (is_array($vSched)) {
+                                        if (!empty($vSched[$todayDay]['start']) && !empty($vSched[$todayDay]['end'])) {
+                                            $vHoursTxt = date('g:i A', strtotime($vSched[$todayDay]['start'])) . ' - ' . date('g:i A', strtotime($vSched[$todayDay]['end']));
+                                        } else {
+                                            foreach ($vSched as $dKey => $dVal) {
+                                                if (!empty($dVal['start']) && !empty($dVal['end'])) {
+                                                    $vHoursTxt = 'Open ' . substr($dKey, 0, 3) . ' (' . date('g:i A', strtotime($dVal['start'])) . ')';
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                } elseif (!empty($ve['loc_start_time']) && $ve['loc_start_time'] !== '00:00:00') {
+                                    $vHoursTxt = date('g:i A', strtotime($ve['loc_start_time'])) . ' - ' . date('g:i A', strtotime($ve['loc_end_time']));
+                                }
+                                echo htmlspecialchars($vHoursTxt);
+                            ?></span>
                         </div>
                     </div>
                 </div>

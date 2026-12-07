@@ -8,7 +8,12 @@ if ($tid <= 0) {
     exit;
 }
 
-$tQuery = $event->query("SELECT t.*, e.title as event_title, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, u.name as user_name, u.mobile as user_mobile, u.email as user_email FROM tbl_ticket t JOIN tbl_event e ON t.eid = e.id LEFT JOIN tbl_user u ON t.uid = u.id WHERE t.id = $tid");
+$tQuery = $event->query("SELECT t.*, e.title as event_title, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time
+                         FROM tbl_ticket t
+                         LEFT JOIN tbl_event e ON t.eid = e.id
+                         LEFT JOIN tbl_user u ON t.uid = u.id
+                         LEFT JOIN tbl_type_price tp ON t.typeid = tp.id
+                         WHERE t.id = $tid LIMIT 1");
 
 if (!$tQuery || $tQuery->num_rows === 0) {
     header("Location: my_tickets.php");
@@ -16,139 +21,353 @@ if (!$tQuery || $tQuery->num_rows === 0) {
 }
 
 $ticket = $tQuery->fetch_assoc();
-$pageTitle = 'Digital Pass #' . $ticket['id'] . ' - ' . $ticket['event_title'];
+$pageTitle = 'E-Ticket #' . $ticket['id'] . ' - ' . ($ticket['event_title'] ?: 'ClubGo');
 require_once 'includes/header.php';
 
-$sdate = date_create($ticket['sdate']);
-$formattedDate = date_format($sdate, 'l, d F Y');
-$formattedTime = date("g:i A", strtotime($ticket['stime'])) . ' to ' . date("g:i A", strtotime($ticket['etime']));
-$passImg = !empty($ticket['event_cover_img']) ? $ticket['event_cover_img'] : $ticket['event_img'];
+$currency = $set['currency'] ?? '₹';
+$currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$isOwner = ($currentUid > 0 && $currentUid === (int)$ticket['uid']);
+$justConfirmed = isset($_GET['confirmed']) && $_GET['confirmed'] == '1';
+
+$ticketStatus = $ticket['ticket_type'] ?: 'Booked';
+$isCancelled = ($ticketStatus === 'Cancelled');
+$isCompleted = ($ticketStatus === 'Completed');
+
+// Created at time & date (mirrors formatTimeCurrent / formatDateCurrent in finalticket.dart)
+$createdTs = !empty($ticket['created_at']) ? strtotime($ticket['created_at']) : time();
+$createdTimeStr = date('h:i A', $createdTs);
+$createdDateStr = date('d/m/Y', $createdTs);
+
+// Selected event date (mirrors formatDate in finalticket.dart: "27 September, Sunday")
+$rawSelectDate = !empty($ticket['select_date']) ? explode(' ', $ticket['select_date'])[0] : ($ticket['sdate'] ?? '');
+$selDateObj = $rawSelectDate ? date_create($rawSelectDate) : false;
+$formattedSelectDate = $selDateObj ? date_format($selDateObj, 'j F, l') : $rawSelectDate;
+
+// Start Time & Last Entry Time (mirrors finalticket.dart lines 545-552)
+$startTimeRaw = !empty($ticket['arrival_time']) ? $ticket['arrival_time'] : ($ticket['stime'] ?? '');
+$startTimeStr = $startTimeRaw ? (date('g:i A', strtotime($startTimeRaw)) . ' onwards') : '—';
+
+$lastEntryRaw = !empty($ticket['tier_end_time']) ? $ticket['tier_end_time'] : ($ticket['etime'] ?? '');
+$lastEntryStr = $lastEntryRaw ? date('h:i A', strtotime($lastEntryRaw)) : '—';
+
+// Guests breakdown (mirrors finalticket.dart lines 503 & 531)
+$gc = (int)($ticket['guests_couple'] ?? 0);
+$gm = (int)($ticket['guests_male'] ?? 0);
+$gf = (int)($ticket['guests_female'] ?? 0);
+$guestsBreakdown = "{$gc} Couples + {$gm} Male + {$gf} Female";
+
+// Google Maps Direction link (mirrors DirectionPage in finalticket.dart)
+$latVal = trim((string)($ticket['latitude'] ?? ''));
+$lngVal = trim((string)($ticket['longtitude'] ?? ''));
+$hasCoords = ($latVal !== '' && $lngVal !== '' && (float)$latVal != 0 && (float)$lngVal != 0);
+$mapQuery = $hasCoords ? ($latVal . ',' . $lngVal) : ($ticket['address'] ?: $ticket['place_name']);
+$mapUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode($mapQuery);
+
+// Real QR payload matching mobile app ticket data
+$qrPayload = json_encode([
+    'ticket_id' => (int)$ticket['id'],
+    'uid' => (int)$ticket['uid'],
+    'eid' => (int)$ticket['eid'],
+    'event' => $ticket['event_title'] ?? '',
+    'type' => $ticket['type'] ?? '',
+    'date' => $rawSelectDate,
+    'guests' => $guestsBreakdown,
+    'total_ticket' => (int)$ticket['total_ticket'],
+    'pay_at_venue' => (float)$ticket['total_amt'],
+    'status' => $ticketStatus
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 ?>
 
-<main style="padding: 32px 0 60px;">
+<main style="padding: 28px 0 64px;">
     <div class="container">
         
-        <div style="display:flex; justify-content:space-between; align-items:center; max-width:600px; margin:0 auto 20px;">
+        <!-- Top Actions Bar -->
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; max-width:560px; margin:0 auto 18px;">
             <a href="my_tickets.php" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                All Bookings
+                My Bookings
             </a>
 
-            <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm" style="display:inline-flex; gap:6px;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                Print / Save PDF
-            </button>
+            <div style="display:flex; gap:8px;">
+                <button type="button" onclick="shareTicketLink()" class="btn btn-secondary btn-sm">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                    Share
+                </button>
+                <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Download / Print
+                </button>
+            </div>
         </div>
 
-        <!-- Digital Ticket Pass -->
-        <div class="ticket-pass-container">
-            <div class="ticket-pass" id="printableTicket">
-                <!-- Header Banner -->
-                <div class="ticket-pass-header" style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                        <img src="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/logo-red.svg')); ?>" alt="ClubGo" style="height:28px; filter:brightness(0) invert(1);">
-                        <span class="badge badge-success" style="font-size:12px; padding:6px 12px;">
-                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            Booking Confirmed
-                        </span>
-                    </div>
+        <?php if ($justConfirmed): ?>
+        <div class="no-print" style="max-width:560px; margin:0 auto 16px; padding:12px 16px; background:var(--success-subtle); border:1px solid var(--success); border-radius:var(--radius-md); color:#065f46; font-weight:700; font-size:14px; text-align:center;">
+            🎉 Booking Confirmed! Your ClubGo E-Ticket is ready below.
+        </div>
+        <?php endif; ?>
 
-                    <h2 style="font-size:22px; font-weight:800; color:#fff; margin-bottom:8px; line-height:1.3;"><?php echo htmlspecialchars($ticket['event_title']); ?></h2>
-                    <div style="font-size:13px; color:#c7d2fe; display:flex; align-items:center; gap:6px;">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        <span><?php echo htmlspecialchars($ticket['place_name'] ?: ($ticket['address'] ?: 'Venue')); ?></span>
+        <!-- Mobile-App-Style Final Ticket Card (exact mirror of finalticket.dart + TicketWidgetNew) -->
+        <div class="ticket-pass-container" style="max-width:560px; margin:0 auto;">
+            <div class="ticket-pass" id="printableTicket">
+
+                <!-- Status Banner (mirrors finalticket.dart Confirmed header) -->
+                <div class="ticket-pass-header" style="background:<?php echo $isCancelled ? 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)' : 'linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%)'; ?>; padding:18px 24px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:12px; font-weight:700; letter-spacing:0.6px; opacity:0.85;">TICKET #CG-<?php echo str_pad($ticket['id'], 5, '0', STR_PAD_LEFT); ?></span>
+                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:800; color:#fff;">
+                            <span style="width:10px; height:10px; border-radius:50%; background:<?php echo $isCancelled ? '#fca5a5' : '#22c55e'; ?>; display:inline-block;"></span>
+                            <?php echo $isCancelled ? 'Cancelled' : ($isCompleted ? 'Completed' : 'Confirmed'); ?>
+                        </span>
                     </div>
                 </div>
 
-                <!-- Perforated Divider -->
-                <div class="ticket-pass-divider"></div>
+                <div class="ticket-pass-body" style="padding:22px 24px 26px;">
 
-                <!-- Body Details -->
-                <div class="ticket-pass-body">
-                    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; margin-bottom:20px;">
-                        <div>
-                            <span class="price-label">Pass Holder</span>
-                            <div style="font-weight:700; font-size:15px;"><?php echo htmlspecialchars($ticket['user_name'] ?: 'Guest'); ?></div>
-                            <div style="font-size:12px; color:var(--text-muted);"><?php echo htmlspecialchars($ticket['user_mobile']); ?></div>
+                    <!-- Top Ticket Row: Booking Timestamp (left), ClubGo Brand (center), Share/Pass badge (right) -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                        <div style="font-size:12px; font-weight:700; line-height:1.4; color:var(--text-secondary);">
+                            <div><?php echo htmlspecialchars($createdTimeStr); ?></div>
+                            <div><?php echo htmlspecialchars($createdDateStr); ?></div>
                         </div>
-
-                        <div>
-                            <span class="price-label">Booking ID #</span>
-                            <div style="font-weight:800; font-size:15px; color:var(--primary);">CG-<?php echo str_pad($ticket['id'], 6, '0', STR_PAD_LEFT); ?></div>
-                            <div style="font-size:12px; color:var(--text-muted);"><?php echo date('d M Y, h:i A', strtotime($ticket['created_at'])); ?></div>
+                        <div style="font-size:22px; font-weight:800; letter-spacing:-0.5px; color:var(--primary);">
+                            <?php echo htmlspecialchars($set['webname'] ?? 'ClubGo'); ?>
                         </div>
-
-                        <div>
-                            <span class="price-label">Date & Timing</span>
-                            <div style="font-weight:700; font-size:14px;"><?php echo $formattedDate; ?></div>
-                            <div style="font-size:12px; color:var(--text-muted);"><?php echo $formattedTime; ?></div>
-                        </div>
-
-                        <div>
-                            <span class="price-label">Pass Type & Quantity</span>
-                            <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($ticket['type'] ?: 'Entry Pass'); ?></div>
-                            <div style="font-size:12px; font-weight:600; color:var(--success);"><?php echo $ticket['total_ticket']; ?> Pass(es)</div>
+                        <div class="no-print">
+                            <button type="button" onclick="shareTicketLink()" title="Share Ticket" style="background:var(--bg-alt); border:none; width:34px; height:34px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text-main);">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Payment Summary Box -->
-                    <div style="padding:14px; background:var(--bg-alt); border-radius:var(--radius-md); display:flex; justify-content:space-between; align-items:center;">
+                    <!-- User Details Row (mirrors finalticket.dart lines 449-461) -->
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px;">
+                        <div style="font-weight:800; font-size:16px; color:var(--text-main);">
+                            <?php echo htmlspecialchars($ticket['user_name'] ?: 'Guest'); ?>
+                        </div>
+                        <div style="text-align:right; font-size:13px; color:var(--text-secondary); line-height:1.5;">
+                            <div><?php echo htmlspecialchars($ticket['user_mobile'] ?: ''); ?></div>
+                            <div><?php echo htmlspecialchars($ticket['user_email'] ?: ''); ?></div>
+                        </div>
+                    </div>
+
+                    <!-- Perforated Dashed Divider -->
+                    <div class="ticket-pass-divider"></div>
+
+                    <!-- Event Title, Venue & Get Direction Button (mirrors finalticket.dart lines 471-500) -->
+                    <div style="margin:14px 0 18px;">
+                        <h2 style="font-size:20px; font-weight:800; color:var(--text-main); margin-bottom:4px; line-height:1.3;">
+                            <?php echo htmlspecialchars($ticket['event_title'] ?: 'Event'); ?>
+                        </h2>
+                        <div style="font-size:14px; color:var(--text-muted); margin-bottom:10px;">
+                            <?php echo htmlspecialchars($ticket['place_name'] ?: ($ticket['address'] ?: 'Venue')); ?>
+                        </div>
+                        <?php if (!empty($mapQuery)): ?>
+                        <a href="<?php echo htmlspecialchars($mapUrl); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm no-print" style="background:#0f172a; color:#fff; border-radius:var(--radius-xs); padding:7px 14px; font-size:12px;">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                            Get Direction
+                        </a>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Guests Summary (mirrors finalticket.dart lines 502-538) -->
+                    <div style="margin-bottom:18px;">
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                            <span style="font-size:19px; font-weight:800; color:var(--text-main);"><?php echo (int)$ticket['total_ticket']; ?> Guests</span>
+                            <span class="badge badge-primary"><?php echo htmlspecialchars($ticket['type'] ?: 'Entry Pass'); ?></span>
+                        </div>
+                        <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:2px;">Guests</div>
+                        <div style="font-size:15px; font-weight:600; color:var(--text-main);">
+                            <?php echo htmlspecialchars($guestsBreakdown); ?>
+                        </div>
+                    </div>
+
+                    <!-- 2x2 Key Info Grid (mirrors finalticket.dart lines 540-556) -->
+                    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; margin-bottom:18px;">
                         <div>
-                            <span class="price-label">Amount Paid</span>
-                            <div style="font-size:18px; font-weight:800; color:var(--text-main);">
-                                <?php echo ($ticket['total_amt'] > 0) ? ('₹ ' . number_format($ticket['total_amt'], 2)) : '<span style="color:var(--success);">Free Entry</span>'; ?>
+                            <div style="font-size:12px; color:var(--text-muted); margin-bottom:2px;">Date</div>
+                            <div style="font-size:15px; font-weight:700; color:var(--text-main);"><?php echo htmlspecialchars($formattedSelectDate); ?></div>
+                        </div>
+                        <div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-bottom:2px;">Time</div>
+                            <div style="font-size:15px; font-weight:700; color:var(--text-main);"><?php echo htmlspecialchars($startTimeStr); ?></div>
+                        </div>
+                        <div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-bottom:2px;">Last Entry Time</div>
+                            <div style="font-size:15px; font-weight:700; color:var(--text-main);"><?php echo htmlspecialchars($lastEntryStr); ?></div>
+                        </div>
+                        <div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-bottom:2px;">Pay At Venue</div>
+                            <div style="font-size:16px; font-weight:800; color:var(--primary);">
+                                <?php echo htmlspecialchars($currency) . number_format((float)$ticket['total_amt'], 2); ?>
                             </div>
                         </div>
-                        <div style="text-align:right;">
-                            <span class="price-label">Payment Ref</span>
-                            <div style="font-size:12px; font-weight:600; font-family:monospace; color:var(--text-muted);"><?php echo htmlspecialchars($ticket['transaction_id']); ?></div>
-                        </div>
                     </div>
 
-                    <!-- QR Code Pass Section -->
-                    <div class="ticket-pass-qr">
-                        <!-- Simulated SVG QR Code -->
-                        <svg viewBox="0 0 100 100" width="140" height="140">
-                            <rect width="100" height="100" fill="#ffffff" rx="8"/>
-                            <!-- Top Left Finder Pattern -->
-                            <rect x="10" y="10" width="24" height="24" fill="#0f172a" rx="3"/>
-                            <rect x="14" y="14" width="16" height="16" fill="#ffffff"/>
-                            <rect x="18" y="18" width="8" height="8" fill="#0f172a"/>
-                            <!-- Top Right Finder Pattern -->
-                            <rect x="66" y="10" width="24" height="24" fill="#0f172a" rx="3"/>
-                            <rect x="70" y="14" width="16" height="16" fill="#ffffff"/>
-                            <rect x="74" y="18" width="8" height="8" fill="#0f172a"/>
-                            <!-- Bottom Left Finder Pattern -->
-                            <rect x="10" y="66" width="24" height="24" fill="#0f172a" rx="3"/>
-                            <rect x="14" y="70" width="16" height="16" fill="#ffffff"/>
-                            <rect x="18" y="74" width="8" height="8" fill="#0f172a"/>
-                            <!-- QR Data Noise Blocks -->
-                            <rect x="40" y="12" width="6" height="6" fill="#0f172a"/>
-                            <rect x="52" y="12" width="6" height="6" fill="#0f172a"/>
-                            <rect x="44" y="24" width="8" height="8" fill="#0f172a"/>
-                            <rect x="12" y="44" width="6" height="6" fill="#0f172a"/>
-                            <rect x="24" y="48" width="8" height="6" fill="#0f172a"/>
-                            <rect x="40" y="40" width="20" height="20" fill="#4f46e5" rx="2"/>
-                            <rect x="68" y="44" width="6" height="10" fill="#0f172a"/>
-                            <rect x="80" y="50" width="8" height="6" fill="#0f172a"/>
-                            <rect x="42" y="68" width="8" height="8" fill="#0f172a"/>
-                            <rect x="56" y="74" width="6" height="12" fill="#0f172a"/>
-                            <rect x="72" y="68" width="14" height="6" fill="#0f172a"/>
-                            <rect x="80" y="80" width="8" height="8" fill="#0f172a"/>
-                        </svg>
+                    <?php if ((float)$ticket['cou_amt'] > 0 || (float)$ticket['wall_amt'] > 0): ?>
+                    <div style="padding:10px 14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:12px; color:var(--text-secondary); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+                        <span>Subtotal: <strong><?php echo htmlspecialchars($currency) . number_format((float)$ticket['subtotal'], 2); ?></strong></span>
+                        <?php if ((float)$ticket['cou_amt'] > 0): ?>
+                            <span style="color:var(--success);">Coupon: <strong>-<?php echo htmlspecialchars($currency) . number_format((float)$ticket['cou_amt'], 2); ?></strong></span>
+                        <?php endif; ?>
+                        <?php if ((float)$ticket['wall_amt'] > 0): ?>
+                            <span style="color:#b45309;">Wallet: <strong>-<?php echo htmlspecialchars($currency) . number_format((float)$ticket['wall_amt'], 2); ?></strong></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
 
-                        <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-top:8px; letter-spacing:1px;">
+                    <?php if ($isCancelled && !empty($ticket['cancle_comment'])): ?>
+                    <div style="padding:12px 14px; background:var(--danger-subtle); border-radius:var(--radius-sm); font-size:13px; color:var(--danger); margin-bottom:16px;">
+                        <strong>Cancellation Reason:</strong> <?php echo htmlspecialchars($ticket['cancle_comment']); ?>
+                    </div>
+                    <?php endif; ?>
+
+                    <!-- Perforated Dashed Divider -->
+                    <div class="ticket-pass-divider"></div>
+
+                    <!-- Real Scannable QR Code -->
+                    <div class="ticket-pass-qr" style="margin-top:12px;">
+                        <div id="ticketQrCode" style="background:#fff; padding:10px; border-radius:var(--radius-sm); display:inline-block;"></div>
+                        <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-top:10px; letter-spacing:1px;">
                             SCAN AT CLUB ENTRANCE GATE
                         </div>
                     </div>
 
-                    <div style="margin-top:20px; font-size:12px; color:var(--text-muted); line-height:1.6; text-align:center;">
-                        Please present this digital pass or booking SMS along with a valid physical Govt Photo ID (21+) at the club reception desk for entry wristbands.
+                    <div style="margin-top:16px; font-size:12px; color:var(--text-muted); line-height:1.6; text-align:center;">
+                        Please present this E-Ticket along with a valid physical Govt Photo ID (21+) at the club entrance desk.
                     </div>
                 </div>
+            </div>
+
+            <!-- Bottom Actions below Ticket Card -->
+            <div class="no-print" style="display:flex; flex-wrap:wrap; gap:12px; margin-top:20px;">
+                <a href="my_tickets.php" class="btn btn-outline" style="flex:1; min-width:140px;">My Bookings</a>
+                <?php if ($isOwner && !$isCancelled && !$isCompleted): ?>
+                <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px; color:var(--danger); border-color:var(--danger);" onclick="openModal('cancelSingleTicketModal')">
+                    Cancel Booking
+                </button>
+                <?php endif; ?>
+                <a href="event_detail.php?id=<?php echo (int)$ticket['eid']; ?>" class="btn btn-primary" style="flex:1; min-width:160px;">Buy More Ticket</a>
             </div>
         </div>
     </div>
 </main>
+
+<?php if ($isOwner && !$isCancelled && !$isCompleted): ?>
+<!-- Cancel Booking Modal (for this ticket) -->
+<div class="modal-backdrop" id="cancelSingleTicketModal">
+    <div class="modal-box" style="max-width:480px;">
+        <div class="modal-header">
+            <div class="modal-title" style="color:var(--danger);">Cancel Booking</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('cancelSingleTicketModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size:14px; font-weight:600; margin-bottom:14px;">Please select the reason for cancellation:</p>
+            <div id="singleCancelErr" style="display:none; padding:10px 12px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:12px;"></div>
+            <div class="cg-radio-list">
+                <?php
+                $cancelReasons = [
+                    "I have another event, so it collides",
+                    "I am sick, can't come",
+                    "I have an urgent need",
+                    "I have no transportation to come",
+                    "I have no friends to come",
+                    "Want to book another event",
+                    "Just want to cancel",
+                    "Others"
+                ];
+                foreach ($cancelReasons as $reason):
+                ?>
+                <label class="cg-radio-option">
+                    <input type="radio" name="singleCancelRadio" value="<?php echo htmlspecialchars($reason); ?>" onchange="document.getElementById('singleCancelOtherWrap').style.display=(this.value==='Others'?'block':'none');">
+                    <span><?php echo htmlspecialchars($reason); ?></span>
+                </label>
+                <?php endforeach; ?>
+            </div>
+            <div id="singleCancelOtherWrap" style="display:none; margin-top:12px;">
+                <input type="text" id="singleCancelOtherText" class="form-control" placeholder="Enter reason">
+            </div>
+            <div style="display:flex; gap:12px; margin-top:20px;">
+                <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeModal('cancelSingleTicketModal')">Cancel</button>
+                <button type="button" id="singleCancelConfirmBtn" class="btn btn-primary" style="flex:1; background:var(--danger); box-shadow:none;" onclick="submitSingleCancel()">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<!-- QRCode.js CDN for real scannable QR code -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const qrData = <?php echo json_encode($qrPayload); ?>;
+    const qrBox = document.getElementById('ticketQrCode');
+    if (qrBox && typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+            text: qrData,
+            width: 150,
+            height: 150,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+        });
+    } else if (qrBox) {
+        qrBox.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrData)}" alt="Ticket QR Code" width="150" height="150">`;
+    }
+});
+
+function shareTicketLink() {
+    const shareData = {
+        title: <?php echo json_encode(($ticket['event_title'] ?: 'ClubGo') . ' - E-Ticket #' . $ticket['id']); ?>,
+        text: <?php echo json_encode('My ClubGo booking for ' . ($ticket['event_title'] ?: 'Event') . ' (' . $guestsBreakdown . ')'); ?>,
+        url: window.location.href
+    };
+    if (navigator.share) {
+        navigator.share(shareData).catch(() => {});
+    } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).then(() => alert('Ticket link copied to clipboard!'));
+    }
+}
+
+function submitSingleCancel() {
+    const errEl = document.getElementById('singleCancelErr');
+    errEl.style.display = 'none';
+    const checked = document.querySelector('input[name="singleCancelRadio"]:checked');
+    if (!checked) {
+        errEl.innerText = 'Please select a reason for cancellation.';
+        errEl.style.display = 'block';
+        return;
+    }
+    let reason = checked.value;
+    if (reason === 'Others') {
+        reason = (document.getElementById('singleCancelOtherText').value || '').trim();
+        if (!reason) {
+            errEl.innerText = 'Please enter your cancellation reason.';
+            errEl.style.display = 'block';
+            return;
+        }
+    }
+    const btn = document.getElementById('singleCancelConfirmBtn');
+    btn.disabled = true;
+    btn.innerText = 'Cancelling...';
+    fetch('auth_handler.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel_ticket', tid: <?php echo (int)$ticket['id']; ?>, cancle_comment: reason })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'success') {
+            window.location.reload();
+        } else {
+            btn.disabled = false;
+            btn.innerText = 'Confirm';
+            errEl.innerText = res.message || 'Could not cancel booking.';
+            errEl.style.display = 'block';
+        }
+    });
+}
+</script>
 
 <?php require_once 'includes/footer.php'; ?>

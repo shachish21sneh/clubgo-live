@@ -259,11 +259,175 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Event Detail Tabs
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  // OTP Login Flow (mirrors loginwithotp.dart & OtpPopupWidget.dart)
+  const otpSendForm = document.getElementById('otpSendForm');
+  const otpVerifyForm = document.getElementById('otpVerifyForm');
+  const otpErrorMsg = document.getElementById('otpErrorMsg');
+  const otpInfoMsg = document.getElementById('otpInfoMsg');
+  const otpMobileInput = document.getElementById('otpMobileInput');
+  const otpCcodeInput = document.getElementById('otpCcodeInput');
+  const otpNewUserFields = document.getElementById('otpNewUserFields');
+  let otpActiveMobile = '';
+  let otpIsRegistered = true;
+
+  function showOtpAlert(el, msg) {
+    if (!el) return;
+    if (msg) {
+      el.innerText = msg;
+      el.style.display = 'block';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  function triggerSendOtp() {
+    if (!otpMobileInput) return;
+    const rawMobile = otpMobileInput.value.replace(/\D/g, '').trim();
+    const ccode = (otpCcodeInput ? otpCcodeInput.value.trim() : '+91') || '+91';
+    const termsCheck = document.getElementById('otpTermsCheck');
+    const sendBtn = document.getElementById('otpSendBtn');
+
+    showOtpAlert(otpErrorMsg, '');
+    showOtpAlert(otpInfoMsg, '');
+
+    if (rawMobile.length !== 10) {
+      showOtpAlert(otpErrorMsg, 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (termsCheck && !termsCheck.checked) {
+      showOtpAlert(otpErrorMsg, 'Please accept the Terms of Service & Privacy Policy.');
+      return;
+    }
+
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.innerText = 'Sending OTP...';
+    }
+
+    fetch('auth_handler.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'send_otp', mobile: rawMobile, ccode })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.innerText = 'Send OTP';
+      }
+      if (data.status === 'success') {
+        otpActiveMobile = rawMobile;
+        otpIsRegistered = !!data.is_registered;
+        const phoneLbl = document.getElementById('otpDisplayPhone');
+        if (phoneLbl) phoneLbl.innerText = `${ccode} ${rawMobile}`;
+        if (otpSendForm) otpSendForm.style.display = 'none';
+        if (otpVerifyForm) otpVerifyForm.style.display = 'block';
+        if (otpNewUserFields) otpNewUserFields.style.display = otpIsRegistered ? 'none' : 'block';
+        const otpHint = data.otp ? ` (OTP: ${data.otp})` : '';
+        showOtpAlert(otpInfoMsg, (data.message || 'OTP sent successfully.') + otpHint);
+        const otpInput = document.getElementById('otpCodeInput');
+        if (otpInput) {
+          otpInput.value = '';
+          otpInput.focus();
+        }
+      } else {
+        showOtpAlert(otpErrorMsg, data.message || 'Unable to send OTP.');
+      }
+    })
+    .catch(() => {
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.innerText = 'Send OTP';
+      }
+      showOtpAlert(otpErrorMsg, 'Network error while sending OTP. Please try again.');
+    });
+  }
+
+  if (otpSendForm) {
+    otpSendForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      triggerSendOtp();
+    });
+  }
+
+  const otpResendBtn = document.getElementById('otpResendBtn');
+  if (otpResendBtn) {
+    otpResendBtn.addEventListener('click', () => triggerSendOtp());
+  }
+
+  const otpChangeNumberBtn = document.getElementById('otpChangeNumberBtn');
+  if (otpChangeNumberBtn) {
+    otpChangeNumberBtn.addEventListener('click', () => {
+      if (otpVerifyForm) otpVerifyForm.style.display = 'none';
+      if (otpSendForm) otpSendForm.style.display = 'block';
+      showOtpAlert(otpErrorMsg, '');
+      showOtpAlert(otpInfoMsg, '');
+    });
+  }
+
+  if (otpVerifyForm) {
+    otpVerifyForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const otpCode = (document.getElementById('otpCodeInput')?.value || '').trim();
+      const name = (document.getElementById('otpNameInput')?.value || '').trim();
+      const email = (document.getElementById('otpEmailInput')?.value || '').trim();
+      const ccode = (otpCcodeInput ? otpCcodeInput.value.trim() : '+91') || '+91';
+      const verifyBtn = document.getElementById('otpVerifyBtn');
+
+      showOtpAlert(otpErrorMsg, '');
+      if (!otpCode) {
+        showOtpAlert(otpErrorMsg, 'Please enter the OTP.');
+        return;
+      }
+      if (!otpIsRegistered && !name) {
+        showOtpAlert(otpErrorMsg, 'Please enter your Full Name to create your account.');
+        return;
+      }
+
+      if (verifyBtn) {
+        verifyBtn.disabled = true;
+        verifyBtn.innerText = 'Verifying...';
+      }
+
+      fetch('auth_handler.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_otp',
+          mobile: otpActiveMobile,
+          ccode,
+          otp: otpCode,
+          name,
+          email
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (verifyBtn) {
+          verifyBtn.disabled = false;
+          verifyBtn.innerText = 'Verify & Continue';
+        }
+        if (data.status === 'success') {
+          window.location.reload();
+        } else {
+          showOtpAlert(otpErrorMsg, data.message || 'Invalid OTP.');
+        }
+      })
+      .catch(() => {
+        if (verifyBtn) {
+          verifyBtn.disabled = false;
+          verifyBtn.innerText = 'Verify & Continue';
+        }
+        showOtpAlert(otpErrorMsg, 'Network error while verifying OTP. Please try again.');
+      });
+    });
+  }
+
+  // Event Detail Tabs (exclude auth modal tabs)
+  document.querySelectorAll('.tab-btn:not(.auth-tab-btn)').forEach(btn => {
     btn.addEventListener('click', function() {
       const parent = this.closest('.detail-main') || document;
-      parent.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      parent.querySelectorAll('.tab-btn:not(.auth-tab-btn)').forEach(b => b.classList.remove('active'));
       parent.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
       
       this.classList.add('active');

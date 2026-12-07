@@ -122,6 +122,104 @@ if ($action === 'logout') {
     exit;
 }
 
+// 3b. Send OTP (mirrors eapi/e_send_otp.php)
+if ($action === 'send_otp') {
+    $mobile = preg_replace('/\D+/', '', trim($data['mobile'] ?? ''));
+    if (strlen($mobile) !== 10) {
+        echo json_encode(['status' => 'error', 'message' => 'Please enter a valid 10-digit mobile number.']);
+        exit;
+    }
+
+    $escapedMobile = $event->real_escape_string($mobile);
+    $otp = rand(100000, 999999);
+
+    $checkExist = $event->query("SELECT id FROM tbl_otp_verification WHERE mobile = '$escapedMobile' ORDER BY id DESC LIMIT 1");
+    if ($checkExist && $checkExist->num_rows > 0) {
+        $event->query("UPDATE tbl_otp_verification SET otp = '$otp', status = 0, created_at = CURRENT_TIMESTAMP WHERE mobile = '$escapedMobile'");
+    } else {
+        $event->query("INSERT INTO tbl_otp_verification (mobile, otp) VALUES ('$escapedMobile', '$otp')");
+    }
+
+    $userCheck = $event->query("SELECT id, name, status FROM tbl_user WHERE mobile = '$escapedMobile' LIMIT 1");
+    $isRegistered = ($userCheck && $userCheck->num_rows > 0);
+    if ($isRegistered) {
+        $uInfo = $userCheck->fetch_assoc();
+        if ((int)$uInfo['status'] !== 1) {
+            echo json_encode(['status' => 'error', 'message' => 'Your account has been deactivated. Please contact support.']);
+            exit;
+        }
+    }
+
+    echo json_encode([
+        'status' => 'success',
+        'message' => 'OTP sent successfully!',
+        'otp' => (string)$otp,
+        'is_registered' => $isRegistered
+    ]);
+    exit;
+}
+
+// 3c. Verify OTP & Sign In (mirrors eapi/e_verify_otp.php)
+if ($action === 'verify_otp') {
+    $mobile = preg_replace('/\D+/', '', trim($data['mobile'] ?? ''));
+    $otp = trim($data['otp'] ?? '');
+    $name = trim($data['name'] ?? '');
+    $email = trim($data['email'] ?? '');
+
+    if (strlen($mobile) !== 10 || empty($otp)) {
+        echo json_encode(['status' => 'error', 'message' => 'Mobile number and OTP are required.']);
+        exit;
+    }
+
+    $escapedMobile = $event->real_escape_string($mobile);
+    $escapedOtp = $event->real_escape_string($otp);
+
+    $check = $event->query("SELECT * FROM tbl_otp_verification WHERE mobile = '$escapedMobile' AND otp = '$escapedOtp' AND status = 0 ORDER BY created_at DESC LIMIT 1");
+    if (!$check || $check->num_rows === 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid OTP or already verified. Please try again.']);
+        exit;
+    }
+
+    $otpRow = $check->fetch_assoc();
+    $event->query("UPDATE tbl_otp_verification SET status = 1 WHERE id = " . (int)$otpRow['id']);
+
+    $uRes = $event->query("SELECT * FROM tbl_user WHERE mobile = '$escapedMobile' LIMIT 1");
+    if ($uRes && $uRes->num_rows > 0) {
+        $user = $uRes->fetch_assoc();
+        if ((int)$user['status'] !== 1) {
+            echo json_encode(['status' => 'error', 'message' => 'Your account is deactivated.']);
+            exit;
+        }
+    } else {
+        // Quick OTP registration for new user
+        $finalName = $name !== '' ? $name : ('Guest ' . substr($mobile, -4));
+        $finalEmail = $email !== '' ? $email : ($mobile . '@clubgo.in');
+        $escName = $event->real_escape_string($finalName);
+        $escEmail = $event->real_escape_string($finalEmail);
+        $myCode = rand(1000, 9999);
+        $initialWallet = (float)($set['scredit'] ?? 0);
+        $now = date('Y-m-d H:i:s');
+        $md5Pass = md5('clubgo_' . $mobile);
+
+        $event->query("INSERT INTO tbl_user (name, email, mobile, password, ccode, code, wallet, status, rdate) VALUES ('$escName', '$escEmail', '$escapedMobile', '$md5Pass', '+91', $myCode, '$initialWallet', 1, '$now')");
+        $newUid = (int)$event->insert_id;
+        if ($initialWallet > 0 && $newUid > 0) {
+            $event->query("INSERT INTO wallet_report (uid, message, status, amt, tdate) VALUES ($newUid, 'Welcome SignUp Bonus', 'Credit', '$initialWallet', '$now')");
+        }
+        $user = $event->query("SELECT * FROM tbl_user WHERE id = $newUid LIMIT 1")->fetch_assoc();
+    }
+
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['user_name'] = $user['name'];
+    $_SESSION['user_email'] = $user['email'];
+    $_SESSION['user_mobile'] = $user['mobile'];
+    $_SESSION['user_wallet'] = $user['wallet'];
+    $_SESSION['user_pic'] = $user['pro_pic'] ?? 'images/profile/pic1.jpg';
+
+    echo json_encode(['status' => 'success', 'message' => 'Logged in successfully!', 'user' => $user]);
+    exit;
+}
+
 // 4. Toggle Bookmark
 if ($action === 'toggle_bookmark') {
     if (empty($_SESSION['user_id'])) {
@@ -200,41 +298,359 @@ if ($action === 'search_suggest') {
     exit;
 }
 
-// 6. Check Coupon Code
+// 6. Get Active Coupons (mirrors eapi/e_couponlist.php)
+if ($action === 'get_coupons') {
+    $today = date('Y-m-d');
+    $coupons = [];
+    $sel = $event->query("SELECT * FROM tbl_coupon WHERE status=1 ORDER BY id DESC");
+    if ($sel) {
+        while ($row = $sel->fetch_assoc()) {
+            if (!empty($row['cdate']) && $row['cdate'] < $today) {
+                $event->query("UPDATE tbl_coupon SET status=0 WHERE id=" . (int)$row['id']);
+            } else {
+                $coupons[] = [
+                    'id' => (int)$row['id'],
+                    'c_img' => get_image_url($row['c_img'] ?? ''),
+                    'cdate' => $row['cdate'],
+                    'c_desc' => $row['c_desc'] ?? '',
+                    'c_value' => (float)$row['c_value'],
+                    'coupon_code' => $row['c_title'],
+                    'coupon_title' => $row['ctitle'] ?: $row['c_title'],
+                    'min_amt' => (float)($row['min_amt'] ?? 0)
+                ];
+            }
+        }
+    }
+    echo json_encode(['status' => 'success', 'coupons' => $coupons]);
+    exit;
+}
+
+// 7. Check Coupon Code (mirrors eapi/e_check_coupon.php)
 if ($action === 'check_coupon') {
     $code = trim($data['code'] ?? '');
+    $cid = (int)($data['cid'] ?? 0);
     $orderAmt = (float)($data['amount'] ?? 0);
+    $today = date('Y-m-d');
 
-    if (empty($code)) {
+    if ($cid <= 0 && empty($code)) {
         echo json_encode(['status' => 'error', 'message' => 'Please enter a coupon code.']);
         exit;
     }
 
-    $escapedCode = $event->real_escape_string($code);
-    $check = $event->query("SELECT * FROM tbl_coupon WHERE c_title='$escapedCode' OR ctitle='$escapedCode' LIMIT 1");
-    
+    if ($cid > 0) {
+        $check = $event->query("SELECT * FROM tbl_coupon WHERE id=$cid AND status=1 LIMIT 1");
+    } else {
+        $escapedCode = $event->real_escape_string($code);
+        $check = $event->query("SELECT * FROM tbl_coupon WHERE (c_title='$escapedCode' OR ctitle='$escapedCode') AND status=1 LIMIT 1");
+    }
+
     if ($check && $check->num_rows > 0) {
         $coupon = $check->fetch_assoc();
+        if (!empty($coupon['cdate']) && $coupon['cdate'] < $today) {
+            $event->query("UPDATE tbl_coupon SET status=0 WHERE id=" . (int)$coupon['id']);
+            echo json_encode(['status' => 'error', 'message' => 'This coupon has expired.']);
+            exit;
+        }
         $minAmt = (float)($coupon['min_amt'] ?? 0);
         $discountVal = (float)$coupon['c_value'];
 
         if ($orderAmt < $minAmt) {
-            echo json_encode(['status' => 'error', 'message' => 'Minimum order amount for this coupon is ₹' . $minAmt]);
+            echo json_encode(['status' => 'error', 'message' => 'Minimum order amount for this coupon is ₹' . number_format($minAmt, 0)]);
             exit;
         }
 
         echo json_encode([
             'status' => 'success',
             'discount' => $discountVal,
-            'coupon_id' => $coupon['id'],
+            'coupon_id' => (int)$coupon['id'],
+            'coupon_code' => $coupon['c_title'],
             'title' => $coupon['ctitle'] ?: $coupon['c_title'],
-            'message' => 'Coupon applied! You saved ₹' . $discountVal
+            'min_amt' => $minAmt,
+            'message' => 'Coupon applied! You saved ₹' . number_format($discountVal, 0)
         ]);
         exit;
     } else {
         echo json_encode(['status' => 'error', 'message' => 'Invalid or expired coupon code.']);
         exit;
     }
+}
+
+// 8. Book Event Ticket (mirrors eapi/e_book_ticket.php & mobile app ticket.dart)
+if ($action === 'book_ticket') {
+    $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+
+    // Guest lookup / auto-create when not logged in
+    if ($uid <= 0) {
+        $guestName = trim($data['guest_name'] ?? '');
+        $guestMobile = preg_replace('/\D+/', '', trim($data['guest_mobile'] ?? ''));
+        $guestEmail = trim($data['guest_email'] ?? '');
+
+        if (empty($guestName) || strlen($guestMobile) < 10) {
+            echo json_encode(['status' => 'error', 'message' => 'Please enter your full name and valid 10-digit mobile number.']);
+            exit;
+        }
+
+        $escMobile = $event->real_escape_string($guestMobile);
+        $uCheck = $event->query("SELECT * FROM tbl_user WHERE mobile='$escMobile' LIMIT 1");
+        if ($uCheck && $uCheck->num_rows > 0) {
+            $uRow = $uCheck->fetch_assoc();
+            if ((int)$uRow['status'] !== 1) {
+                echo json_encode(['status' => 'error', 'message' => 'This mobile number is deactivated.']);
+                exit;
+            }
+            $uid = (int)$uRow['id'];
+            $_SESSION['user_id'] = $uid;
+            $_SESSION['user_name'] = $uRow['name'];
+            $_SESSION['user_email'] = $uRow['email'];
+            $_SESSION['user_mobile'] = $uRow['mobile'];
+            $_SESSION['user_wallet'] = $uRow['wallet'];
+            $_SESSION['user_pic'] = $uRow['pro_pic'] ?? 'images/profile/pic1.jpg';
+        } else {
+            $escName = $event->real_escape_string($guestName);
+            $escEmail = $event->real_escape_string($guestEmail ?: ($guestMobile . '@clubgo.in'));
+            $myCode = rand(1000, 9999);
+            $now = date('Y-m-d H:i:s');
+            $initialWallet = (float)($set['scredit'] ?? 0);
+            $event->query("INSERT INTO tbl_user (name, email, mobile, password, ccode, code, wallet, status, rdate) VALUES ('$escName', '$escEmail', '$escMobile', '" . md5('clubgo_' . $guestMobile) . "', '+91', $myCode, '$initialWallet', 1, '$now')");
+            $uid = (int)$event->insert_id;
+            $_SESSION['user_id'] = $uid;
+            $_SESSION['user_name'] = $guestName;
+            $_SESSION['user_email'] = $guestEmail ?: ($guestMobile . '@clubgo.in');
+            $_SESSION['user_mobile'] = $guestMobile;
+            $_SESSION['user_wallet'] = $initialWallet;
+            $_SESSION['user_pic'] = 'images/profile/pic1.jpg';
+        }
+    }
+
+    $eid = (int)($data['eid'] ?? 0);
+    $typeid = (int)($data['typeid'] ?? 0);
+    $selectDate = trim($data['select_date'] ?? '');
+    $arrivalTime = trim($data['arrival_time'] ?? '');
+    $guestsCouple = max(0, (int)($data['guests_couple'] ?? 0));
+    $guestsMale = max(0, (int)($data['guests_male'] ?? 0));
+    $guestsFemale = max(0, (int)($data['guests_female'] ?? 0));
+    $couponId = (int)($data['coupon_id'] ?? 0);
+    $useWalletFlag = !empty($data['use_wallet']);
+
+    if ($eid <= 0 || $typeid <= 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Please select a valid event and ticket type.']);
+        exit;
+    }
+
+    if ($guestsCouple === 0 && $guestsMale === 0 && $guestsFemale === 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Please select at least one ticket.']);
+        exit;
+    }
+
+    $evRow = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1 LIMIT 1")->fetch_assoc();
+    if (!$evRow) {
+        echo json_encode(['status' => 'error', 'message' => 'Event not found or unavailable.']);
+        exit;
+    }
+    if (strtoupper((string)$evRow['non_booking']) === 'TRUE') {
+        echo json_encode(['status' => 'error', 'message' => 'This event uses RSVP contact booking. Please use the RSVP button.']);
+        exit;
+    }
+
+    $tp = $event->query("SELECT * FROM tbl_type_price WHERE id=$typeid AND eid=$eid LIMIT 1")->fetch_assoc();
+    if (!$tp) {
+        echo json_encode(['status' => 'error', 'message' => 'Selected ticket type not found.']);
+        exit;
+    }
+
+    // Validate Couple:Male Ratio (exact match to mobile app ticket.dart)
+    $ratioStr = trim((string)($tp['couple_ratio'] ?? '1:3'));
+    $ratioParts = explode(':', $ratioStr);
+    $coupleRatio = (count($ratioParts) === 2 && (int)$ratioParts[0] > 0) ? (int)$ratioParts[0] : 1;
+    $maleRatio = (count($ratioParts) === 2 && (int)$ratioParts[1] >= 0) ? (int)$ratioParts[1] : 3;
+    $maxMalesAllowed = ($guestsCouple / $coupleRatio) * $maleRatio;
+    if ($guestsMale > $maxMalesAllowed) {
+        echo json_encode(['status' => 'error', 'message' => "Please select couple and male in {$coupleRatio}:{$maleRatio} ratio."]);
+        exit;
+    }
+
+    // Calculate Ticket Count & Subtotal (exact match to ticket.dart ticketpriceCount)
+    $entryType = strtolower(trim((string)($tp['entry_type'] ?? 'couple')));
+    if ($entryType === 'single') {
+        $totalTicket = ($guestsCouple * 2) + $guestsMale + $guestsFemale;
+        $basePrice = (float)($tp['price'] ?? 0);
+        $subtotal = round($totalTicket * $basePrice, 2);
+    } else {
+        $totalTicket = $guestsCouple + $guestsMale + $guestsFemale;
+        $cPrice = (float)($tp['couple_price'] ?? 0);
+        $mPrice = (float)($tp['male_price'] ?? 0);
+        $fPrice = (float)($tp['female_price'] ?? 0);
+        $basePrice = (float)($tp['price'] ?? 0);
+        $subtotal = round(($guestsCouple * $cPrice) + ($guestsMale * $mPrice) + ($guestsFemale * $fPrice), 2);
+    }
+
+    // Check remaining ticket limit
+    $tLimit = (int)($tp['tlimit'] ?? 0);
+    $tBooked = (int)($tp['ticket_book'] ?? 0);
+    if ($tLimit > 0 && ($tBooked + $totalTicket) > $tLimit) {
+        $remaining = max(0, $tLimit - $tBooked);
+        echo json_encode(['status' => 'error', 'message' => "Only $remaining pass(es) remaining for this tier."]);
+        exit;
+    }
+
+    // Validate Coupon
+    $couAmt = 0.0;
+    if ($couponId > 0) {
+        $today = date('Y-m-d');
+        $cRow = $event->query("SELECT * FROM tbl_coupon WHERE id=$couponId AND status=1 LIMIT 1")->fetch_assoc();
+        if ($cRow && (empty($cRow['cdate']) || $cRow['cdate'] >= $today) && $subtotal >= (float)$cRow['min_amt']) {
+            $couAmt = min($subtotal, (float)$cRow['c_value']);
+        }
+    }
+
+    // Tax is 0 in mobile app (ticket.dart line 1980)
+    $tax = 0.0;
+    $afterCoupon = max(0.0, round($subtotal - $couAmt + $tax, 2));
+
+    // Wallet calculation
+    $vp = $event->query("SELECT * FROM tbl_user WHERE id=$uid LIMIT 1")->fetch_assoc();
+    $userWalletBal = (float)($vp['wallet'] ?? 0);
+    $wallAmt = 0.0;
+    if ($useWalletFlag && $userWalletBal > 0 && $afterCoupon > 0) {
+        $wallAmt = min($userWalletBal, $afterCoupon);
+    }
+    if ($userWalletBal < $wallAmt) {
+        echo json_encode(['status' => 'error', 'message' => 'Wallet balance not sufficient. Please refresh and try again.']);
+        exit;
+    }
+
+    $totalAmt = max(0.0, round($afterCoupon - $wallAmt, 2));
+    $pMethodId = 3; // Pay At Venue (exact match to mobile app selectidpay = "3")
+    $transactionId = '0'; // exact match to mobile app buyNoworder(0)
+    $typeName = $event->real_escape_string($tp['name'] ?: 'Entry Pass');
+    $safeSelectDate = $event->real_escape_string($selectDate !== '' ? $selectDate : $evRow['sdate']);
+    $safeArrivalTime = $event->real_escape_string($arrivalTime !== '' ? $arrivalTime : ($tp['start_time'] ?: $evRow['stime']));
+
+    $h = new Eventmania();
+    $fields = ["p_method_id", "transaction_id", "eid", "type", "price", "subtotal", "cou_amt", "total_ticket", "total_amt", "uid", "wall_amt", "typeid", "tax", "select_date", "arrival_time", "guests_couple", "guests_male", "guests_female"];
+    $vals = [(string)$pMethodId, $transactionId, (string)$eid, $typeName, (string)$basePrice, (string)$subtotal, (string)$couAmt, (string)$totalTicket, (string)$totalAmt, (string)$uid, (string)$wallAmt, (string)$typeid, (string)$tax, $safeSelectDate, $safeArrivalTime, (string)$guestsCouple, (string)$guestsMale, (string)$guestsFemale];
+
+    $oid = $h->eventinsertdata_Api_Id($fields, $vals, 'tbl_ticket');
+    if (!$oid) {
+        echo json_encode(['status' => 'error', 'message' => 'Failed to create booking. Please try again.']);
+        exit;
+    }
+
+    // Increment booked ticket counter in tbl_type_price
+    $newBooked = $tBooked + $totalTicket;
+    $h->eventupdateData_Api(['ticket_book' => (string)$newBooked], 'tbl_type_price', "where eid=$eid and id=$typeid");
+
+    $timestamp = date('Y-m-d H:i:s');
+
+    // Deduct wallet & log report if used
+    if ($wallAmt > 0) {
+        $newWallet = max(0, round($userWalletBal - $wallAmt, 2));
+        $h->eventupdateData_Api(['wallet' => (string)$newWallet], 'tbl_user', "where id=$uid");
+        $h->eventinsertdata_Api(['uid', 'message', 'status', 'amt', 'tdate'], [(string)$uid, 'Wallet Used in Booking Id#' . $oid, 'Debit', (string)$wallAmt, $timestamp], 'wallet_report');
+        $_SESSION['user_wallet'] = $newWallet;
+    }
+
+    // Insert Notification (exact match to e_book_ticket.php)
+    $h->eventinsertdata_Api(
+        ['uid', 'datetime', 'title', 'description'],
+        [(string)$uid, $timestamp, 'Booking Received!!', 'New Booking #' . $oid . ' Has Been Received.'],
+        'tbl_notification'
+    );
+
+    echo json_encode([
+        'status' => 'success',
+        'message' => 'Order Placed Successfully!!!',
+        'order_id' => (int)$oid
+    ]);
+    exit;
+}
+
+// 9. Cancel Ticket (mirrors eapi/e_ticket_cancle.php)
+if ($action === 'cancel_ticket') {
+    if (empty($_SESSION['user_id'])) {
+        echo json_encode(['status' => 'need_login', 'message' => 'Please sign in to cancel your booking.']);
+        exit;
+    }
+
+    $uid = (int)$_SESSION['user_id'];
+    $tid = (int)($data['tid'] ?? 0);
+    $reason = trim($data['cancle_comment'] ?? '');
+
+    if ($tid <= 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid ticket ID.']);
+        exit;
+    }
+    if ($reason === '') {
+        echo json_encode(['status' => 'error', 'message' => 'Please select a reason for cancellation.']);
+        exit;
+    }
+
+    $ticketRow = $event->query("SELECT * FROM tbl_ticket WHERE id=$tid AND uid=$uid LIMIT 1")->fetch_assoc();
+    if (!$ticketRow) {
+        echo json_encode(['status' => 'error', 'message' => 'Ticket not found.']);
+        exit;
+    }
+    if ($ticketRow['ticket_type'] === 'Cancelled') {
+        echo json_encode(['status' => 'error', 'message' => 'This ticket is already cancelled.']);
+        exit;
+    }
+    if ($ticketRow['ticket_type'] === 'Completed') {
+        echo json_encode(['status' => 'error', 'message' => 'Completed tickets cannot be cancelled.']);
+        exit;
+    }
+
+    $escReason = $event->real_escape_string($reason);
+    $h = new Eventmania();
+    $h->eventupdateData_Api(['ticket_type' => 'Cancelled', 'cancle_comment' => $escReason], 'tbl_ticket', "where uid=$uid and id=$tid");
+
+    // Restore ticket count in tbl_type_price
+    $eid = (int)$ticketRow['eid'];
+    $typeid = (int)$ticketRow['typeid'];
+    if ($typeid > 0) {
+        $book = $event->query("SELECT ticket_book FROM tbl_type_price WHERE eid=$eid AND id=$typeid LIMIT 1")->fetch_assoc();
+        if ($book) {
+            $restored = max(0, (int)$book['ticket_book'] - (int)$ticketRow['total_ticket']);
+            $h->eventupdateData_Api(['ticket_book' => (string)$restored], 'tbl_type_price', "where eid=$eid and id=$typeid");
+        }
+    }
+
+    echo json_encode(['status' => 'success', 'message' => 'Ticket Cancelled successfully!']);
+    exit;
+}
+
+// 10. Rate & Review Completed Ticket (mirrors eapi/e_rate_update.php)
+if ($action === 'rate_ticket') {
+    if (empty($_SESSION['user_id'])) {
+        echo json_encode(['status' => 'need_login', 'message' => 'Please sign in to submit a review.']);
+        exit;
+    }
+
+    $uid = (int)$_SESSION['user_id'];
+    $tid = (int)($data['tid'] ?? 0);
+    $stars = max(1, min(5, (int)($data['total_star'] ?? 5)));
+    $comment = trim($data['review_comment'] ?? '');
+
+    if ($tid <= 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid ticket ID.']);
+        exit;
+    }
+
+    $ticketRow = $event->query("SELECT id FROM tbl_ticket WHERE id=$tid AND uid=$uid LIMIT 1")->fetch_assoc();
+    if (!$ticketRow) {
+        echo json_encode(['status' => 'error', 'message' => 'Ticket not found.']);
+        exit;
+    }
+
+    $escComment = $event->real_escape_string($comment);
+    $h = new Eventmania();
+    $h->eventupdateData_Api(
+        ['total_star' => (string)$stars, 'review_comment' => $escComment, 'is_review' => '1'],
+        'tbl_ticket',
+        "where uid=$uid and id=$tid"
+    );
+
+    echo json_encode(['status' => 'success', 'message' => 'Ticket Review Done successfully!']);
+    exit;
 }
 
 echo json_encode(['status' => 'error', 'message' => 'Invalid action']);

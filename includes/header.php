@@ -156,21 +156,72 @@ if (!empty($_SESSION['user_id'])) {
         </div>
     </div>
 
-    <!-- Auth Modal (Sign In & Sign Up) -->
+    <!-- Auth Modal (OTP Sign In, Password Sign In & Sign Up - mirrors mobile app OTP login) -->
     <div class="modal-backdrop" id="authModal">
         <div class="modal-box">
-            <div class="modal-header" style="border-bottom:none; padding-bottom:0;">
-                <div style="display:flex; gap:16px;">
-                    <button type="button" class="tab-btn auth-tab-btn active" data-target="loginPanel">Sign In</button>
-                    <button type="button" class="tab-btn auth-tab-btn" data-target="registerPanel">Create Account</button>
+            <div class="modal-header" style="border-bottom:1px solid var(--border-light); padding-bottom:0;">
+                <div style="display:flex; gap:14px; overflow-x:auto;">
+                    <button type="button" class="tab-btn auth-tab-btn active" data-target="otpLoginPanel">OTP Login</button>
+                    <button type="button" class="tab-btn auth-tab-btn" data-target="loginPanel">Password</button>
+                    <button type="button" class="tab-btn auth-tab-btn" data-target="registerPanel">Sign Up</button>
                 </div>
                 <button type="button" class="modal-close-btn" onclick="closeModal('authModal')">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
             <div class="modal-body">
-                <!-- Login Panel -->
-                <div class="auth-form-panel" id="loginPanel">
+                <!-- OTP Login Panel (exact mirror of loginwithotp.dart & OtpPopupWidget.dart) -->
+                <div class="auth-form-panel" id="otpLoginPanel">
+                    <div id="otpErrorMsg" style="display:none; padding:10px 14px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
+                    <div id="otpInfoMsg" style="display:none; padding:10px 14px; background:var(--success-subtle); color:#065f46; border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
+
+                    <!-- Step 1: Enter Mobile Number -->
+                    <form id="otpSendForm">
+                        <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Enter your 10-digit mobile number to receive a one-time verification code, just like the ClubGo app.</p>
+                        <div class="form-group">
+                            <label class="form-label">Mobile Number</label>
+                            <div style="display:flex; gap:8px;">
+                                <input type="text" id="otpCcodeInput" value="+91" class="form-control" style="width:74px; text-align:center; font-weight:700; flex-shrink:0;" readonly>
+                                <input type="tel" id="otpMobileInput" name="mobile" class="form-control" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" required>
+                            </div>
+                        </div>
+                        <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--text-muted); margin-bottom:16px; cursor:pointer;">
+                            <input type="checkbox" id="otpTermsCheck" checked style="margin-top:2px; accent-color:var(--primary);">
+                            <span>I agree to ClubGo's Terms of Service & Privacy Policy.</span>
+                        </label>
+                        <button type="submit" id="otpSendBtn" class="btn btn-primary btn-block w-100">Send OTP</button>
+                    </form>
+
+                    <!-- Step 2: Verify OTP -->
+                    <form id="otpVerifyForm" style="display:none;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:13px;">
+                            <span style="color:var(--text-muted);">OTP sent to <strong id="otpDisplayPhone"></strong></span>
+                            <button type="button" id="otpChangeNumberBtn" style="background:none; border:none; color:var(--primary); font-weight:700; cursor:pointer; font-size:12px;">Change</button>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Enter 6-Digit OTP</label>
+                            <input type="text" id="otpCodeInput" name="otp" class="form-control" placeholder="Enter OTP" maxlength="6" inputmode="numeric" style="letter-spacing:4px; font-size:18px; font-weight:800; text-align:center;" required>
+                        </div>
+                        <!-- Shown automatically for new numbers -->
+                        <div id="otpNewUserFields" style="display:none;">
+                            <div class="form-group">
+                                <label class="form-label">Full Name (New Account)</label>
+                                <input type="text" id="otpNameInput" class="form-control" placeholder="e.g. Alex Sharma">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Email Address (Optional)</label>
+                                <input type="email" id="otpEmailInput" class="form-control" placeholder="e.g. alex@example.com">
+                            </div>
+                        </div>
+                        <button type="submit" id="otpVerifyBtn" class="btn btn-primary btn-block w-100">Verify & Continue</button>
+                        <div style="text-align:center; margin-top:12px;">
+                            <button type="button" id="otpResendBtn" style="background:none; border:none; color:var(--primary); font-size:13px; font-weight:700; cursor:pointer;">Resend OTP</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Password Login Panel -->
+                <div class="auth-form-panel" id="loginPanel" style="display:none;">
                     <div id="loginErrorMsg" style="display:none; padding:10px 14px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
                     <form id="userLoginForm">
                         <div class="form-group">
