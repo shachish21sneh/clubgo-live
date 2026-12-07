@@ -112,9 +112,9 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
             <div class="header-right">
                 <nav class="nav-links">
                     <a href="./" class="nav-link" data-nav="home">Home</a>
-                    <a href="events" class="nav-link" data-nav="events">Explore Events</a>
-                    <a href="venues" class="nav-link" data-nav="venues">Clubs & Venues</a>
-                    <a href="offers" class="nav-link" data-nav="offers">Offers & Guestlist</a>
+                    <a href="events" class="nav-link" data-nav="events">Events</a>
+                    <a href="venues" class="nav-link" data-nav="venues">Clubs</a>
+                    <a href="offers" class="nav-link" data-nav="offers">Offers</a>
                     <a href="blog" class="nav-link" data-nav="blog">Blog</a>
                 </nav>
 
