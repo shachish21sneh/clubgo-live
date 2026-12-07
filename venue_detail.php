@@ -12,11 +12,23 @@ if ($reqSlug !== '') {
     if ($vQuery && $vQuery->num_rows > 0) {
         $venue = $vQuery->fetch_assoc();
     } else {
+        $cleanReqSlug = cg_slugify($reqSlug, '');
+        if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+            $escClean = $event->real_escape_string($cleanReqSlug);
+            $vCleanQ = @$event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE (v.slug='$escClean' OR v.slug LIKE '$escClean-%') AND v.loc_status='A' ORDER BY (v.slug='$escClean') DESC, v.loc_id DESC LIMIT 1");
+            if ($vCleanQ && $vCleanQ->num_rows > 0) {
+                cg_redirect_301(cg_venue_url($vCleanQ->fetch_assoc()));
+            }
+        }
         // Fallback match against computed title slug if row wasn't backfilled yet
         $allV = $event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_status='A'");
         if ($allV) {
             while ($row = $allV->fetch_assoc()) {
-                if (cg_slugify($row['loc_title'], 'venue') === strtolower($reqSlug)) {
+                $rowSlug = cg_slugify($row['loc_title'], 'venue');
+                if ($rowSlug === strtolower($reqSlug) || ($cleanReqSlug !== '' && $rowSlug === $cleanReqSlug)) {
+                    if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+                        cg_redirect_301(cg_venue_url($row));
+                    }
                     $venue = $row;
                     break;
                 }

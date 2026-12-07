@@ -4,9 +4,47 @@
  * Clean title-based URLs across the entire website (no .php extensions or numeric IDs).
  */
 
+if (!function_exists('cg_strip_phone_numbers')) {
+    function cg_strip_phone_numbers($text) {
+        $text = html_entity_decode((string)$text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // 1. Remove booking/call/contact phrases followed by a 7+ digit phone number (works for space or hyphen-delimited slugs too)
+        $text = preg_replace(
+            '/(?:^|[\s\|,:;\-\(\)\/])(?:for[\s\-]+(?:table[\s\-]+|vip[\s\-]+)?bookings?|table[\s\-]+bookings?|bookings?|call(?:[\s\-]+us|[\s\-]+now|[\s\-]+for[\s\-]+bookings?)?|contact(?:[\s\-]+us|[\s\-]+for[\s\-]+bookings?)?|whatsapp|rsvp|enquir(?:y|ies)|inquir(?:y|ies)|ph(?:one)?|mob(?:ile)?|tel|helpline|info)[\s\|,:;\-\(\)\/@]*(?:\+?\s*(?:91|0)?[\s\-\.]?)?(?:\d[\d\s\-\.\(\)]{6,}\d)/iu',
+            ' ',
+            $text
+        );
+
+        // 2. Remove any remaining standalone phone-like digit sequences (7+ total digits, excluding dates like 27-09-2026)
+        $text = preg_replace_callback('/(?:\+?\d[\d\s\-\.\(\)]{6,}\d)/u', function ($m) {
+            $raw = trim($m[0]);
+            if (preg_match('/^\d{1,4}[\-\.\/]\d{1,2}[\-\.\/]\d{2,4}$/', $raw)) {
+                return $m[0];
+            }
+            $digits = preg_replace('/\D/', '', $raw);
+            if (strlen($digits) >= 7) {
+                return ' ';
+            }
+            return $m[0];
+        }, $text);
+
+        // 3. Clean orphaned trailing booking/contact CTA words left after removing phone numbers
+        $text = preg_replace(
+            '/(?:[\s\|,:;\-\/]*\b(?:for[\s\-]+(?:table[\s\-]+|vip[\s\-]+)?bookings?|table[\s\-]+bookings?|bookings?|call(?:[\s\-]+us|[\s\-]+now)?|contact(?:[\s\-]+us)?|whatsapp|rsvp|enquir(?:y|ies)|inquir(?:y|ies)|ph(?:one)?|mob(?:ile)?|tel|helpline))+\s*$/iu',
+            '',
+            $text
+        );
+
+        // 4. Normalize whitespace and dangling edge separators
+        $text = preg_replace('/\s{2,}/', ' ', (string)$text);
+        $text = trim($text, " \t\n\r\0\x0B|:-,/");
+        return $text;
+    }
+}
+
 if (!function_exists('cg_slugify')) {
     function cg_slugify($text, $fallback = 'item') {
-        $text = html_entity_decode((string)$text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = cg_strip_phone_numbers($text);
         $text = str_replace('&', ' and ', $text);
         if (function_exists('iconv')) {
             $converted = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);

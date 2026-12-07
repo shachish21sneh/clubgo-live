@@ -12,10 +12,23 @@ if ($reqSlug !== '') {
     if ($evQuery && $evQuery->num_rows > 0) {
         $ev = $evQuery->fetch_assoc();
     } else {
+        // 301 redirect if a legacy slug contained a phone number (e.g. ...-for-booking-9990831155)
+        $cleanReqSlug = cg_slugify($reqSlug, '');
+        if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+            $escClean = $event->real_escape_string($cleanReqSlug);
+            $evCleanQ = @$event->query("SELECT * FROM tbl_event WHERE (slug='$escClean' OR slug LIKE '$escClean-%') AND status=1 ORDER BY (slug='$escClean') DESC, id DESC LIMIT 1");
+            if ($evCleanQ && $evCleanQ->num_rows > 0) {
+                cg_redirect_301(cg_event_url($evCleanQ->fetch_assoc()));
+            }
+        }
         $allEv = $event->query("SELECT * FROM tbl_event WHERE status=1 ORDER BY id DESC");
         if ($allEv) {
             while ($row = $allEv->fetch_assoc()) {
-                if (cg_slugify($row['title'], 'event') === strtolower($reqSlug)) {
+                $rowSlug = cg_slugify($row['title'], 'event');
+                if ($rowSlug === strtolower($reqSlug) || ($cleanReqSlug !== '' && $rowSlug === $cleanReqSlug)) {
+                    if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+                        cg_redirect_301(cg_event_url($row));
+                    }
                     $ev = $row;
                     break;
                 }
@@ -46,11 +59,12 @@ if (!empty($ev['loc_id'])) {
         $evVenueRow = $evVenueRes->fetch_assoc();
     }
 }
+$cleanEvTitle = cg_strip_phone_numbers($ev['title']);
 $plainEvDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($ev['description'] ?? ''))));
-$evFallbackDesc = $plainEvDesc !== '' ? mb_substr($plainEvDesc, 0, 155) : ('Book tickets & guestlist for ' . $ev['title'] . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
+$evFallbackDesc = $plainEvDesc !== '' ? mb_substr(cg_strip_phone_numbers($plainEvDesc), 0, 155) : ('Book tickets & guestlist for ' . $cleanEvTitle . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
 $evFallbackImg = !empty($ev['cover_img']) ? get_image_url($ev['cover_img']) : (!empty($ev['img']) ? get_image_url($ev['img']) : '');
 $seoMeta = cg_build_seo_meta($ev, [
-    'title'       => $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo'),
+    'title'       => $cleanEvTitle . ' - ' . ($set['webname'] ?? 'ClubGo'),
     'description' => $evFallbackDesc,
     'canonical'   => cg_absolute_url(cg_event_url($ev)),
     'image'       => $evFallbackImg,

@@ -12,10 +12,22 @@ if ($reqSlug !== '') {
     if ($evQuery && $evQuery->num_rows > 0) {
         $ev = $evQuery->fetch_assoc();
     } else {
+        $cleanReqSlug = cg_slugify($reqSlug, '');
+        if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+            $escClean = $event->real_escape_string($cleanReqSlug);
+            $evCleanQ = @$event->query("SELECT * FROM tbl_event WHERE (slug='$escClean' OR slug LIKE '$escClean-%') AND status=1 ORDER BY (slug='$escClean') DESC, id DESC LIMIT 1");
+            if ($evCleanQ && $evCleanQ->num_rows > 0) {
+                cg_redirect_301(cg_book_url($evCleanQ->fetch_assoc()));
+            }
+        }
         $allEv = $event->query("SELECT * FROM tbl_event WHERE status=1 ORDER BY id DESC");
         if ($allEv) {
             while ($row = $allEv->fetch_assoc()) {
-                if (cg_slugify($row['title'], 'event') === strtolower($reqSlug)) {
+                $rowSlug = cg_slugify($row['title'], 'event');
+                if ($rowSlug === strtolower($reqSlug) || ($cleanReqSlug !== '' && $rowSlug === $cleanReqSlug)) {
+                    if ($cleanReqSlug !== '' && $cleanReqSlug !== strtolower($reqSlug)) {
+                        cg_redirect_301(cg_book_url($row));
+                    }
                     $ev = $row;
                     break;
                 }
