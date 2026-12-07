@@ -156,14 +156,16 @@ $i = $offset;
                         </div>
 
                         <script>
-                        function doSearch() {
+                        function buildEventFilterUrl(overrideFilter) {
                             let search = document.getElementById("searchBox").value.trim();
                             let size   = document.getElementById("pageSize").value;
-                            let df     = document.getElementById("activeDateFilter").value;
+                            let dfEl   = document.getElementById("dateFilterSelect");
                             let fromEl = document.getElementById("fromDate");
                             let toEl   = document.getElementById("toDate");
-                            let fromD  = fromEl ? fromEl.value.trim() : "";
-                            let toD    = toEl ? toEl.value.trim() : "";
+
+                            let df    = (overrideFilter !== undefined) ? overrideFilter : (dfEl ? dfEl.value : "all");
+                            let fromD = (overrideFilter !== undefined) ? "" : (fromEl ? fromEl.value.trim() : "");
+                            let toD   = (overrideFilter !== undefined) ? "" : (toEl ? toEl.value.trim() : "");
 
                             let url = "?page=1&size=" + encodeURIComponent(size);
                             if (fromD !== "" || toD !== "") {
@@ -175,7 +177,15 @@ $i = $offset;
                             if (search !== "") {
                                 url += "&search=" + encodeURIComponent(search);
                             }
-                            window.location.href = url;
+                            return url;
+                        }
+
+                        function doSearch() {
+                            window.location.href = buildEventFilterUrl();
+                        }
+
+                        function onEventDateFilterChange(val) {
+                            window.location.href = buildEventFilterUrl(val);
                         }
 
                         document.getElementById("searchBox").addEventListener("keypress", function(e) {
@@ -189,24 +199,20 @@ $i = $offset;
                     </div>
                     
                     <div class="card-body">
-                        <!-- Event Quick Date Tabs + Custom From/To Date Range -->
+                        <!-- Event Date Dropdown + Custom From/To Date Range (Single Row) -->
                         <div class="adm-filter-bar">
-                            <div class="adm-filter-pills" role="tablist" aria-label="Filter events by date">
-                                <a href="<?php echo $evTabBase; ?>" class="adm-filter-pill <?php echo ($date_filter === 'all') ? 'active' : ''; ?>">
-                                    All <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_all'] ?? 0); ?></span>
-                                </a>
-                                <a href="<?php echo $evTabBase . '&date_filter=today'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'today') ? 'active' : ''; ?>">
-                                    Today <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_today'] ?? 0); ?></span>
-                                </a>
-                                <a href="<?php echo $evTabBase . '&date_filter=tomorrow'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'tomorrow') ? 'active' : ''; ?>">
-                                    Tomorrow <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_tomorrow'] ?? 0); ?></span>
-                                </a>
-                                <a href="<?php echo $evTabBase . '&date_filter=upcoming'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'upcoming') ? 'active' : ''; ?>">
-                                    Upcoming <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_upcoming'] ?? 0); ?></span>
-                                </a>
-                                <a href="<?php echo $evTabBase . '&date_filter=past'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'past') ? 'active' : ''; ?>">
-                                    Past <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_past'] ?? 0); ?></span>
-                                </a>
+                            <div class="adm-date-range">
+                                <label class="adm-range-lbl" for="dateFilterSelect"><i class="fas fa-calendar-alt me-1"></i>Filter</label>
+                                <select id="dateFilterSelect" class="adm-city-select" onchange="onEventDateFilterChange(this.value)" aria-label="Filter events by date">
+                                    <?php if ($hasDateRange): ?>
+                                    <option value="custom" selected disabled>Custom Date Range</option>
+                                    <?php endif; ?>
+                                    <option value="all" <?php echo ($date_filter === 'all') ? 'selected' : ''; ?>>All Events (<?php echo (int)($evCounts['cnt_all'] ?? 0); ?>)</option>
+                                    <option value="today" <?php echo ($date_filter === 'today') ? 'selected' : ''; ?>>Today (<?php echo (int)($evCounts['cnt_today'] ?? 0); ?>)</option>
+                                    <option value="tomorrow" <?php echo ($date_filter === 'tomorrow') ? 'selected' : ''; ?>>Tomorrow (<?php echo (int)($evCounts['cnt_tomorrow'] ?? 0); ?>)</option>
+                                    <option value="upcoming" <?php echo ($date_filter === 'upcoming') ? 'selected' : ''; ?>>Upcoming (<?php echo (int)($evCounts['cnt_upcoming'] ?? 0); ?>)</option>
+                                    <option value="past" <?php echo ($date_filter === 'past') ? 'selected' : ''; ?>>Past (<?php echo (int)($evCounts['cnt_past'] ?? 0); ?>)</option>
+                                </select>
                             </div>
 
                             <form method="GET" class="adm-date-range">
@@ -222,8 +228,8 @@ $i = $offset;
                                 <button type="submit" class="btn btn-primary btn-sm adm-filter-apply">
                                     <i class="fas fa-filter"></i> Apply
                                 </button>
-                                <?php if ($hasDateRange): ?>
-                                <a href="<?php echo $evTabBase; ?>" class="btn btn-outline-secondary btn-sm adm-filter-clear" title="Clear date range">
+                                <?php if ($hasDateRange || $date_filter !== 'all'): ?>
+                                <a href="<?php echo $evTabBase; ?>" class="btn btn-outline-secondary btn-sm adm-filter-clear" title="Clear date filter">
                                     <i class="fas fa-times"></i>
                                 </a>
                                 <?php endif; ?>
