@@ -46,7 +46,7 @@ if (!function_exists('cg_absolute_url')) {
 
 if (!function_exists('cg_is_legacy_php_request')) {
     function cg_is_legacy_php_request($phpFilename) {
-        if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        if (!in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], true)) {
             return false;
         }
         $reqPath = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
