@@ -117,15 +117,15 @@ $total_pages = ceil($total_records / $records_per_page);
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th></th>
+                                        <th class="adm-col-tight">Pic</th>
                                         <th>Name</th>
                                         <th>Email</th>
-                                        <th>Mobile</th>
-                                        <th>Join Date</th>
-                                        <th>Status</th>
-                                        <th>Refer Code</th>
-                                        <th>Join Code</th>
-                                        <th>Wallet</th>
+                                        <th class="adm-nowrap">Mobile</th>
+                                        <th class="adm-nowrap">Joined</th>
+                                        <th class="adm-col-tight">Status</th>
+                                        <th class="adm-nowrap">Code</th>
+                                        <th class="adm-nowrap">Ref</th>
+                                        <th class="adm-nowrap">Wallet</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -144,16 +144,18 @@ $total_pages = ceil($total_records / $records_per_page);
                                         <td><img class="rounded-circle" width="35" height="35" src="<?php echo htmlspecialchars($uAvatar); ?>" alt="" loading="lazy" decoding="async"></td>
                                         <td><?php echo htmlspecialchars($row['name']);?></td>
                                         <td><?php echo htmlspecialchars($row['email']);?></td>
-                                        <td><?php echo htmlspecialchars($row['mobile']);?></td>
-                                        <td><?php echo $row['rdate'];?></td>
+                                        <td class="adm-nowrap"><?php echo htmlspecialchars($row['mobile']);?></td>
+                                        <td class="adm-nowrap"><?php echo !empty($row['rdate']) ? date('d M Y', strtotime($row['rdate'])) : '—'; ?></td>
+                                        <td class="adm-col-tight">
                                         <?php if($row['status'] == '1') { ?>
-                                        <td><a class="drop" data-id="<?php echo $row['id'];?>" data-status="0" data-type="update_status" coll-type="user" href="javascript:void(0);"><div class="badge badge-danger">Make Deactive</div></a></td>
+                                        <a class="adm-icon-badge adm-badge-pub drop" data-id="<?php echo (int)$row['id'];?>" data-status="0" data-type="update_status" coll-type="user" href="javascript:void(0);" title="Active — Click to Deactivate" data-tip="Active (Click to Deactivate)"><i class="fa fa-user-check"></i></a>
                                         <?php } else { ?>
-                                        <td><a class="drop" data-id="<?php echo $row['id'];?>" data-status="1" data-type="update_status" coll-type="user" href="javascript:void(0);"><div class="badge badge-success">Make Active</div></a></td>
+                                        <a class="adm-icon-badge adm-badge-unpub drop" data-id="<?php echo (int)$row['id'];?>" data-status="1" data-type="update_status" coll-type="user" href="javascript:void(0);" title="Inactive — Click to Activate" data-tip="Inactive (Click to Activate)"><i class="fa fa-user-slash"></i></a>
                                         <?php } ?>
-                                        <td><?php echo htmlspecialchars($row['code']);?></td>
-                                        <td><?php echo htmlspecialchars($row['refercode']);?></td>
-                                        <td><?php echo $row['wallet'].$set['currency'];?></td>
+                                        </td>
+                                        <td class="adm-nowrap"><?php echo htmlspecialchars($row['code'] ?? '');?></td>
+                                        <td class="adm-nowrap"><?php echo htmlspecialchars($row['refercode'] ?? '');?></td>
+                                        <td class="adm-nowrap"><?php echo $row['wallet'].$set['currency'];?></td>
                                     </tr>
                                     <?php 
                                         }

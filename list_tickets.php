@@ -21,24 +21,24 @@ include 'include/sidebar.php';
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
-                                    <table id="example3" class="display" style="min-width: 845px">
+                                    <table id="example3" class="display">
                                         <thead>
                                             <tr>
-                                                <th>Sr No.</th>
-												<th>Ticket <br>Id.</th>
-                                                <th>Event<br> Name</th>
-                                                <th>Customer<br> Name</th>
-                                                <th>Event <br>Type</th>
-                                                <th>Event<br> Price</th>
-                                                <th>Event <br>Subtotal</th>
-												<th>Event <br>Coupon <br>Amount</th>
-												<th>Total <br>Tickets</th>
-                                                <th>Tax</th>
-												<th>Wallet<br> Amount</th>
-												 <th>Total<br> Amount</th>
-												<th>Payment?</th>
-												<th>Status</th>
-                                                <th>Cancel<br>Comment</th>
+                                                <th class="adm-col-tight">#</th>
+												<th class="adm-col-tight">ID</th>
+                                                <th>Event</th>
+                                                <th>Customer</th>
+                                                <th>Type</th>
+                                                <th class="adm-nowrap">Price</th>
+                                                <th class="adm-nowrap">Subtotal</th>
+												<th class="adm-nowrap">Coupon</th>
+												<th class="adm-col-tight">Qty</th>
+                                                <th class="adm-nowrap">Tax</th>
+												<th class="adm-nowrap">Wallet</th>
+												<th class="adm-nowrap">Total</th>
+												<th>Payment</th>
+												<th class="adm-col-tight">Status</th>
+                                                <th>Cancel Note</th>
                                                 <th>Review</th>
                                             </tr>
                                         </thead>
@@ -77,7 +77,16 @@ include 'include/sidebar.php';
 												
                                               
 												
-                                                <td><span class="badge badge-success"><?php echo $row['ticket_type']; ?></span></td>
+                                                <td class="adm-col-tight"><?php
+                                                    $tSt = trim((string)($row['ticket_type'] ?? 'Booked'));
+                                                    if ($tSt === 'Cancelled') {
+                                                        echo '<span class="adm-icon-badge adm-badge-cancel" title="Cancelled" data-tip="Cancelled"><i class="fa fa-times-circle"></i></span>';
+                                                    } elseif ($tSt === 'Completed') {
+                                                        echo '<span class="adm-icon-badge adm-badge-done" title="Completed" data-tip="Completed"><i class="fa fa-check-double"></i></span>';
+                                                    } else {
+                                                        echo '<span class="adm-icon-badge adm-badge-pending" title="' . htmlspecialchars($tSt) . '" data-tip="' . htmlspecialchars($tSt) . '"><i class="fa fa-clock"></i></span>';
+                                                    }
+                                                ?></td>
 												<td> <?php echo $row['cancle_comment']; ?></td>
 												<?php if($row['is_review'] == 0) {
 													?>

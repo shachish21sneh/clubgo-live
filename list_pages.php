@@ -21,16 +21,13 @@ include 'include/sidebar.php';
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
-                                    <table id="example3" class="display" style="min-width: 845px">
+                                    <table id="example3" class="display">
                                         <thead>
                                             <tr>
-                                                <th>Sr No.</th>
-                                                <th>Page Name</th>
-                                                
-                                                
-                                                
-                                                <th>Status</th>
-                                                <th>Action</th>
+                                                <th class="adm-col-tight">#</th>
+                                                <th>Page</th>
+                                                <th class="adm-col-tight">Status</th>
+                                                <th class="adm-col-tight">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -51,11 +48,10 @@ while($row = $stmt->fetch_assoc())
                                                
 												<?php if($row['status'] == 1) { ?>
 												
-                                                <td><span class="badge badge-success">Publish</span></td>
+                                                <td class="adm-col-tight"><span class="adm-icon-badge adm-badge-pub" title="Published" data-tip="Published"><i class="fa fa-check"></i></span></td>
 												<?php } else { ?>
 												
-												<td>
-												<span class="badge badge-danger">Unpublish</span></td>
+												<td class="adm-col-tight"><span class="adm-icon-badge adm-badge-unpub" title="Unpublished" data-tip="Unpublished"><i class="fa fa-eye-slash"></i></span></td>
 												<?php } ?>
                                                 <td>
 													<div class="d-flex">

@@ -170,14 +170,14 @@ $total_pages = ceil($total_records / $records_per_page);
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th>Ticket ID</th>
+                                        <th class="adm-col-tight">ID</th>
                                         <th>User</th>
                                         <th>Event</th>
-                                        <th>Ticket Type</th>
-                                        <th>Quantity</th>
-                                        <th>Total Amount</th>
-                                        <th>Event Date</th>
-                                        <th>Status</th>
+                                        <th>Ticket</th>
+                                        <th class="adm-col-tight">Qty</th>
+                                        <th class="adm-nowrap">Amount</th>
+                                        <th class="adm-nowrap">Date</th>
+                                        <th class="adm-col-tight">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -209,15 +209,18 @@ $total_pages = ceil($total_records / $records_per_page);
                                             $tierLabel = !empty($row['tier_name']) ? $row['tier_name'] : ($row['tp_name'] ?? 'Entry Pass');
                                             $unitPrice = ((float)$row['ticket_price'] > 0) ? $row['ticket_price'] : ($row['tp_price'] ?? 0);
                                             
-                                            // Determine status
+                                            // Determine icon status
                                             if ($row['booking_status'] == 'Cancelled') {
-                                                $statusClass = 'badge-danger';
+                                                $statusClass = 'adm-badge-cancel';
+                                                $statusIcon = 'fa-times-circle';
                                                 $statusText = 'Cancelled';
                                             } elseif ($row['booking_status'] == 'Completed' || $isPastEvent) {
-                                                $statusClass = 'badge-secondary';
+                                                $statusClass = 'adm-badge-done';
+                                                $statusIcon = 'fa-check-double';
                                                 $statusText = 'Completed';
                                             } else {
-                                                $statusClass = 'badge-success';
+                                                $statusClass = 'adm-badge-pending';
+                                                $statusIcon = 'fa-clock';
                                                 $statusText = 'Upcoming';
                                             }
                                     ?>
@@ -252,10 +255,10 @@ $total_pages = ceil($total_records / $records_per_page);
                                                 <br><small class="text-muted"><?php echo $set['currency'] . $unitPrice; ?> each</small>
                                             </div>
                                         </td>
-                                        <td><span class="badge badge-info"><?php echo $row['total_ticket']; ?></span></td>
-                                        <td><strong><?php echo $set['currency'].$row['total_amt']; ?></strong></td>
-                                        <td><?php echo date('d M, Y', strtotime($row['event_date'])); ?></td>
-                                        <td><span class="badge <?php echo $statusClass; ?>"><?php echo $statusText; ?></span></td>
+                                        <td class="adm-col-tight"><span class="badge badge-info"><?php echo (int)$row['total_ticket']; ?></span></td>
+                                        <td class="adm-nowrap"><strong><?php echo $set['currency'].$row['total_amt']; ?></strong></td>
+                                        <td class="adm-nowrap"><?php echo date('d M Y', strtotime($row['event_date'])); ?></td>
+                                        <td class="adm-col-tight"><span class="adm-icon-badge <?php echo $statusClass; ?>" title="<?php echo $statusText; ?>" data-tip="<?php echo $statusText; ?>"><i class="fa <?php echo $statusIcon; ?>"></i></span></td>
                                     </tr>
                                     <?php 
                                         }

@@ -21,15 +21,15 @@ include 'include/sidebar.php';
 					</div>
 					<div class="card-body">
 						<div class="table-responsive">
-							<table id="example3" class="display" style="min-width: 845px">
+							<table id="example3" class="display">
 								<thead>
-									<tr>
-										<th>Sr No.</th>
-										<th>Know For Title</th>
-										<th>Know For Status</th>
-										<th>Action</th>
-									</tr>
-								</thead>
+                                            <tr>
+                                                <th class="adm-col-tight">#</th>
+                                                <th>Known For</th>
+                                                <th class="adm-col-tight">Status</th>
+                                                <th class="adm-col-tight">Action</th>
+                                            </tr>
+                                        </thead>
 								<tbody>
 									<?php
 									$city = $event->query("select * from tbl_known_for");
@@ -51,12 +51,10 @@ include 'include/sidebar.php';
 
 											<?php if ($row['status'] == "ACTIVE") { ?>
 
-												<td><span class="badge badge-success">ACTIVE</span></td>
+												<td class="adm-col-tight"><span class="adm-icon-badge adm-badge-pub" title="Active" data-tip="Active"><i class="fa fa-check"></i></span></td>
 											<?php } else { ?>
 
-												<td>
-													<span class="badge badge-danger">INACTIVE</span>
-												</td>
+												<td class="adm-col-tight"><span class="adm-icon-badge adm-badge-unpub" title="Inactive" data-tip="Inactive"><i class="fa fa-eye-slash"></i></span></td>
 											<?php } ?>
 											<td>
 												<div class="d-flex">

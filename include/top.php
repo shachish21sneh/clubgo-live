@@ -4,7 +4,7 @@ require_once 'eventmania.php';
 
 // Conditional per-page plugin loading (only load heavy CSS/JS where actually used)
 $_adminPage = basename($_SERVER['PHP_SELF'] ?? '');
-$_assetVer = '20261207';
+$_assetVer = '20261207b';
 
 $_adminNeedDataTables = in_array($_adminPage, [
     'list_category.php', 'list_ccode.php', 'list_city.php', 'list_code.php',
@@ -68,6 +68,8 @@ $_adminNeedTagsInput = ($_adminPage === 'edit_payment.php');
 
     <!-- Minified Main Admin Style (19 render-blocking @imports removed) -->
     <link href="css/admin-style.min.css?v=<?php echo $_assetVer; ?>" rel="stylesheet">
+    <!-- Compact Spacing, Table Density & Icon Status Badges -->
+    <link href="css/admin-compact.css?v=<?php echo $_assetVer; ?>" rel="stylesheet">
 </head>
 <body>
 

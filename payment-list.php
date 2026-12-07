@@ -114,13 +114,13 @@ $total_pages = ceil($total_records / $records_per_page);
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th>Sr No.</th>
-                                        <th>Payment <br>Gateway <br>Name</th>
-                                        <th>Payment <br>Gateway <br>Subtitle</th>
-                                        <th>Payment <br>Gateway <br>Image</th>
-                                        <th>Payment <br>Gateway <br>Status</th>
-                                        <th>Show <br>On <br>Wallet?</th>
-                                        <th>Action</th>
+                                        <th class="adm-col-tight">#</th>
+                                        <th>Gateway</th>
+                                        <th>Subtitle</th>
+                                        <th class="adm-col-tight">Icon</th>
+                                        <th class="adm-col-tight">Status</th>
+                                        <th class="adm-col-tight">Wallet</th>
+                                        <th class="adm-col-tight">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -135,35 +135,37 @@ $total_pages = ceil($total_records / $records_per_page);
                                             $i = $i + 1;
                                     ?>
                                     <tr>
-                                        <td><?php echo $i; ?></td>
-                                        <td><?php echo htmlspecialchars($row['title']); ?></td>
-                                        <td style="max-width:200px;">
-                                            <div class="text-truncate" title="<?php echo htmlspecialchars($row['subtitle']); ?>">
+                                        <td class="adm-col-tight"><?php echo $i; ?></td>
+                                        <td class="adm-col-title"><?php echo htmlspecialchars($row['title']); ?></td>
+                                        <td style="max-width:240px;">
+                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['subtitle']); ?>">
                                                 <?php echo htmlspecialchars($row['subtitle']); ?>
                                             </div>
                                         </td>
-                                        <td class="align-middle text-center">
-                                            <img src="<?php echo htmlspecialchars($row['img']); ?>" width="60" height="60" class="rounded border" loading="lazy" decoding="async"/>
+                                        <td class="adm-col-tight">
+                                            <img src="<?php echo htmlspecialchars($row['img']); ?>" width="48" height="48" class="rounded border" loading="lazy" decoding="async"/>
                                         </td>
+                                        <td class="adm-col-tight">
                                         <?php if($row['status'] == 1) { ?>
-                                        <td><span class="badge badge-success">Publish</span></td>
+                                            <span class="adm-icon-badge adm-badge-pub" title="Published" data-tip="Published"><i class="fa fa-check"></i></span>
                                         <?php } else { ?>
-                                        <td><span class="badge badge-danger">Unpublish</span></td>
+                                            <span class="adm-icon-badge adm-badge-unpub" title="Unpublished" data-tip="Unpublished"><i class="fa fa-eye-slash"></i></span>
                                         <?php } ?>
-                                        
+                                        </td>
+                                        <td class="adm-col-tight">
                                         <?php if($row['p_show'] == 1) { ?>
-                                        <td><span class="badge badge-success">Publish</span></td>
+                                            <span class="adm-icon-badge adm-badge-pub" title="Shown on Wallet" data-tip="Shown on Wallet"><i class="fa fa-check"></i></span>
                                         <?php } else { ?>
-                                        <td><span class="badge badge-danger">Unpublish</span></td>
+                                            <span class="adm-icon-badge adm-badge-unpub" title="Hidden on Wallet" data-tip="Hidden on Wallet"><i class="fa fa-eye-slash"></i></span>
                                         <?php } ?>
-                                        
-                                        <td>
-                                            <div class="d-flex">
-                                                <a href="edit_payment.php?id=<?php echo $row['id'];?>" class="btn btn-primary shadow btn-xs sharp me-1" title="Edit Payment Gateway">
+                                        </td>
+                                        <td class="adm-col-tight">
+                                            <div class="d-flex justify-content-center">
+                                                <a href="edit_payment.php?id=<?php echo (int)$row['id'];?>" class="btn btn-primary shadow btn-xs sharp" title="Edit Payment Gateway">
                                                     <i class="fa fa-pencil"></i>
                                                 </a>
-                                            </div>												
-                                        </td>												
+                                            </div>
+                                        </td>
                                     </tr>
                                     <?php 
                                         }

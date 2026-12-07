@@ -21,19 +21,17 @@ include 'include/sidebar.php';
                             </div>
                             <div class="card-body">
                                 <div class="table-responsive">
-                                    <table id="example3" class="display" style="min-width: 845px">
+                                    <table id="example3" class="display">
                                         <thead>
-                                           <tr>
-                                                <th>Sr No.</th>
-                                               <th>Code</th>
-                                                
-                                                <th>Image</th>
-                                                <th>Expired Date</th>
-                                                <th>Min Amount</th>
-												<th>Discount</th>
-                                                <th>Status</th>
-                                                <th>Action</th>
-
+                                            <tr>
+                                                <th class="adm-col-tight">#</th>
+                                                <th>Code</th>
+                                                <th class="adm-col-tight">Image</th>
+                                                <th class="adm-nowrap">Expiry</th>
+                                                <th class="adm-nowrap">Min Amt</th>
+                                                <th class="adm-nowrap">Discount</th>
+                                                <th class="adm-col-tight">Status</th>
+                                                <th class="adm-col-tight">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -64,11 +62,10 @@ echo date_format($date,"d-m-Y");
                                                
 												<?php if($row['status'] == 1) { ?>
 												
-                                                <td><span class="badge badge-success">Publish</span></td>
+                                                <td class="adm-col-tight"><span class="adm-icon-badge adm-badge-pub" title="Published" data-tip="Published"><i class="fa fa-check"></i></span></td>
 												<?php } else { ?>
 												
-												<td>
-												<span class="badge badge-danger">Unpublish</span></td>
+												<td class="adm-col-tight"><span class="adm-icon-badge adm-badge-unpub" title="Unpublished" data-tip="Unpublished"><i class="fa fa-eye-slash"></i></span></td>
 												<?php } ?>
                                                 <td>
 													<div class="d-flex">

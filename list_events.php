@@ -152,16 +152,15 @@ $i = $offset;
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th>Sr No.</th>
-                                        <th>Event <br>Id.</th>
-                                        <th>Event <br>Name</th>
-                                        <th>Venue <br>Name</th>
-                                        <th>Event<br> Start <br>Date</th>
-                                        <th>Event <br>Time</th>
-                                        <!-- <th>Total <br>Tickets</th> -->
-                                        <th>Publish <br>Status</th>
-                                        <th>Event <br>Status</th>
-                                        <th>Action</th>
+                                        <th class="adm-col-tight">#</th>
+                                        <th class="adm-col-tight">ID</th>
+                                        <th>Event</th>
+                                        <th>Venue</th>
+                                        <th class="adm-nowrap">Date</th>
+                                        <th class="adm-nowrap">Time</th>
+                                        <th class="adm-col-tight">Publish</th>
+                                        <th class="adm-col-tight">Status</th>
+                                        <th class="adm-col-tight">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -169,39 +168,55 @@ $i = $offset;
                                     if ($city && $city->num_rows > 0) {
                                         while($row = $city->fetch_assoc()) {
                                             $i++;
+                                            $evDateFmt = !empty($row['sdate']) ? date('d M Y', strtotime($row['sdate'])) : '—';
+                                            $evTimeFmt = date('g:i A', strtotime($row['stime'])) . ' – ' . date('g:i A', strtotime($row['etime']));
+                                            $evStatus = trim((string)($row['event_status'] ?? 'Pending'));
+                                            $isEvDone = (strcasecmp($evStatus, 'Completed') === 0);
                                     ?>
                                     <tr>
-                                        <td><?php echo $i; ?></td>
-                                        <td><?php echo $row['id']; ?></td>
-                                        <td><?php echo htmlspecialchars($row['title']); ?></td>
-                                        <td><?php echo htmlspecialchars($row['venue_name']); ?></td>
-                                        <td><?php echo htmlspecialchars($row['sdate']); ?></td>
-                                        <td><?php echo date("g:i A", strtotime($row['stime'])) . '<br> TO <br>' . date("g:i A", strtotime($row['etime'])); ?></td>
+                                        <td class="adm-col-tight"><?php echo $i; ?></td>
+                                        <td class="adm-col-tight"><strong><?php echo (int)$row['id']; ?></strong></td>
+                                        <td class="adm-col-title">
+                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['title']); ?>"><?php echo htmlspecialchars($row['title']); ?></div>
+                                        </td>
+                                        <td class="adm-col-venue">
+                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['venue_name'] ?? ''); ?>"><?php echo htmlspecialchars($row['venue_name'] ?? '—'); ?></div>
+                                        </td>
+                                        <td class="adm-nowrap"><?php echo htmlspecialchars($evDateFmt); ?></td>
+                                        <td class="adm-nowrap" style="font-size:12px;"><?php echo htmlspecialchars($evTimeFmt); ?></td>
+                                        <td class="adm-col-tight">
                                         <?php if($row['status'] == 1) { ?>
-                                            <td><a href="javascript:void(0)" class="badge badge-success drop" data-id="<?php echo $row['id'];?>" data-status="0" data-type="update_status" coll-type="event" title="Click to Unpublish">Publish</a></td>
+                                            <a href="javascript:void(0)" class="adm-icon-badge adm-badge-pub drop" data-id="<?php echo (int)$row['id'];?>" data-status="0" data-type="update_status" coll-type="event" title="Published — Click to Unpublish" data-tip="Published (Click to Unpublish)"><i class="fa fa-check"></i></a>
                                         <?php } else { ?>
-                                            <td><a href="javascript:void(0)" class="badge badge-danger drop" data-id="<?php echo $row['id'];?>" data-status="1" data-type="update_status" coll-type="event" title="Click to Publish">Unpublish</a></td>
+                                            <a href="javascript:void(0)" class="adm-icon-badge adm-badge-unpub drop" data-id="<?php echo (int)$row['id'];?>" data-status="1" data-type="update_status" coll-type="event" title="Unpublished — Click to Publish" data-tip="Unpublished (Click to Publish)"><i class="fa fa-eye-slash"></i></a>
                                         <?php } ?>
-                                        <td><span class="badge badge-success"><?php echo htmlspecialchars($row['event_status']); ?></span></td>
-                                        <td>
-                                            <div class="d-flex">
-                                                <a href="add_events.php?id=<?php echo $row['id'];?>" class="btn btn-primary shadow btn-xs sharp me-1" title="Edit Event">
+                                        </td>
+                                        <td class="adm-col-tight">
+                                        <?php if ($isEvDone) { ?>
+                                            <span class="adm-icon-badge adm-badge-done" title="Completed" data-tip="Completed"><i class="fa fa-check-double"></i></span>
+                                        <?php } else { ?>
+                                            <span class="adm-icon-badge adm-badge-pending" title="<?php echo htmlspecialchars($evStatus); ?>" data-tip="<?php echo htmlspecialchars($evStatus); ?>"><i class="fa fa-clock"></i></span>
+                                        <?php } ?>
+                                        </td>
+                                        <td class="adm-col-tight">
+                                            <div class="d-flex justify-content-center">
+                                                <a href="add_events.php?id=<?php echo (int)$row['id'];?>" class="btn btn-primary shadow btn-xs sharp" title="Edit Event">
                                                     <i class="fa fa-pencil"></i>
                                                 </a>
-                                                <a href="list_tickets.php?id=<?php echo $row['id'];?>" class="btn btn-info shadow btn-xs sharp me-1" title="Show Tickets">
+                                                <a href="list_tickets.php?id=<?php echo (int)$row['id'];?>" class="btn btn-info shadow btn-xs sharp" title="Show Tickets">
                                                     <i class="fa fa-ticket"></i>
                                                 </a>
-                                                <a href="javascript:void(0)" data-id="<?php echo $row['id'];?>" class="btn btn-danger shadow btn-xs sharp del" data-type="event_delete" title="Delete Event">
+                                                <a href="javascript:void(0)" data-id="<?php echo (int)$row['id'];?>" class="btn btn-danger shadow btn-xs sharp del" data-type="event_delete" title="Delete Event">
                                                     <i class="fa fa-trash"></i>
                                                 </a>
-                                            </div>												
-                                        </td>												
+                                            </div>
+                                        </td>
                                     </tr>
                                     <?php 
                                         }
                                     } else {
                                         $no_results_message = !empty($search) ? 'No events found matching your search.' : 'No events found.';
-                                        echo '<tr><td colspan="10" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
+                                        echo '<tr><td colspan="9" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
                                 </tbody>

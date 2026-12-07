@@ -118,13 +118,13 @@ $total_pages = ceil($total_records / $records_per_page);
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th>Id</th>
-                                        <th>Title</th>
+                                        <th class="adm-col-tight">ID</th>
+                                        <th>Venue</th>
                                         <th>Description</th>
-                                        <th>City</th>
-                                        <th>Created At</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
+                                        <th class="adm-nowrap">City</th>
+                                        <th class="adm-nowrap">Created</th>
+                                        <th class="adm-col-tight">Status</th>
+                                        <th class="adm-col-tight">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -141,54 +141,41 @@ $total_pages = ceil($total_records / $records_per_page);
                                     if ($venue && $venue->num_rows > 0) {
                                         while($row = $venue->fetch_assoc()) {
                                             $i = $i + 1;
+                                            $cleanDesc = trim(strip_tags((string)($row['loc_description'] ?? '')));
                                     ?>
                                     <tr>
-                                        <td><?php echo $row['loc_id']; ?></td>
-                                        <td>
-                                            <div class="fw-bold"><?php echo htmlspecialchars($row['loc_title']); ?></div>
+                                        <td class="adm-col-tight"><strong><?php echo (int)$row['loc_id']; ?></strong></td>
+                                        <td class="adm-col-title">
+                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['loc_title']); ?>"><?php echo htmlspecialchars($row['loc_title']); ?></div>
                                         </td>
-                                        <td style="max-width: 250px;">
-                                            <div class="text-truncate" title="<?php echo htmlspecialchars($row['loc_description']); ?>">
-                                                <?php echo htmlspecialchars($row['loc_description']); ?>
+                                        <td style="max-width: 240px;">
+                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($cleanDesc); ?>">
+                                                <?php echo htmlspecialchars($cleanDesc ?: '—'); ?>
                                             </div>
                                         </td>
-                                        <td>
-                                            <span class="badge badge-info"><?php echo htmlspecialchars($row['cityname'] ?? ''); ?></span>
+                                        <td class="adm-nowrap">
+                                            <span class="badge badge-info"><?php echo htmlspecialchars($row['cityname'] ?? '—'); ?></span>
                                         </td>
-                                        <td>
-                                            <?php
-                                            $formatted_date = date("d-m-Y", strtotime($row['loc_created_on']));
-                                            echo $formatted_date;
-                                            ?>
+                                        <td class="adm-nowrap">
+                                            <?php echo !empty($row['loc_created_on']) ? date("d M Y", strtotime($row['loc_created_on'])) : '—'; ?>
                                         </td>
+                                        <td class="adm-col-tight">
                                         <?php if ($row['loc_status'] == "A") { ?>
-                                        <td>
-                                            <a href="javascript:void(0)" class="badge badge-success drop" data-id="<?php echo $row['loc_id']; ?>" data-status="I" data-type="update_status" coll-type="venue" title="Click to Unpublish">Publish</a>
-                                        </td>
+                                            <a href="javascript:void(0)" class="adm-icon-badge adm-badge-pub drop" data-id="<?php echo (int)$row['loc_id']; ?>" data-status="I" data-type="update_status" coll-type="venue" title="Published — Click to Unpublish" data-tip="Published (Click to Unpublish)"><i class="fa fa-check"></i></a>
                                         <?php } else { ?>
-                                        <td>
-                                            <a href="javascript:void(0)" class="badge badge-danger drop" data-id="<?php echo $row['loc_id']; ?>" data-status="A" data-type="update_status" coll-type="venue" title="Click to Publish">Unpublish</a>
-                                        </td>
+                                            <a href="javascript:void(0)" class="adm-icon-badge adm-badge-unpub drop" data-id="<?php echo (int)$row['loc_id']; ?>" data-status="A" data-type="update_status" coll-type="venue" title="Unpublished — Click to Publish" data-tip="Unpublished (Click to Publish)"><i class="fa fa-eye-slash"></i></a>
                                         <?php } ?>
-                                        <td>
-                                            <div class="d-flex">
-                                                <a href="add_venue.php?id=<?php echo $row['loc_id'];?>" class="btn btn-primary shadow btn-xs sharp me-1" title="Edit Venue">
+                                        </td>
+                                        <td class="adm-col-tight">
+                                            <div class="d-flex justify-content-center">
+                                                <a href="add_venue.php?id=<?php echo (int)$row['loc_id'];?>" class="btn btn-primary shadow btn-xs sharp" title="Edit Venue">
                                                     <i class="fa fa-pencil"></i>
                                                 </a>
-                                                <?php if ($row['loc_status'] == "A") { ?>
-                                                <a href="javascript:void(0)" data-id="<?php echo $row['loc_id']; ?>" data-status="I" data-type="update_status" coll-type="venue" class="btn btn-warning shadow btn-xs sharp me-1 drop" title="Unpublish Venue">
-                                                    <i class="fa fa-eye-slash"></i>
-                                                </a>
-                                                <?php } else { ?>
-                                                <a href="javascript:void(0)" data-id="<?php echo $row['loc_id']; ?>" data-status="A" data-type="update_status" coll-type="venue" class="btn btn-success shadow btn-xs sharp me-1 drop" title="Publish Venue">
-                                                    <i class="fa fa-eye"></i>
-                                                </a>
-                                                <?php } ?>
-                                                <a href="javascript:void(0)" data-id="<?php echo $row['loc_id']; ?>" class="btn btn-danger shadow btn-xs sharp del" data-type="venue_delete" title="Delete Venue">
+                                                <a href="javascript:void(0)" data-id="<?php echo (int)$row['loc_id']; ?>" class="btn btn-danger shadow btn-xs sharp del" data-type="venue_delete" title="Delete Venue">
                                                     <i class="fa fa-trash"></i>
                                                 </a>
-                                            </div>												
-                                        </td>												
+                                            </div>
+                                        </td>
                                     </tr>
                                     <?php 
                                         }

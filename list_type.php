@@ -104,13 +104,13 @@ $city = $event->query($main_query);
                                     <table class="table table-striped table-bordered">
                                         <thead>
                                             <tr>
-                                                <th>Sr No.</th>
-                                                <th>Event Name</th>
-                                                <th>Ticket Name</th>
-                                                <th>Event Ticket Price</th>
-                                                <th>Event Ticket Limit</th>
-                                                <th>Ticket Status</th>
-                                                <th>Action</th>
+                                                <th class="adm-col-tight">#</th>
+                                                <th>Event</th>
+                                                <th>Ticket</th>
+                                                <th class="adm-nowrap">Price</th>
+                                                <th class="adm-nowrap">Limit</th>
+                                                <th class="adm-col-tight">Status</th>
+                                                <th class="adm-col-tight">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -122,20 +122,22 @@ $city = $event->query($main_query);
                                                 $dispPrice = ((float)$row['price'] > 0) ? $row['price'] : ($row['couple_price'] ?? 0);
 										?>
 											<tr>
-                                                <td><?php echo $i; ?></td>
-												<td><?php echo htmlspecialchars($row['event_title'] ?? ''); ?></td>
+                                                <td class="adm-col-tight"><?php echo $i; ?></td>
+												<td class="adm-col-title"><div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['event_title'] ?? ''); ?>"><?php echo htmlspecialchars($row['event_title'] ?? ''); ?></div></td>
 												<td><strong><?php echo htmlspecialchars($row['name'] ?? ''); ?></strong></td>
-												<td><?php echo htmlspecialchars($dispPrice . $set['currency']); ?></td>
-												<td><?php echo htmlspecialchars($row['tlimit'] . ' Peoples'); ?></td>
+												<td class="adm-nowrap"><?php echo htmlspecialchars($dispPrice . $set['currency']); ?></td>
+												<td class="adm-nowrap"><?php echo (int)$row['tlimit']; ?></td>
+												<td class="adm-col-tight">
 												<?php if ($row['status'] == 1) { ?>
-                                                <td><span class="badge badge-success">Publish</span></td>
+                                                <span class="adm-icon-badge adm-badge-pub" title="Published" data-tip="Published"><i class="fa fa-check"></i></span>
 												<?php } else { ?>
-												<td><span class="badge badge-danger">Unpublish</span></td>
+												<span class="adm-icon-badge adm-badge-unpub" title="Unpublished" data-tip="Unpublished"><i class="fa fa-eye-slash"></i></span>
 												<?php } ?>
-                                                <td>
-													<div class="d-flex">
-														<a href="add_type.php?id=<?php echo (int)$row['id']; ?>" class="btn btn-primary shadow btn-xs sharp me-1"><i class="fa fa-pencil"></i></a>
-														<a href="javascript:void(0)" data-id="<?php echo (int)$row['id']; ?>" class="btn btn-danger shadow btn-xs sharp del" data-type="type_delete"><i class="fa fa-trash"></i></a>
+												</td>
+                                                <td class="adm-col-tight">
+													<div class="d-flex justify-content-center">
+														<a href="add_type.php?id=<?php echo (int)$row['id']; ?>" class="btn btn-primary shadow btn-xs sharp" title="Edit"><i class="fa fa-pencil"></i></a>
+														<a href="javascript:void(0)" data-id="<?php echo (int)$row['id']; ?>" class="btn btn-danger shadow btn-xs sharp del" data-type="type_delete" title="Delete"><i class="fa fa-trash"></i></a>
 													</div>
 												</td>
                                             </tr>
