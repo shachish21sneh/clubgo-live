@@ -105,7 +105,7 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
 
         <!-- Back Navigation -->
         <div style="margin-bottom: 20px;">
-            <a href="event_detail.php?id=<?php echo $eid; ?>" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
+            <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" style="display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--text-muted);">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                 Back to Event Details
             </a>
@@ -163,7 +163,7 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                         Please Contact To Administrator
                     </div>
                 <?php endif; ?>
-                <a href="event_detail.php?id=<?php echo $eid; ?>" class="btn btn-secondary w-100">Back to Event</a>
+                <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-secondary w-100">Back to Event</a>
             </div>
         </div>
 

@@ -33,6 +33,8 @@ if (!isset($set) || !is_array($set)) {
 // Legacy stub (obfuscated sync script loader replaced by cacheable js/admin-core.js)
 $validate = ['data' => ''];
 
+require_once __DIR__ . '/seo_helpers.php';
+
 if (!defined('IMAGE_SERVER_URL')) {
     define('IMAGE_SERVER_URL', 'https://www.clubgo.in/v2/');
 }

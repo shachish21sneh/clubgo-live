@@ -169,7 +169,7 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
 
                 <div class="event-card-content">
                     <h3 class="event-card-title">
-                        <a href="event_detail.php?id=<?php echo $ev['id']; ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
+                        <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
                     </h3>
 
                     <div class="event-card-venue">
@@ -204,7 +204,7 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
                                 <?php endif; ?>
                             </span>
                         </div>
-                        <a href="event_detail.php?id=<?php echo $ev['id']; ?>" class="btn btn-primary btn-sm btn-pill">
+                        <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-primary btn-sm btn-pill">
                             <?php echo $isEvRsvp ? 'RSVP' : 'Book Now'; ?>
                         </a>
                     </div>

@@ -2,20 +2,55 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+$reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
 $eid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-if ($eid <= 0) {
-    header("Location: events.php");
+$ev = null;
+
+if ($reqSlug !== '') {
+    $escSlug = $event->real_escape_string($reqSlug);
+    $evQuery = @$event->query("SELECT * FROM tbl_event WHERE slug='$escSlug' AND status=1 LIMIT 1");
+    if ($evQuery && $evQuery->num_rows > 0) {
+        $ev = $evQuery->fetch_assoc();
+    } else {
+        $allEv = $event->query("SELECT * FROM tbl_event WHERE status=1 ORDER BY id DESC");
+        if ($allEv) {
+            while ($row = $allEv->fetch_assoc()) {
+                if (cg_slugify($row['title'], 'event') === strtolower($reqSlug)) {
+                    $ev = $row;
+                    break;
+                }
+            }
+        }
+    }
+} elseif ($eid > 0) {
+    $evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1 LIMIT 1");
+    if ($evQuery && $evQuery->num_rows > 0) {
+        $ev = $evQuery->fetch_assoc();
+        // 301 Permanent SEO Redirect from legacy ?id= to clean title URL /event/<slug>
+        header('HTTP/1.1 301 Moved Permanently');
+        header('Location: ' . cg_absolute_url(cg_event_url($ev)));
+        exit;
+    }
+}
+
+if (!$ev) {
+    header('Location: ' . cg_base_path() . 'events.php');
     exit;
 }
 
-$evQuery = $event->query("SELECT * FROM tbl_event WHERE id=$eid AND status=1");
-if (!$evQuery || $evQuery->num_rows === 0) {
-    header("Location: events.php");
-    exit;
+$eid = (int)$ev['id'];
+$evVenueRow = null;
+if (!empty($ev['loc_id'])) {
+    $evVenueRes = $event->query("SELECT loc_id, loc_title, slug FROM tbl_veneu WHERE loc_id=" . (int)$ev['loc_id'] . " LIMIT 1");
+    if ($evVenueRes && $evVenueRes->num_rows > 0) {
+        $evVenueRow = $evVenueRes->fetch_assoc();
+    }
 }
-
-$ev = $evQuery->fetch_assoc();
 $pageTitle = $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo');
+$plainEvDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($ev['description'] ?? ''))));
+$pageDescription = $plainEvDesc !== '' ? mb_substr($plainEvDesc, 0, 155) : ('Book tickets & guestlist for ' . $ev['title'] . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
+$canonicalUrl = cg_absolute_url(cg_event_url($ev));
+$ogImage = !empty($ev['cover_img']) ? get_image_url($ev['cover_img']) : (!empty($ev['img']) ? get_image_url($ev['img']) : '');
 require_once 'includes/header.php';
 
 $currency = $set['currency'] ?? '₹';
@@ -221,7 +256,9 @@ if (!empty($ev['similer_event'])) {
                             <div style="flex:1;">
                                 <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location & Venue</div>
                                 <div style="font-weight:700; font-size:14px;">
-                                    <?php if (!empty($ev['loc_id'])): ?>
+                                    <?php if (!empty($evVenueRow)): ?>
+                                        <a href="<?php echo htmlspecialchars(cg_venue_url($evVenueRow)); ?>" style="color:var(--primary);"><?php echo htmlspecialchars($ev['place_name'] ?: $evVenueRow['loc_title']); ?></a>
+                                    <?php elseif (!empty($ev['loc_id'])): ?>
                                         <a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?></a>
                                     <?php else: ?>
                                         <?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?>
@@ -376,7 +413,7 @@ if (!empty($ev['similer_event'])) {
                                     <span><?php echo ($sim['payment_type'] === 'F') ? 'Free' : 'Paid'; ?></span>
                                 </div>
                                 <h4 style="font-size:15px; font-weight:700; margin-bottom:6px;">
-                                    <a href="event_detail.php?id=<?php echo $sim['id']; ?>"><?php echo htmlspecialchars($sim['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($sim)); ?>"><?php echo htmlspecialchars($sim['title']); ?></a>
                                 </h4>
                                 <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($sim['place_name'] ?: ($sim['address'] ?: 'Venue')); ?></div>
                             </div>

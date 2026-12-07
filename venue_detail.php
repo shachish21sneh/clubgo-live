@@ -2,20 +2,49 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
+$reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
 $vid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-if ($vid <= 0) {
-    header("Location: venues.php");
+$venue = null;
+
+if ($reqSlug !== '') {
+    $escSlug = $event->real_escape_string($reqSlug);
+    $vQuery = @$event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.slug='$escSlug' AND v.loc_status='A' LIMIT 1");
+    if ($vQuery && $vQuery->num_rows > 0) {
+        $venue = $vQuery->fetch_assoc();
+    } else {
+        // Fallback match against computed title slug if row wasn't backfilled yet
+        $allV = $event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_status='A'");
+        if ($allV) {
+            while ($row = $allV->fetch_assoc()) {
+                if (cg_slugify($row['loc_title'], 'venue') === strtolower($reqSlug)) {
+                    $venue = $row;
+                    break;
+                }
+            }
+        }
+    }
+} elseif ($vid > 0) {
+    $vQuery = $event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id=$vid AND v.loc_status='A' LIMIT 1");
+    if ($vQuery && $vQuery->num_rows > 0) {
+        $venue = $vQuery->fetch_assoc();
+        // 301 Permanent SEO Redirect from legacy ?id=62 to clean title URL /venue/<slug>
+        header('HTTP/1.1 301 Moved Permanently');
+        header('Location: ' . cg_absolute_url(cg_venue_url($venue)));
+        exit;
+    }
+}
+
+if (!$venue) {
+    header('Location: ' . cg_base_path() . 'venues.php');
     exit;
 }
 
-$vQuery = $event->query("SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id=$vid AND v.loc_status='A'");
-if (!$vQuery || $vQuery->num_rows === 0) {
-    header("Location: venues.php");
-    exit;
-}
-
-$venue = $vQuery->fetch_assoc();
+$vid = (int)$venue['loc_id'];
 $pageTitle = $venue['loc_title'] . ' - Nightclub & Lounge in ' . ($venue['city_name'] ?? 'Delhi');
+$plainVenueDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($venue['loc_description'] ?? ''))));
+$pageDescription = $plainVenueDesc !== '' ? mb_substr($plainVenueDesc, 0, 155) : ('Book VIP tables, guestlist & events at ' . $venue['loc_title'] . ' in ' . ($venue['city_name'] ?? 'Delhi') . ' on ClubGo.');
+$canonicalUrl = cg_absolute_url(cg_venue_url($venue));
+$ogImage = !empty($venue['loc_image']) ? get_image_url($venue['loc_image']) : '';
 require_once 'includes/header.php';
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
@@ -139,7 +168,7 @@ if (!empty($venue['loc_similer_venue'])) {
     $svIds = array_filter(array_map('intval', explode(',', $venue['loc_similer_venue'])));
     if (!empty($svIds)) {
         $svStr = implode(',', $svIds);
-        $svRes = $event->query("SELECT v.loc_id, v.loc_title, v.loc_image, c.name AS city FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id IN ($svStr) AND v.loc_status = 'A' LIMIT 6");
+        $svRes = $event->query("SELECT v.loc_id, v.loc_title, v.slug, v.loc_image, c.name AS city FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id IN ($svStr) AND v.loc_status = 'A' LIMIT 6");
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
                 $svId = (int)$sv['loc_id'];
@@ -349,7 +378,7 @@ if (!empty($venue['loc_similer_venue'])) {
                         ?>
                         <div class="event-card">
                             <div class="event-card-media">
-                                <a href="event_detail.php?id=<?php echo (int)$vev['id']; ?>" style="display:block; width:100%; height:100%;">
+                                <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>" style="display:block; width:100%; height:100%;">
                                     <img src="<?php echo htmlspecialchars(get_image_url(!empty($vev['cover_img']) ? $vev['cover_img'] : $vev['img'])); ?>" alt="<?php echo htmlspecialchars($vev['title']); ?>">
                                 </a>
                                 <div class="event-date-badge">
@@ -368,7 +397,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                     </span>
                                 </div>
                                 <h4 class="event-card-title">
-                                    <a href="event_detail.php?id=<?php echo (int)$vev['id']; ?>"><?php echo htmlspecialchars($vev['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>"><?php echo htmlspecialchars($vev['title']); ?></a>
                                 </h4>
                                 <?php if (!empty($vev['cat_titles'])): ?>
                                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
@@ -389,7 +418,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                             Buy Ticket
                                         </a>
                                     <?php endif; ?>
-                                    <a href="event_detail.php?id=<?php echo (int)$vev['id']; ?>" class="btn btn-secondary btn-sm btn-pill">
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>" class="btn btn-secondary btn-sm btn-pill">
                                         Details
                                     </a>
                                 </div>
@@ -413,7 +442,7 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php foreach ($similarVenues as $sv): ?>
                         <div class="venue-card">
                             <div class="venue-card-media">
-                                <a href="venue_detail.php?id=<?php echo (int)$sv['loc_id']; ?>" style="display:block; width:100%; height:100%;">
+                                <a href="<?php echo htmlspecialchars(cg_venue_url($sv)); ?>" style="display:block; width:100%; height:100%;">
                                     <img src="<?php echo htmlspecialchars(get_image_url($sv['loc_image'])); ?>" alt="<?php echo htmlspecialchars($sv['loc_title']); ?>" loading="lazy">
                                 </a>
                                 <?php if ($sv['eventcount'] > 0): ?>
@@ -422,7 +451,7 @@ if (!empty($venue['loc_similer_venue'])) {
                             </div>
                             <div class="venue-card-content">
                                 <h4 class="venue-card-title">
-                                    <a href="venue_detail.php?id=<?php echo (int)$sv['loc_id']; ?>"><?php echo htmlspecialchars($sv['loc_title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_venue_url($sv)); ?>"><?php echo htmlspecialchars($sv['loc_title']); ?></a>
                                 </h4>
                                 <div style="font-size:12px; color:var(--text-muted);"><?php echo htmlspecialchars($sv['city'] ?: 'DelhiNCR'); ?></div>
                             </div>
@@ -459,7 +488,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                     <?php echo $sDt ? date_format($sDt, 'D, d M') : ''; ?> • <?php echo date('g:i A', strtotime($se['stime'])); ?>
                                 </div>
                                 <div style="font-weight:700; font-size:14px; margin-bottom:8px; line-height:1.3;">
-                                    <a href="event_detail.php?id=<?php echo (int)$se['id']; ?>"><?php echo htmlspecialchars($se['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($se)); ?>"><?php echo htmlspecialchars($se['title']); ?></a>
                                 </div>
                                 <?php if ($isRsvpSe): ?>
                                     <button type="button" class="btn btn-primary btn-sm w-100"

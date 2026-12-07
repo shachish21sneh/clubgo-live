@@ -69,14 +69,14 @@ if ($uid > 0) {
                         </div>
                         <div class="event-card-content">
                             <h3 class="event-card-title">
-                                <a href="event_detail.php?id=<?php echo $ev['id']; ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
+                                <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
                             </h3>
                             <div class="event-card-venue">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 <span><?php echo htmlspecialchars($ev['place_name'] ?: 'Venue'); ?></span>
                             </div>
                             <div class="event-card-footer" style="margin-top:auto;">
-                                <a href="event_detail.php?id=<?php echo $ev['id']; ?>" class="btn btn-primary btn-sm btn-pill w-100">
+                                <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-primary btn-sm btn-pill w-100">
                                     View Event
                                 </a>
                             </div>
@@ -98,9 +98,9 @@ if ($uid > 0) {
                         </div>
                         <div class="venue-card-content">
                             <h3 class="venue-card-title">
-                                <a href="venue_detail.php?id=<?php echo $ve['loc_id']; ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
+                                <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
                             </h3>
-                            <a href="venue_detail.php?id=<?php echo $ve['loc_id']; ?>" class="btn btn-secondary btn-sm w-100" style="margin-top:auto;">
+                            <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" class="btn btn-secondary btn-sm w-100" style="margin-top:auto;">
                                 View Club
                             </a>
                         </div>

@@ -36,12 +36,22 @@ if (!empty($_SESSION['user_id'])) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <base href="<?php echo htmlspecialchars(cg_base_path()); ?>">
     <title><?php echo htmlspecialchars($pageTitle ?? ($set['webname'] ?? 'ClubGo') . ' - Event Booking & Nightlife Management'); ?></title>
-    <meta name="description" content="Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.">
+    <meta name="description" content="<?php echo htmlspecialchars($pageDescription ?? 'Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.'); ?>">
+    <?php if (!empty($canonicalUrl)): ?>
+    <link rel="canonical" href="<?php echo htmlspecialchars($canonicalUrl); ?>">
+    <meta property="og:url" content="<?php echo htmlspecialchars($canonicalUrl); ?>">
+    <?php endif; ?>
+    <meta property="og:title" content="<?php echo htmlspecialchars($pageTitle ?? ($set['webname'] ?? 'ClubGo')); ?>">
+    <meta property="og:description" content="<?php echo htmlspecialchars($pageDescription ?? 'Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.'); ?>">
+    <?php if (!empty($ogImage)): ?>
+    <meta property="og:image" content="<?php echo htmlspecialchars($ogImage); ?>">
+    <?php endif; ?>
     <link rel="shortcut icon" type="image/png" href="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/clubgoimg.webp')); ?>" />
     
     <!-- CSS Design System -->
-    <link rel="stylesheet" href="css/frontend.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" href="css/frontend.css?v=<?php echo @filemtime(__DIR__ . '/../css/frontend.css') ?: '20261207'; ?>">
 </head>
 <body>
 

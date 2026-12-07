@@ -269,7 +269,7 @@ if ($action === 'search_suggest') {
         
         // Search Events (Current & Future only)
         $today = date('Y-m-d');
-        $events = $event->query("SELECT id, title, img, place_name, sdate FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (title LIKE '%$escaped%' OR place_name LIKE '%$escaped%') ORDER BY sdate ASC LIMIT 5");
+        $events = $event->query("SELECT id, title, slug, img, place_name, sdate FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (title LIKE '%$escaped%' OR place_name LIKE '%$escaped%') ORDER BY sdate ASC LIMIT 5");
         while ($ev = $events->fetch_assoc()) {
             $date = date_create($ev['sdate']);
             $results[] = [
@@ -277,19 +277,19 @@ if ($action === 'search_suggest') {
                 'title' => $ev['title'],
                 'subtitle' => ($ev['place_name'] ?: 'Event') . ' • ' . date_format($date, 'd M'),
                 'img' => get_image_url($ev['img']),
-                'url' => 'event_detail.php?id=' . $ev['id']
+                'url' => cg_event_url($ev)
             ];
         }
 
         // Search Venues
-        $venues = $event->query("SELECT loc_id, loc_title, loc_image, loc_customer_headlines FROM tbl_veneu WHERE loc_status='A' AND (loc_title LIKE '%$escaped%' OR loc_customer_headlines LIKE '%$escaped%') LIMIT 4");
+        $venues = $event->query("SELECT loc_id, loc_title, slug, loc_image, loc_customer_headlines FROM tbl_veneu WHERE loc_status='A' AND (loc_title LIKE '%$escaped%' OR loc_customer_headlines LIKE '%$escaped%') LIMIT 4");
         while ($ve = $venues->fetch_assoc()) {
             $results[] = [
                 'type' => 'Club/Venue',
                 'title' => $ve['loc_title'],
                 'subtitle' => $ve['loc_customer_headlines'] ?: 'Club & Lounge',
                 'img' => get_image_url($ve['loc_image']),
-                'url' => 'venue_detail.php?id=' . $ve['loc_id']
+                'url' => cg_venue_url($ve)
             ];
         }
     }

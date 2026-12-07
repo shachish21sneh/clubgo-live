@@ -140,11 +140,11 @@ if ($venuesResult) {
                                 </div>
                             </div>
                             <div style="display:flex; gap:12px;">
-                                <a href="event_detail.php?id=<?php echo $hev['id']; ?>" class="btn btn-primary btn-lg">
+                                <a href="<?php echo htmlspecialchars(cg_event_url($hev)); ?>" class="btn btn-primary btn-lg">
                                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
                                     <?php echo (strtoupper(trim($hev['non_booking'] ?? '')) === 'TRUE') ? 'RSVP Now' : 'Book Passes Now'; ?>
                                 </a>
-                                <a href="event_detail.php?id=<?php echo $hev['id']; ?>" class="btn btn-secondary btn-lg" style="background:rgba(255,255,255,0.2); color:#fff; border-color:rgba(255,255,255,0.3); backdrop-filter:blur(8px);">
+                                <a href="<?php echo htmlspecialchars(cg_event_url($hev)); ?>" class="btn btn-secondary btn-lg" style="background:rgba(255,255,255,0.2); color:#fff; border-color:rgba(255,255,255,0.3); backdrop-filter:blur(8px);">
                                     View Details
                                 </a>
                             </div>
@@ -225,7 +225,7 @@ if ($venuesResult) {
 
                     <div class="event-card-content">
                         <h3 class="event-card-title">
-                            <a href="event_detail.php?id=<?php echo $ev['id']; ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
+                            <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>"><?php echo htmlspecialchars($ev['title']); ?></a>
                         </h3>
 
                         <div class="event-card-venue">
@@ -260,7 +260,7 @@ if ($venuesResult) {
                                     <?php endif; ?>
                                 </span>
                             </div>
-                            <a href="event_detail.php?id=<?php echo $ev['id']; ?>" class="btn btn-primary btn-sm btn-pill">
+                            <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-primary btn-sm btn-pill">
                                 <?php echo $isEvRsvp ? 'RSVP' : 'Book Now'; ?>
                             </a>
                         </div>
@@ -324,7 +324,7 @@ if ($venuesResult) {
                     </div>
                     <div class="venue-card-content">
                         <h3 class="venue-card-title">
-                            <a href="venue_detail.php?id=<?php echo $ve['loc_id']; ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
+                            <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
                         </h3>
                         <p class="venue-cuisines"><?php echo htmlspecialchars($ve['loc_customer_headlines'] ?? 'Nightclub & Cocktail Lounge'); ?></p>
                         

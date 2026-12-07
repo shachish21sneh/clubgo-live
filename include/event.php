@@ -618,9 +618,10 @@ if (isset($_POST['type'])) {
 		move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
 		$table = "tbl_event";
 		$event_status = ($sdate >= date('Y-m-d')) ? 'Pending' : 'Completed';
+		$evSlug = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), 0, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
 
-		$field_values = array("cid", "title", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition");
-		$data_values = array("$cid", "$title", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms);
+		$field_values = array("cid", "title", "slug", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition");
+		$data_values = array("$cid", "$title", "$evSlug", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms);
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -729,7 +730,8 @@ if (isset($_POST['type'])) {
 			}
 		}
 
-		// Update the database
+		// Update SEO slug + database
+		$field['slug'] = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), (int)$id, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
 		$table = "tbl_event";
 		$where = "where id=" . $id;
 		$h = new Eventmania();
@@ -1478,8 +1480,10 @@ if (isset($_POST['type'])) {
 		}
 
 		$table = "tbl_veneu";
+		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', stripslashes((string)$ctitle), 0);
 		$field_values = array(
 			"loc_title",
+			"slug",
 			"loc_description",
 			"loc_open_close",
 			"loc_customer_headlines",
@@ -1502,6 +1506,7 @@ if (isset($_POST['type'])) {
 		);
 		$data_values = array(
 			"$ctitle",
+			"$venueSlug",
 			"$vdesc",
 			"$loc_open_close",
 			"$loc_cus_headline",
@@ -1599,8 +1604,10 @@ if (isset($_POST['type'])) {
 		}
 
 		$table = "tbl_veneu";
+		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', stripslashes((string)$ctitle), (int)$id);
 		$fields = array(
 			"loc_title" => $ctitle,
+			"slug" => $venueSlug,
 			"loc_description" => $vdesc,
 			"loc_open_close" => $loc_open_close,
 			"loc_customer_headlines" => $loc_cus_headline,

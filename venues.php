@@ -122,7 +122,7 @@ function getVenueTodayHours($venue, $dayName) {
             ?>
             <div class="venue-card">
                 <div class="venue-card-media">
-                    <a href="venue_detail.php?id=<?php echo $vid; ?>" style="display:block; width:100%; height:100%;">
+                    <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" style="display:block; width:100%; height:100%;">
                         <img src="<?php echo htmlspecialchars(get_image_url($vImg)); ?>" alt="<?php echo htmlspecialchars($ve['loc_title']); ?>" loading="lazy">
                     </a>
                     <span class="venue-city-pill"><?php echo htmlspecialchars($ve['city_name'] ?? 'ClubGo'); ?></span>
@@ -137,7 +137,7 @@ function getVenueTodayHours($venue, $dayName) {
                 </div>
                 <div class="venue-card-content">
                     <h3 class="venue-card-title">
-                        <a href="venue_detail.php?id=<?php echo $vid; ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
+                        <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
                     </h3>
                     <p class="venue-cuisines"><?php echo htmlspecialchars($ve['loc_customer_headlines'] ?: 'Cocktails, DJ & Nightlife'); ?></p>
                     
@@ -146,7 +146,7 @@ function getVenueTodayHours($venue, $dayName) {
                         <span><?php echo htmlspecialchars($todayHrs); ?></span>
                     </div>
 
-                    <a href="venue_detail.php?id=<?php echo $vid; ?>" class="btn btn-primary btn-sm w-100" style="margin-top:auto;">
+                    <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" class="btn btn-primary btn-sm w-100" style="margin-top:auto;">
                         <?php echo $evCount > 0 ? 'View Venue & Book Events' : 'View Venue Details'; ?>
                     </a>
                 </div>

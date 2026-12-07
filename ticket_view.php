@@ -8,7 +8,7 @@ if ($tid <= 0) {
     exit;
 }
 
-$tQuery = $event->query("SELECT t.*, e.title as event_title, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time
+$tQuery = $event->query("SELECT t.*, e.title as event_title, e.slug as event_slug, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time
                          FROM tbl_ticket t
                          LEFT JOIN tbl_event e ON t.eid = e.id
                          LEFT JOIN tbl_user u ON t.uid = u.id
@@ -246,7 +246,7 @@ $qrPayload = json_encode([
                     Cancel Booking
                 </button>
                 <?php endif; ?>
-                <a href="event_detail.php?id=<?php echo (int)$ticket['eid']; ?>" class="btn btn-primary" style="flex:1; min-width:160px;">Buy More Ticket</a>
+                <a href="<?php echo htmlspecialchars(cg_event_url(['id' => $ticket['eid'], 'title' => $ticket['event_title'] ?? '', 'slug' => $ticket['event_slug'] ?? ''])); ?>" class="btn btn-primary" style="flex:1; min-width:160px;">Buy More Ticket</a>
             </div>
         </div>
     </div>

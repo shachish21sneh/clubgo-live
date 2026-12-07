@@ -2,8 +2,11 @@
  * ClubGo Frontend Interactive JavaScript
  */
 document.addEventListener('DOMContentLoaded', () => {
-  // Mobile Nav Active State
-  const currentPath = window.location.pathname.split('/').pop() || 'index.php';
+  // Mobile Nav Active State (supports clean SEO /venue/<slug> and /event/<slug> URLs)
+  const fullPath = window.location.pathname;
+  let currentPath = fullPath.split('/').pop() || 'index.php';
+  if (fullPath.includes('/venue/')) currentPath = 'venues.php';
+  else if (fullPath.includes('/event/')) currentPath = 'events.php';
   document.querySelectorAll('.bottom-nav-item, .nav-link').forEach(link => {
     const href = link.getAttribute('href');
     if (href && (href === currentPath || (currentPath === '' && href === 'index.php'))) {

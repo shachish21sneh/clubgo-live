@@ -1,4 +1,17 @@
-# ClubGo Performance: Gzip Compression & Static Asset Browser Caching
+# ClubGo SEO URLs & Performance
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Clean SEO URLs using title slug (no numeric ID in URL)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^venue/([^/]+)/?$ venue_detail.php?slug=$1 [L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^event/([^/]+)/?$ event_detail.php?slug=$1 [L,QSA]
+</IfModule>
 
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/x-javascript application/json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2 application/font-woff application/font-woff2
