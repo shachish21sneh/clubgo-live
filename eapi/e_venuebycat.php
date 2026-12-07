@@ -4,8 +4,8 @@ header('Content-Type: application/json');
 
 $data = json_decode(file_get_contents('php://input'), true);
 
-$loc_category_id = isset($data['loc_category_id']) ? intval($data['loc_category_id']) : null;
-$uid = isset($data['uid']) ? $data['uid'] : '';
+$loc_category_id = isset($data['loc_category_id']) ? intval($data['loc_category_id']) : 0;
+$uid = isset($data['uid']) ? intval($data['uid']) : 0;
 //$loc_category_id=2;
 // $query = "SELECT v.*, 
 //                  c.name as cityName, 
@@ -41,7 +41,8 @@ LEFT JOIN tbl_facilities f ON FIND_IN_SET(f.id, v.loc_facilities_id)
 LEFT JOIN tbl_known_for k ON FIND_IN_SET(k.id, v.loc_known_for)
 WHERE v.loc_status = 'A'
 AND FIND_IN_SET('".$loc_category_id."', REPLACE(v.loc_category_id, ' ', ''))
-GROUP BY v.loc_id";
+GROUP BY v.loc_id
+ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC";
 $stmt = $event->prepare($query);
 
 if ($stmt->execute()) {
@@ -51,6 +52,7 @@ if ($stmt->execute()) {
     while ($row = $result->fetch_assoc()) {
         $nav = [
             "venue_id" => $row['loc_id'],
+            "priority" => (int)($row['priority'] ?? 0),
             "venue_title" => $row['loc_title'],
             "venue_image" => $row['loc_image'],
             "venue_description" => $row['loc_description'],

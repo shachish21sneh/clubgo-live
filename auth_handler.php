@@ -282,7 +282,7 @@ if ($action === 'search_suggest') {
         }
 
         // Search Venues
-        $venues = $event->query("SELECT loc_id, loc_title, slug, loc_image, loc_customer_headlines FROM tbl_veneu WHERE loc_status='A' AND (loc_title LIKE '%$escaped%' OR loc_customer_headlines LIKE '%$escaped%') LIMIT 4");
+        $venues = $event->query("SELECT loc_id, priority, loc_title, slug, loc_image, loc_customer_headlines FROM tbl_veneu WHERE loc_status='A' AND (loc_title LIKE '%$escaped%' OR loc_customer_headlines LIKE '%$escaped%') ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, loc_updated_on DESC, loc_id DESC LIMIT 4");
         while ($ve = $venues->fetch_assoc()) {
             $results[] = [
                 'type' => 'Club/Venue',

@@ -134,6 +134,23 @@ if (isset($_POST['type'])) {
 				}
 			}
 		}
+	} else if ($_POST['type'] == 'update_venue_priority') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$id = (int)($_POST['id'] ?? 0);
+			$priority = (int)($_POST['priority'] ?? 0);
+			if ($id <= 0 || $priority <= 0) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Priority!", "message" => "Please enter a priority number of 1 or higher.", "action" => "list_venue.php");
+			} else {
+				$ok = $event->query("UPDATE tbl_veneu SET priority = $priority, loc_updated_on = NOW() WHERE loc_id = $id");
+				if ($ok) {
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Priority Updated!", "message" => "Venue #$id priority set to #$priority.", "action" => "list_venue.php");
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Update Failed!", "message" => "Could not update venue priority.", "action" => "list_venue.php");
+				}
+			}
+		}
 	} else if ($_POST['type'] == 'event_delete') {
 		$id = (int)$_POST['id'];
 		$table = "tbl_event";
@@ -1504,9 +1521,13 @@ if (isset($_POST['type'])) {
 
 		$table = "tbl_veneu";
 		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', stripslashes((string)$ctitle), 0);
+		$venuePriority = (isset($_POST['priority']) && (int)$_POST['priority'] > 0)
+			? (int)$_POST['priority']
+			: ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_veneu")->fetch_row()[0]);
 		$field_values = array(
 			"loc_title",
 			"slug",
+			"priority",
 			"loc_description",
 			"loc_open_close",
 			"loc_customer_headlines",
@@ -1530,6 +1551,7 @@ if (isset($_POST['type'])) {
 		$data_values = array(
 			"$ctitle",
 			"$venueSlug",
+			"$venuePriority",
 			"$vdesc",
 			"$loc_open_close",
 			"$loc_cus_headline",
@@ -1650,6 +1672,11 @@ if (isset($_POST['type'])) {
 			"is_featured" => $featuredorder,
 			"loc_days_json" => $loc_days_json
 		);
+
+		// Update priority if provided
+		if (isset($_POST['priority']) && (int)$_POST['priority'] > 0) {
+			$fields["priority"] = (int)$_POST['priority'];
+		}
 
 		// Update the image only if a new image is uploaded
 		if (!empty($image)) {

@@ -168,7 +168,7 @@ if (!empty($venue['loc_similer_venue'])) {
     $svIds = array_filter(array_map('intval', explode(',', $venue['loc_similer_venue'])));
     if (!empty($svIds)) {
         $svStr = implode(',', $svIds);
-        $svRes = $event->query("SELECT v.loc_id, v.loc_title, v.slug, v.loc_image, c.name AS city FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id IN ($svStr) AND v.loc_status = 'A' LIMIT 6");
+        $svRes = $event->query("SELECT v.loc_id, v.priority, v.loc_title, v.slug, v.loc_image, c.name AS city FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id IN ($svStr) AND v.loc_status = 'A' ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC LIMIT 6");
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
                 $svId = (int)$sv['loc_id'];

@@ -108,8 +108,8 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
     }
 }
 
-// 4. Fetch Top Venues & Nightclubs
-$venueSql = "SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_status='A' ORDER BY v.loc_id DESC LIMIT 4";
+// 4. Fetch Top Venues & Nightclubs (sorted by priority ASC)
+$venueSql = "SELECT v.*, c.name as city_name FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_status='A' ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC LIMIT 4";
 $venuesResult = $event->query($venueSql);
 $venues = [];
 if ($venuesResult) {

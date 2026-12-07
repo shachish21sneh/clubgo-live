@@ -57,5 +57,7 @@ ALTER TABLE `tbl_faq` ADD INDEX `idx_faq_fid_status` (`fid`, `status`);
 -- OTP verification (10,000+ rows)
 ALTER TABLE `tbl_otp_verification` ADD INDEX `idx_otp_mobile` (`mobile`, `otp`);
 
--- Venue status & city
+-- Venue status, priority & city
+ALTER TABLE `tbl_veneu` ADD COLUMN `priority` INT NOT NULL DEFAULT 0 AFTER `loc_id`;
+ALTER TABLE `tbl_veneu` ADD INDEX `idx_venue_priority` (`loc_status`, `priority`, `loc_id`);
 ALTER TABLE `tbl_veneu` ADD INDEX `idx_venue_status_id` (`loc_status`, `loc_id`);

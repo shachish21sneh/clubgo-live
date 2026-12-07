@@ -97,14 +97,16 @@ if (!empty($row['loc_similer_venue'])) {
     $sIds = array_map('intval', explode(',', $row['loc_similer_venue']));
     $sIdString = implode(',', array_filter($sIds));
     if (!empty($sIdString)) {
-        $svRes = $event->query("SELECT v.loc_id, v.loc_title, v.loc_image, c.name AS city 
+        $svRes = $event->query("SELECT v.loc_id, v.priority, v.loc_title, v.loc_image, c.name AS city 
                                 FROM tbl_veneu v 
                                 LEFT JOIN tbl_city c ON v.loc_city_id = c.id 
-                                WHERE v.loc_id IN ($sIdString) AND v.loc_status = 'A'");
+                                WHERE v.loc_id IN ($sIdString) AND v.loc_status = 'A'
+                                ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC");
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
                 $similarVenues[] = [
                     "id"         => (int)$sv['loc_id'],
+                    "priority"   => (int)($sv['priority'] ?? 0),
                     "name"       => $sv['loc_title'],
                     "loc_image"  => $sv['loc_image'],
                     "eventcount" => 0,

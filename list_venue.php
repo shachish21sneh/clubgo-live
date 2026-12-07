@@ -118,7 +118,8 @@ $total_pages = ceil($total_records / $records_per_page);
                             <table class="table table-striped table-bordered">
                                 <thead>
                                     <tr>
-                                        <th class="adm-col-tight">ID</th>
+                                        <th class="adm-col-tight">#</th>
+                                        <th class="adm-col-tight">Priority</th>
                                         <th>Venue</th>
                                         <th>Description</th>
                                         <th class="adm-nowrap">City</th>
@@ -129,11 +130,11 @@ $total_pages = ceil($total_records / $records_per_page);
                                 </thead>
                                 <tbody>
                                     <?php 
-                                    // Lean column selection (avoids transferring unused JSON/HTML blobs)
-                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.loc_title, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
+                                    // Lean column selection sorted by Priority ASC (1 at top, 2 second...)
+                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.priority, tbl_veneu.loc_title, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
                                                   LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id 
                                                   $search_condition 
-                                                  ORDER BY tbl_veneu.loc_id DESC 
+                                                  ORDER BY CASE WHEN tbl_veneu.priority > 0 THEN 0 ELSE 1 END ASC, tbl_veneu.priority ASC, tbl_veneu.loc_updated_on DESC, tbl_veneu.loc_id DESC 
                                                   LIMIT $records_per_page OFFSET $offset";
                                     $venue = $event->query($main_query);
                                     $i = $offset;
@@ -144,7 +145,13 @@ $total_pages = ceil($total_records / $records_per_page);
                                             $cleanDesc = trim(strip_tags((string)($row['loc_description'] ?? '')));
                                     ?>
                                     <tr>
-                                        <td class="adm-col-tight"><strong><?php echo (int)$row['loc_id']; ?></strong></td>
+                                        <td class="adm-col-tight"><?php echo $i; ?></td>
+                                        <td class="adm-col-tight">
+                                            <div class="adm-priority-wrap">
+                                                <input type="number" min="1" class="adm-priority-input" value="<?php echo (int)($row['priority'] ?? 0); ?>" data-id="<?php echo (int)$row['loc_id']; ?>" data-type="update_venue_priority" title="Enter priority number (1 = top)" aria-label="Priority for venue <?php echo (int)$row['loc_id']; ?>">
+                                                <button type="button" class="btn btn-primary btn-xs sharp adm-priority-save" data-id="<?php echo (int)$row['loc_id']; ?>" data-type="update_venue_priority" title="Update Priority"><i class="fa fa-check"></i></button>
+                                            </div>
+                                        </td>
                                         <td class="adm-col-title">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['loc_title']); ?>"><?php echo htmlspecialchars($row['loc_title']); ?></div>
                                         </td>
@@ -181,7 +188,7 @@ $total_pages = ceil($total_records / $records_per_page);
                                         }
                                     } else {
                                         $no_results_message = !empty($search) ? 'No venues found matching your search.' : 'No venues found.';
-                                        echo '<tr><td colspan="7" class="text-center py-4">' . $no_results_message . '</td></tr>';
+                                        echo '<tr><td colspan="8" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
                                 </tbody>

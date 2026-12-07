@@ -12,289 +12,289 @@ if (!isset($_SESSION['eventname'])) {
 	<div class="deznav-scroll">
 		<ul class="metismenu" id="menu">
 
-
-
-			<li><a href="dashboard.php" class="ai-icon" aria-expanded="false">
-					<i class="flaticon-025-dashboard"></i>
+			<li class="adm-nav-label">Overview</li>
+			<li>
+				<a href="dashboard.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-th-large"></i>
 					<span class="nav-text">Dashboard</span>
 				</a>
 			</li>
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-043-menu"></i>
-					<span class="nav-text">Category</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_category.php">Add Category</a></li>
-					<li><a href="list_category.php">List Category</a></li>
-				</ul>
-			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-flag"></i>
-					<span class="nav-text">Country Code</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_code.php">Add Country Code</a></li>
-					<li><a href="list_code.php">List Country Code</a></li>
-				</ul>
-			</li>
-
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-gift"></i>
-					<span class="nav-text">Coupon Code</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_ccode.php">Add Coupon Code</a></li>
-					<li><a href="list_ccode.php">List Coupon Code</a></li>
-				</ul>
-			</li>
-
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-earth-globe"></i>
+			<li class="adm-nav-label">Events</li>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-calendar-alt"></i>
 					<span class="nav-text">Events</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_events.php">Add Events</a></li>
-					<li><a href="list_events.php">List Events</a></li>
-
+					<li><a href="add_events.php"><i class="fas fa-plus-circle"></i><span>Add Event</span></a></li>
+					<li><a href="list_events.php"><i class="fas fa-list-ul"></i><span>Event List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-enter"></i>
-					<span class="nav-text">Ticket & Price</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-ticket-alt"></i>
+					<span class="nav-text">Ticket &amp; Price</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_type.php">Add Type & Price</a></li>
-					<li><a href="list_type.php">List Ticket & Price</a></li>
-
+					<li><a href="add_type.php"><i class="fas fa-plus-circle"></i><span>Add Type &amp; Price</span></a></li>
+					<li><a href="list_type.php"><i class="fas fa-list-ul"></i><span>Ticket &amp; Price List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-fast-forward"></i>
-					<span class="nav-text">Cover images</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-images"></i>
+					<span class="nav-text">Cover Images</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_cover.php">Add Cover images</a></li>
-					<li><a href="list_cover.php">List Cover images</a></li>
-
+					<li><a href="add_cover.php"><i class="fas fa-plus-circle"></i><span>Add Cover Image</span></a></li>
+					<li><a href="list_cover.php"><i class="fas fa-list-ul"></i><span>Cover Image List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-file"></i>
-					<span class="nav-text">Events Gallery</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-photo-video"></i>
+					<span class="nav-text">Event Gallery</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_gallery.php">Add Gallery</a></li>
-					<li><a href="list_gallery.php">List Gallery</a></li>
-
+					<li><a href="add_gallery.php"><i class="fas fa-plus-circle"></i><span>Add Gallery</span></a></li>
+					<li><a href="list_gallery.php"><i class="fas fa-list-ul"></i><span>Gallery List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-film-strip"></i>
-					<span class="nav-text">Menu Category</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-utensils"></i>
+					<span class="nav-text">Event Menu</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_menu_cat.php">Add Menu Category</a></li>
-					<li><a href="list_menu_cat.php">List Menu Category</a></li>
+					<li><a href="add_menu.php"><i class="fas fa-plus-circle"></i><span>Add Menu</span></a></li>
+					<li><a href="list_menu.php"><i class="fas fa-list-ul"></i><span>Menu List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-fingerprint"></i>
-					<span class="nav-text">Events Menu</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-award"></i>
+					<span class="nav-text">Event Sponsors</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_menu.php">Add Menu</a></li>
-					<li><a href="list_menu.php">List Menu</a></li>
-
+					<li><a href="add_sponsore.php"><i class="fas fa-plus-circle"></i><span>Add Sponsor</span></a></li>
+					<li><a href="list_sponsore.php"><i class="fas fa-list-ul"></i><span>Sponsor List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-flag"></i>
-					<span class="nav-text">Events Sponsore</span>
+			<li class="adm-nav-label">Venues &amp; Packages</li>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-glass-cheers"></i>
+					<span class="nav-text">Venues</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_sponsore.php">Add Sponsore</a></li>
-					<li><a href="list_sponsore.php">List Sponsore</a></li>
-
+					<li><a href="add_venue.php"><i class="fas fa-plus-circle"></i><span>Add Venue</span></a></li>
+					<li><a href="list_venue.php"><i class="fas fa-list-ul"></i><span>Venue List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-focus"></i>
-					<span class="nav-text">Pages</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_pages.php">Add Pages</a></li>
-					<li><a href="list_pages.php">List Pages</a></li>
-
-				</ul>
-			</li>
-
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-folder"></i>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-images"></i>
 					<span class="nav-text">Venue Gallery</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_venue_gallery.php">Add Venue Gallery</a></li>
-					<li><a href="list_venue_gallery.php">List Venue Gallery</a></li>
-
+					<li><a href="add_venue_gallery.php"><i class="fas fa-plus-circle"></i><span>Add Venue Gallery</span></a></li>
+					<li><a href="list_venue_gallery.php"><i class="fas fa-list-ul"></i><span>Venue Gallery List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-forbidden"></i>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-book-open"></i>
 					<span class="nav-text">Venue Menu</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_venue_menu.php">Add Venue Menu</a></li>
-					<li><a href="list_venue_menu.php">List Venue Menu</a></li>
-
+					<li><a href="add_venue_menu.php"><i class="fas fa-plus-circle"></i><span>Add Venue Menu</span></a></li>
+					<li><a href="list_venue_menu.php"><i class="fas fa-list-ul"></i><span>Venue Menu List</span></a></li>
 				</ul>
 			</li>
-
-
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-funnel"></i>
-					<span class="nav-text">Venue</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_venue.php">Add Venue</a></li>
-					<li><a href="list_venue.php">List Venue</a></li>
-
-				</ul>
-			</li>
-
 
 			<li>
-				<a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-heart"></i>
-					<span class="nav-text">Package</span>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-box-open"></i>
+					<span class="nav-text">Packages</span>
 				</a>
 				<ul aria-expanded="false">
-					<!-- A Section -->
 					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Pakage List</a>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-boxes"></i><span>Package List</span></a>
 						<ul aria-expanded="false">
-							<li><a href="add_package.php">Add Package</a></li>
-							<li><a href="list_package.php">List Package</a></li>
+							<li><a href="add_package.php"><i class="fas fa-plus-circle"></i><span>Add Package</span></a></li>
+							<li><a href="list_package.php"><i class="fas fa-list-ul"></i><span>List Packages</span></a></li>
 						</ul>
 					</li>
-					<!-- B Section -->
 					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Package Item</a>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-cubes"></i><span>Package Items</span></a>
 						<ul aria-expanded="false">
-							<li><a href="add_package_item.php">Add Item</a></li>
-							<li><a href="list_package_item.php">List Item</a></li>
+							<li><a href="add_package_item.php"><i class="fas fa-plus-circle"></i><span>Add Item</span></a></li>
+							<li><a href="list_package_item.php"><i class="fas fa-list-ul"></i><span>List Items</span></a></li>
 						</ul>
 					</li>
-					
 				</ul>
 			</li>
 
-
+			<li class="adm-nav-label">Catalog &amp; Master</li>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-layer-group"></i>
+					<span class="nav-text">Category</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="add_category.php"><i class="fas fa-plus-circle"></i><span>Add Category</span></a></li>
+					<li><a href="list_category.php"><i class="fas fa-list-ul"></i><span>Category List</span></a></li>
+				</ul>
+			</li>
 
 			<li>
-				<a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-help"></i>
-					<span class="nav-text">Master</span>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-concierge-bell"></i>
+					<span class="nav-text">Menu Category</span>
 				</a>
 				<ul aria-expanded="false">
-					<!-- A Section -->
-					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Venue Cuisines</a>
-						<ul aria-expanded="false">
-							<li><a href="add_cuisines.php">Add Cuisines</a></li>
-							<li><a href="list_cuisines.php">List Cuisines</a></li>
-						</ul>
-					</li>
-					<!-- B Section -->
-					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Venue Facilities</a>
-						<ul aria-expanded="false">
-							<li><a href="add_facilities.php">Add Facilities</a></li>
-							<li><a href="list_facilities.php">List Facilities</a></li>
-						</ul>
-					</li>
-					<!-- C Section -->
-					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Venue Known For</a>
-						<ul aria-expanded="false">
-							<li><a href="add_knowfor.php">Add Known For</a></li>
-							<li><a href="list_knowfor.php">List Known For</a></li>
-						</ul>
-					</li>
+					<li><a href="add_menu_cat.php"><i class="fas fa-plus-circle"></i><span>Add Menu Category</span></a></li>
+					<li><a href="list_menu_cat.php"><i class="fas fa-list-ul"></i><span>Menu Category List</span></a></li>
+				</ul>
+			</li>
 
-
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-sliders-h"></i>
+					<span class="nav-text">Master Data</span>
+				</a>
+				<ul aria-expanded="false">
 					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Venue cities</a>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-utensils"></i><span>Venue Cuisines</span></a>
 						<ul aria-expanded="false">
-							<li><a href="add_city.php">Add City</a></li>
-							<li><a href="list_city.php">List Cities</a></li>
+							<li><a href="add_cuisines.php"><i class="fas fa-plus-circle"></i><span>Add Cuisines</span></a></li>
+							<li><a href="list_cuisines.php"><i class="fas fa-list-ul"></i><span>List Cuisines</span></a></li>
 						</ul>
 					</li>
 					<li>
-						<a class="has-arrow" href="javascript:void()" aria-expanded="false">Venue Category</a>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-check-circle"></i><span>Venue Facilities</span></a>
 						<ul aria-expanded="false">
-							<li><a href="add_venue_category.php">Add Venue Category</a></li>
-							<li><a href="list_venue_category.php">List Venue Category</a></li>
+							<li><a href="add_facilities.php"><i class="fas fa-plus-circle"></i><span>Add Facilities</span></a></li>
+							<li><a href="list_facilities.php"><i class="fas fa-list-ul"></i><span>List Facilities</span></a></li>
+						</ul>
+					</li>
+					<li>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-star"></i><span>Venue Known For</span></a>
+						<ul aria-expanded="false">
+							<li><a href="add_knowfor.php"><i class="fas fa-plus-circle"></i><span>Add Known For</span></a></li>
+							<li><a href="list_knowfor.php"><i class="fas fa-list-ul"></i><span>List Known For</span></a></li>
+						</ul>
+					</li>
+					<li>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-city"></i><span>Venue Cities</span></a>
+						<ul aria-expanded="false">
+							<li><a href="add_city.php"><i class="fas fa-plus-circle"></i><span>Add City</span></a></li>
+							<li><a href="list_city.php"><i class="fas fa-list-ul"></i><span>List Cities</span></a></li>
+						</ul>
+					</li>
+					<li>
+						<a class="has-arrow" href="javascript:void(0)" aria-expanded="false"><i class="fas fa-tags"></i><span>Venue Category</span></a>
+						<ul aria-expanded="false">
+							<li><a href="add_venue_category.php"><i class="fas fa-plus-circle"></i><span>Add Venue Category</span></a></li>
+							<li><a href="list_venue_category.php"><i class="fas fa-list-ul"></i><span>List Venue Category</span></a></li>
 						</ul>
 					</li>
 				</ul>
 			</li>
 
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-percent"></i>
+					<span class="nav-text">Coupon Code</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="add_ccode.php"><i class="fas fa-plus-circle"></i><span>Add Coupon Code</span></a></li>
+					<li><a href="list_ccode.php"><i class="fas fa-list-ul"></i><span>Coupon Code List</span></a></li>
+				</ul>
+			</li>
 
-			<li><a href="payment-list.php" class="ai-icon" aria-expanded="false">
-					<i class="flaticon-381-hourglass"></i>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-globe"></i>
+					<span class="nav-text">Country Code</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="add_code.php"><i class="fas fa-plus-circle"></i><span>Add Country Code</span></a></li>
+					<li><a href="list_code.php"><i class="fas fa-list-ul"></i><span>Country Code List</span></a></li>
+				</ul>
+			</li>
+
+			<li class="adm-nav-label">Operations &amp; System</li>
+			<li>
+				<a href="bookingList.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-calendar-check"></i>
+					<span class="nav-text">Booking List</span>
+				</a>
+			</li>
+
+			<li>
+				<a href="userlist.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-users"></i>
+					<span class="nav-text">User List</span>
+				</a>
+			</li>
+
+			<li>
+				<a href="payment-list.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-credit-card"></i>
 					<span class="nav-text">Payment List</span>
 				</a>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-volume"></i>
-					<span class="nav-text">Faq Category</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-file-alt"></i>
+					<span class="nav-text">Pages</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_fcat.php">Add Category</a></li>
-					<li><a href="list_fcat.php">List Category</a></li>
-
+					<li><a href="add_pages.php"><i class="fas fa-plus-circle"></i><span>Add Page</span></a></li>
+					<li><a href="list_pages.php"><i class="fas fa-list-ul"></i><span>Page List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a class="has-arrow ai-icon" href="javascript:void()" aria-expanded="false">
-					<i class="flaticon-381-warning"></i>
-					<span class="nav-text">Faq</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-folder-open"></i>
+					<span class="nav-text">FAQ Category</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_faq.php">Add Faq</a></li>
-					<li><a href="list_faq.php">List Faq</a></li>
-
+					<li><a href="add_fcat.php"><i class="fas fa-plus-circle"></i><span>Add FAQ Category</span></a></li>
+					<li><a href="list_fcat.php"><i class="fas fa-list-ul"></i><span>FAQ Category List</span></a></li>
 				</ul>
 			</li>
 
-			<li><a href="userlist.php" class="ai-icon" aria-expanded="false">
-					<i class="flaticon-381-user"></i>
-					<span class="nav-text">User List</span>
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-question-circle"></i>
+					<span class="nav-text">FAQ</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="add_faq.php"><i class="fas fa-plus-circle"></i><span>Add FAQ</span></a></li>
+					<li><a href="list_faq.php"><i class="fas fa-list-ul"></i><span>FAQ List</span></a></li>
+				</ul>
+			</li>
+
+			<li>
+				<a href="setting.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-cog"></i>
+					<span class="nav-text">Settings</span>
 				</a>
 			</li>
-			<!-- booking list -->
-			<li><a href="bookingList.php" class="ai-icon" aria-expanded="false">
-					<i class="flaticon-381-notepad"></i>
-					<span class="nav-text">Booking List</span>
-				</a>
-			</li>
-			<li><a href="setting.php" class="ai-icon" aria-expanded="false">
-					<i class="flaticon-381-settings-1"></i>
-					<span class="nav-text">Setting</span>
-				</a>
-			</li>
-			
+
 		</ul>
-
 	</div>
 </div>

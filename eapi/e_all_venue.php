@@ -45,12 +45,12 @@ if ($uid > 0) {
     }
 }
 
-// 3. Fast indexed query
+// 3. Fast indexed query sorted by Priority ASC (1 at top, 2 second...)
 $query = "SELECT v.*, c.name AS cityName 
           FROM tbl_veneu v 
           LEFT JOIN tbl_city c ON v.loc_city_id = c.id 
           WHERE v.loc_status = 'A' 
-          ORDER BY v.loc_id DESC";
+          ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC";
 
 $venuelist = $event->query($query);
 $v = [];
@@ -94,6 +94,7 @@ if ($venuelist) {
 
         $v[] = [
             "venue_id"          => $venue['loc_id'],
+            "priority"          => (int)($venue['priority'] ?? 0),
             "venue_title"       => $venue['loc_title'],
             "venue_image"       => $venue['loc_image'],
             "venue_description" => $venue['loc_description'],

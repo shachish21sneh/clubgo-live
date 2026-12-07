@@ -68,7 +68,7 @@ if (!empty($searchQ)) {
     $sql .= " AND (v.loc_title LIKE '%$esc%' OR v.loc_customer_headlines LIKE '%$esc%')";
 }
 
-$sql .= " ORDER BY v.loc_id DESC";
+$sql .= " ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC";
 $vRes = $event->query($sql);
 $venues = [];
 $venueIds = [];

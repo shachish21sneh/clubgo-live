@@ -25,7 +25,7 @@ if ($uid > 0) {
     }
 
     // Venues
-    $vRes = $event->query("SELECT v.* FROM tbl_fav_venue fv JOIN tbl_veneu v ON fv.vid = v.loc_id WHERE fv.uid = $uid AND v.loc_status = 'A' ORDER BY fv.id DESC");
+    $vRes = $event->query("SELECT v.* FROM tbl_fav_venue fv JOIN tbl_veneu v ON fv.vid = v.loc_id WHERE fv.uid = $uid AND v.loc_status = 'A' ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, fv.id DESC");
     if ($vRes) {
         while ($ve = $vRes->fetch_assoc()) {
             $favVenues[] = $ve;

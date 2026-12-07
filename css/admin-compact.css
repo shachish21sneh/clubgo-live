@@ -14,6 +14,58 @@ body {
   min-height: 64px !important;
 }
 
+.nav-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  border-right: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.nav-header .brand-logo {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  height: 64px !important;
+  padding: 0 54px 0 22px !important;
+  text-decoration: none !important;
+}
+
+.nav-header .adm-brand-logo,
+.nav-header .brand-logo img {
+  height: 30px !important;
+  width: auto !important;
+  max-width: 148px !important;
+  min-width: 0 !important;
+  object-fit: contain !important;
+  display: block !important;
+  transition: all 0.2s ease;
+}
+
+.menu-toggle .nav-header .brand-logo {
+  padding: 0 10px !important;
+  justify-content: center !important;
+}
+
+.menu-toggle .nav-header .adm-brand-logo,
+.menu-toggle .nav-header .brand-logo img {
+  max-width: 82px !important;
+  height: auto !important;
+  max-height: 22px !important;
+}
+
+.nav-header .nav-control {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+.nav-header .hamburger .line {
+  background-color: #1e293b !important;
+  height: 2.2px !important;
+  border-radius: 2px;
+}
+
 .header {
   border-bottom: 1px solid #e2e8f0;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
@@ -22,34 +74,188 @@ body {
 .deznav {
   top: 64px !important;
   height: calc(100% - 64px) !important;
+  background: #ffffff !important;
   border-right: 1px solid #e2e8f0;
   box-shadow: none !important;
 }
 
 .deznav .metismenu {
-  padding-top: 8px !important;
-  padding-bottom: 24px !important;
+  padding: 10px 10px 28px !important;
+}
+
+.deznav .metismenu li.adm-nav-label {
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.7px !important;
+  color: #94a3b8 !important;
+  padding: 14px 12px 6px !important;
+  margin: 0 !important;
+  list-style: none !important;
+  user-select: none;
+  line-height: 1.2 !important;
+}
+
+.deznav .metismenu li.adm-nav-label:first-child {
+  padding-top: 4px !important;
+}
+
+.menu-toggle .deznav .metismenu li.adm-nav-label {
+  display: none !important;
+}
+
+.deznav .metismenu > li {
+  margin-bottom: 2px !important;
 }
 
 .deznav .metismenu > li > a {
-  padding: 9px 18px !important;
-  font-size: 13.5px !important;
+  padding: 8px 28px 8px 12px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 1.35 !important;
+  color: #334155 !important;
   white-space: nowrap;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.deznav .metismenu > li > a i {
-  font-size: 16px !important;
-  margin-right: 10px !important;
+.deznav .metismenu > li > a::before,
+.deznav .metismenu ul a::before,
+.deznav .metismenu ul::after {
+  content: none !important;
+  display: none !important;
+}
+
+.deznav .metismenu > li > a > i {
+  width: 18px !important;
+  height: 18px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 14px !important;
+  color: #64748b !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  transition: color 0.15s ease;
+}
+
+.deznav .metismenu > li > a:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.deznav .metismenu > li > a:hover > i {
+  color: #0f172a !important;
+}
+
+.deznav .metismenu > li.mm-active > a {
+  background-color: #eef2ff !important;
+  color: #4f46e5 !important;
+  font-weight: 600 !important;
+}
+
+.deznav .metismenu > li.mm-active > a > i {
+  color: #4f46e5 !important;
+}
+
+.deznav .metismenu > li > a.has-arrow::after {
+  right: 12px !important;
+  width: 0.42rem !important;
+  height: 0.42rem !important;
+  border-color: #94a3b8 !important;
+}
+
+.deznav .metismenu > li.mm-active > a.has-arrow::after {
+  border-color: #4f46e5 !important;
+}
+
+/* Submenu container & items with crisp icons */
+.deznav .metismenu ul {
+  padding: 4px 0 6px 10px !important;
+  margin: 2px 0 4px 20px !important;
+  border-left: 1.5px solid #e2e8f0 !important;
+  background: transparent !important;
+}
+
+.deznav .metismenu ul ul {
+  margin-left: 14px !important;
+  padding-left: 8px !important;
+}
+
+.deznav .metismenu ul li {
+  margin-bottom: 1px !important;
 }
 
 .deznav .metismenu ul a {
-  padding: 6px 16px 6px 46px !important;
-  font-size: 12.75px !important;
+  padding: 6px 24px 6px 10px !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #475569 !important;
   white-space: nowrap !important;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.deznav .metismenu ul a > i {
+  width: 15px !important;
+  text-align: center !important;
+  font-size: 11.5px !important;
+  color: #94a3b8 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  transition: color 0.14s ease;
+}
+
+.deznav .metismenu ul a:hover,
+.deznav .metismenu ul a.mm-active,
+.deznav .metismenu ul li.mm-active > a {
+  background-color: #f8fafc !important;
+  color: #4f46e5 !important;
+  font-weight: 600 !important;
+}
+
+.deznav .metismenu ul a:hover > i,
+.deznav .metismenu ul a.mm-active > i,
+.deznav .metismenu ul li.mm-active > a > i {
+  color: #4f46e5 !important;
+}
+
+.deznav .metismenu ul a.has-arrow::after {
+  right: 10px !important;
+  width: 0.36rem !important;
+  height: 0.36rem !important;
+  border-color: #94a3b8 !important;
+}
+
+/* Keep mini/collapsed sidebar clean */
+.menu-toggle .deznav .metismenu {
+  padding: 10px 6px !important;
+}
+
+.menu-toggle .deznav .metismenu > li > a {
+  justify-content: center !important;
+  padding: 10px !important;
+  gap: 0 !important;
+}
+
+.menu-toggle .deznav .metismenu ul {
+  margin: 0 !important;
+  border-left: none !important;
+  padding: 6px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12) !important;
 }
 
 .content-body {
@@ -166,11 +372,11 @@ table#example3 {
 .table thead th,
 table.dataTable thead th,
 table#example3 thead th {
-  padding: 10px 12px !important;
-  font-size: 11.5px !important;
+  padding: 9px 9px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.4px !important;
+  letter-spacing: 0.35px !important;
   white-space: nowrap !important;
   color: #475569 !important;
   background-color: #f1f5f9 !important;
@@ -188,18 +394,18 @@ table.dataTable thead th.sorting_desc {
 }
 
 table.dataTable thead th.sorting_disabled {
-  padding-right: 12px !important;
+  padding-right: 9px !important;
   background-image: none !important;
 }
 
 .table tbody td,
 table.dataTable tbody td,
 table#example3 tbody td {
-  padding: 9px 12px !important;
-  font-size: 13px !important;
+  padding: 8px 9px !important;
+  font-size: 12.75px !important;
   color: #1e293b !important;
   vertical-align: middle !important;
-  line-height: 1.4 !important;
+  line-height: 1.38 !important;
   border: none !important;
   border-bottom: 1px solid #edf2f7 !important;
 }
@@ -230,7 +436,7 @@ table.dataTable tbody tr:hover {
 /* Balanced Column Widths & Alignment */
 .table tbody td:first-child,
 table.dataTable tbody td:first-child {
-  width: 54px;
+  width: 38px;
   text-align: center;
   color: #64748b !important;
   font-weight: 600;
@@ -238,7 +444,7 @@ table.dataTable tbody td:first-child {
 
 .table thead th:first-child,
 table.dataTable thead th:first-child {
-  width: 54px;
+  width: 38px;
   text-align: center;
 }
 
@@ -252,7 +458,8 @@ table.dataTable tbody td:nth-child(2) {
 table.dataTable tbody td:last-child,
 .table thead th:last-child.adm-col-tight,
 table.dataTable thead th:last-child {
-  width: 104px;
+  width: auto;
+  white-space: nowrap;
   text-align: center;
 }
 
@@ -296,20 +503,20 @@ table tbody td img:not(.rounded-circle):hover {
 }
 
 .adm-col-tight {
-  width: 82px;
+  width: auto;
   white-space: nowrap !important;
   text-align: center !important;
 }
 
 .adm-col-title {
-  min-width: 150px;
-  max-width: 260px;
+  min-width: 120px;
+  max-width: 215px;
   font-weight: 600;
 }
 
 .adm-col-venue {
-  min-width: 170px;
-  max-width: 280px;
+  min-width: 125px;
+  max-width: 215px;
   font-weight: 400 !important;
   color: #475569 !important;
 }
@@ -1096,7 +1303,7 @@ footer .copyright {
   gap: 8px;
 }
 
-/* Inline Event Priority Control in list_events.php */
+/* Inline Priority Control (list_events.php & list_venue.php) */
 .adm-priority-wrap {
   display: inline-flex;
   align-items: center;
@@ -1105,9 +1312,9 @@ footer .copyright {
 }
 
 .adm-priority-input {
-  width: 56px;
+  width: 48px;
   height: 28px;
-  padding: 2px 5px;
+  padding: 2px 4px;
   text-align: center;
   font-size: 12.5px;
   font-weight: 700;

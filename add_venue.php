@@ -32,11 +32,17 @@ include 'include/sidebar.php';
 
                                 <!-- Row 1 -->
                                 <div class="row">
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <div class="form-group mb-3">
                                             <label>Title</label>
                                             <input type="text" class="form-control" name="title" value="<?= htmlspecialchars($venue['loc_title']); ?>" required>
                                             <input type="hidden" name="type" value="edit_venue" />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group mb-3">
+                                            <label>Priority <small class="text-muted">(1 = Top)</small></label>
+                                            <input type="number" min="1" class="form-control" name="priority" value="<?= (int)($venue['priority'] ?? 1); ?>" required>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
@@ -347,13 +353,20 @@ include 'include/sidebar.php';
                 <div class="card-body">
                     <form method="post" enctype="multipart/form-data">
 
+                        <?php $nextVenuePriority = (int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_veneu")->fetch_row()[0]; ?>
                         <!-- Row 1 -->
                         <div class="row">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <div class="form-group mb-3">
                                     <label>Title</label>
                                     <input type="text" class="form-control" name="title" placeholder="Enter Title" required>
                                     <input type="hidden" name="type" value="add_venue" />
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="form-group mb-3">
+                                    <label>Priority <small class="text-muted">(1 = Top)</small></label>
+                                    <input type="number" min="1" class="form-control" name="priority" value="<?= $nextVenuePriority; ?>" required>
                                 </div>
                             </div>
                             <div class="col-md-6">

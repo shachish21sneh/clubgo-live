@@ -160,11 +160,12 @@
         return false;
     });
 
-    // 4b. Inline Event Priority Update (.adm-priority-save & Enter in .adm-priority-input)
-    function saveEventPriority($wrap) {
+    // 4b. Inline Event & Venue Priority Update (.adm-priority-save & Enter in .adm-priority-input)
+    function savePriority($wrap) {
         var $input = $wrap.find('.adm-priority-input');
         var $btn = $wrap.find('.adm-priority-save');
         var id = $input.attr('data-id');
+        var postType = $input.attr('data-type') || $btn.attr('data-type') || 'update_event_priority';
         var val = parseInt($input.val(), 10);
         if (!val || val < 1) {
             window.notifyAdmin('error', 'Invalid Priority', 'Priority must be 1 or higher.');
@@ -177,7 +178,7 @@
         $.ajax({
             type: 'POST',
             url: 'include/event.php',
-            data: { type: 'update_event_priority', id: id, priority: val },
+            data: { type: postType, id: id, priority: val },
             success: function (data) {
                 var res = parseJsonSafe(data);
                 if (res && res.Result === 'true') {
@@ -199,13 +200,13 @@
 
     $(document).on('click', '.adm-priority-save', function (e) {
         e.preventDefault();
-        saveEventPriority($(this).closest('.adm-priority-wrap'));
+        savePriority($(this).closest('.adm-priority-wrap'));
     });
 
     $(document).on('keydown', '.adm-priority-input', function (e) {
         if (e.key === 'Enter') {
             e.preventDefault();
-            saveEventPriority($(this).closest('.adm-priority-wrap'));
+            savePriority($(this).closest('.adm-priority-wrap'));
         }
     });
 

@@ -4,7 +4,7 @@ require_once 'eventmania.php';
 
 // Conditional per-page plugin loading (only load heavy CSS/JS where actually used)
 $_adminPage = basename($_SERVER['PHP_SELF'] ?? '');
-$_assetVer = '20261207f';
+$_assetVer = '20261207g';
 
 $_adminNeedDataTables = in_array($_adminPage, [
     'list_category.php', 'list_ccode.php', 'list_city.php', 'list_code.php',
@@ -82,8 +82,8 @@ $_adminNeedTagsInput = ($_adminPage === 'edit_payment.php');
             Nav header start
         ***********************************-->
         <div class="nav-header">
-            <a href="dashboard.php" class="brand-logo">
-               <img class="logo-abbr" src="<?php echo htmlspecialchars($set['weblogo'] ?? ''); ?>" alt="ClubGo">
+            <a href="dashboard.php" class="brand-logo" title="<?php echo htmlspecialchars($set['webname'] ?? 'ClubGo'); ?> Admin">
+               <img class="adm-brand-logo" src="<?php echo htmlspecialchars(!empty($set['weblogo']) ? $set['weblogo'] : 'images/website/logo-red.svg'); ?>" alt="<?php echo htmlspecialchars($set['webname'] ?? 'ClubGo'); ?>">
             </a>
             <div class="nav-control">
                 <div class="hamburger">
