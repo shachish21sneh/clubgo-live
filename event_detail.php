@@ -46,12 +46,37 @@ if (!empty($ev['loc_id'])) {
         $evVenueRow = $evVenueRes->fetch_assoc();
     }
 }
-$pageTitle = $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo');
 $plainEvDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($ev['description'] ?? ''))));
-$pageDescription = $plainEvDesc !== '' ? mb_substr($plainEvDesc, 0, 155) : ('Book tickets & guestlist for ' . $ev['title'] . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
-$canonicalUrl = cg_absolute_url(cg_event_url($ev));
-$ogImage = !empty($ev['cover_img']) ? get_image_url($ev['cover_img']) : (!empty($ev['img']) ? get_image_url($ev['img']) : '');
-require_once 'includes/header.php';
+$evFallbackDesc = $plainEvDesc !== '' ? mb_substr($plainEvDesc, 0, 155) : ('Book tickets & guestlist for ' . $ev['title'] . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
+$evFallbackImg = !empty($ev['cover_img']) ? get_image_url($ev['cover_img']) : (!empty($ev['img']) ? get_image_url($ev['img']) : '');
+$seoMeta = cg_build_seo_meta($ev, [
+    'title'       => $ev['title'] . ' - ' . ($set['webname'] ?? 'ClubGo'),
+    'description' => $evFallbackDesc,
+    'canonical'   => cg_absolute_url(cg_event_url($ev)),
+    'image'       => $evFallbackImg,
+    'type'        => 'website',
+]);
+require_once 'includes/header.php'; ?>
+<script type="application/ld+json">
+<?php echo json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'Event',
+    'name' => $ev['title'],
+    'description' => $seoMeta['description'],
+    'image' => $seoMeta['og_image'] ?: $evFallbackImg,
+    'startDate' => trim((string)$ev['sdate']) . (!empty($ev['stime']) ? ('T' . $ev['stime']) : ''),
+    'endDate' => trim((string)(!empty($ev['edate']) ? $ev['edate'] : $ev['sdate'])) . (!empty($ev['etime']) ? ('T' . $ev['etime']) : ''),
+    'eventStatus' => 'https://schema.org/EventScheduled',
+    'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
+    'location' => [
+        '@type' => 'Place',
+        'name' => $ev['place_name'] ?: 'ClubGo Venue',
+        'address' => $ev['address'] ?: ($ev['place_name'] ?: 'New Delhi, India'),
+    ],
+    'url' => $seoMeta['canonical'],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+</script>
+<?php
 
 $currency = $set['currency'] ?? '₹';
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;

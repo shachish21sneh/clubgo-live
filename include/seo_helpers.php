@@ -240,3 +240,122 @@ if (!function_exists('cg_blogs_url')) {
         return $path;
     }
 }
+
+if (!function_exists('cg_valid_robots')) {
+    function cg_valid_robots($val) {
+        $allowed = ['index, follow', 'noindex, follow', 'index, nofollow', 'noindex, nofollow'];
+        $v = strtolower(trim((string)$val));
+        return in_array($v, $allowed, true) ? $v : 'index, follow';
+    }
+}
+
+if (!function_exists('cg_load_page_seo')) {
+    function cg_load_page_seo($conn, $pageKey) {
+        if (!$conn || !($conn instanceof mysqli)) return [];
+        $key = $conn->real_escape_string(trim((string)$pageKey));
+        try {
+            $res = @$conn->query("SELECT * FROM tbl_seo_pages WHERE page_key = '$key' LIMIT 1");
+            if ($res && $res->num_rows > 0) {
+                return $res->fetch_assoc();
+            }
+        } catch (Throwable $e) {}
+        return [];
+    }
+}
+
+if (!function_exists('cg_build_seo_meta')) {
+    function cg_build_seo_meta($row, $fallbacks = []) {
+        $row = is_array($row) ? $row : [];
+        $title = trim((string)($row['meta_title'] ?? ''));
+        if ($title === '') $title = trim((string)($fallbacks['title'] ?? 'ClubGo'));
+
+        $desc = trim((string)($row['meta_description'] ?? ''));
+        if ($desc === '') $desc = trim((string)($fallbacks['description'] ?? ''));
+
+        $keywords = trim((string)($row['meta_keywords'] ?? ''));
+        if ($keywords === '') $keywords = trim((string)($fallbacks['keywords'] ?? ''));
+
+        $ogTitle = trim((string)($row['og_title'] ?? ''));
+        if ($ogTitle === '') $ogTitle = $title;
+
+        $ogDesc = trim((string)($row['og_description'] ?? ''));
+        if ($ogDesc === '') $ogDesc = $desc;
+
+        $ogImgRaw = trim((string)($row['og_image'] ?? ''));
+        if ($ogImgRaw === '') $ogImgRaw = trim((string)($fallbacks['image'] ?? ''));
+        $ogImg = '';
+        if ($ogImgRaw !== '') {
+            if (preg_match('/^https?:\/\//i', $ogImgRaw)) {
+                $ogImg = $ogImgRaw;
+            } else {
+                $ogImg = cg_absolute_url(ltrim($ogImgRaw, '/'));
+            }
+        }
+
+        $canonical = trim((string)($row['canonical_url'] ?? ''));
+        if ($canonical !== '' && !preg_match('/^https?:\/\//i', $canonical)) {
+            $canonical = cg_absolute_url(ltrim($canonical, '/'));
+        }
+        if ($canonical === '') $canonical = trim((string)($fallbacks['canonical'] ?? ''));
+
+        $robots = cg_valid_robots($row['meta_robots'] ?? ($fallbacks['robots'] ?? 'index, follow'));
+        $ogType = trim((string)($fallbacks['type'] ?? 'website'));
+
+        return [
+            'title'          => $title,
+            'description'    => $desc,
+            'keywords'       => $keywords,
+            'og_title'       => $ogTitle,
+            'og_description' => $ogDesc,
+            'og_image'       => $ogImg,
+            'og_type'        => $ogType,
+            'canonical'      => $canonical,
+            'robots'         => $robots,
+        ];
+    }
+}
+
+if (!function_exists('cg_extract_seo_post')) {
+    function cg_extract_seo_post($conn, $existingOgImg = '') {
+        $metaTitle    = trim((string)($_POST['meta_title'] ?? ''));
+        $metaDesc     = trim((string)($_POST['meta_description'] ?? ''));
+        $metaKeywords = trim((string)($_POST['meta_keywords'] ?? ''));
+        $ogTitle      = trim((string)($_POST['og_title'] ?? ''));
+        $ogDesc       = trim((string)($_POST['og_description'] ?? ''));
+        $canonicalUrl = trim((string)($_POST['canonical_url'] ?? ''));
+        $metaRobots   = cg_valid_robots($_POST['meta_robots'] ?? 'index, follow');
+
+        $ogImg = trim((string)($_POST['existing_og_image'] ?? $existingOgImg));
+        if (!empty($_POST['remove_og_image'])) {
+            $ogImg = '';
+        }
+        if (!empty($_FILES['og_image_file']['name']) && !empty($_FILES['og_image_file']['tmp_name'])) {
+            $ext = strtolower(pathinfo($_FILES['og_image_file']['name'], PATHINFO_EXTENSION));
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                $dir = dirname(__DIR__) . '/images/seo/';
+                if (!is_dir($dir)) @mkdir($dir, 0755, true);
+                $fname = uniqid('og_') . '.' . $ext;
+                if (move_uploaded_file($_FILES['og_image_file']['tmp_name'], $dir . $fname)) {
+                    $ogImg = 'images/seo/' . $fname;
+                }
+            }
+        }
+
+        $raw = [
+            'meta_title'       => $metaTitle,
+            'meta_description' => $metaDesc,
+            'meta_keywords'    => $metaKeywords,
+            'og_title'         => $ogTitle,
+            'og_description'   => $ogDesc,
+            'og_image'         => $ogImg,
+            'canonical_url'    => $canonicalUrl,
+            'meta_robots'      => $metaRobots,
+        ];
+
+        $escaped = [];
+        foreach ($raw as $k => $v) {
+            $escaped[$k] = ($conn instanceof mysqli) ? $conn->real_escape_string($v) : $v;
+        }
+        return ['raw' => $raw, 'escaped' => $escaped];
+    }
+}

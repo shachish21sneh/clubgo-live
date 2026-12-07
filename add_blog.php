@@ -164,6 +164,18 @@ if ($curCat !== '' && !in_array($curCat, $defaultCats, true)) {
                                 </div>
                             </div>
 
+                            <!-- Section 4: SEO & Social Meta -->
+                            <?php
+                            $seoRow = $blog ?? [];
+                            $seoConfig = [
+                                'show_slug'     => true,
+                                'url_prefix'    => 'https://www.clubgo.in/v2/blog/',
+                                'default_title' => !empty($blog['title']) ? ($blog['title'] . ' - ClubGo Blog') : 'Blog Article Title - ClubGo Blog',
+                                'default_desc'  => !empty($blog['excerpt']) ? $blog['excerpt'] : 'Nightlife guides, party tips & club spotlights on ClubGo.',
+                            ];
+                            include 'include/seo_form_fields.php';
+                            ?>
+
                             <div class="adm-form-footer">
                                 <a href="list_blog.php" class="btn btn-outline-secondary">
                                     <i class="fas fa-times"></i> Cancel

@@ -11,10 +11,30 @@ if (cg_is_legacy_php_request('index.php') && empty($_GET)) {
     cg_redirect_301('');
 }
 
-$pageTitle = ($set['webname'] ?? 'ClubGo') . ' - Explore Parties, Clubs & Nightlife Events';
-$pageDescription = 'Discover and book the best parties, DJ nights, live music, club passes, free guestlists, and nightlife venues in your city with ClubGo.';
-$canonicalUrl = cg_absolute_url('');
-require_once 'includes/header.php';
+$homeSeoRow = cg_load_page_seo($event, 'home');
+$seoMeta = cg_build_seo_meta($homeSeoRow, [
+    'title'       => ($set['webname'] ?? 'ClubGo') . ' - Explore Parties, Clubs & Nightlife Events',
+    'description' => 'Discover and book the best parties, DJ nights, live music, club passes, free guestlists, and nightlife venues in your city with ClubGo.',
+    'keywords'    => 'ClubGo, nightlife Delhi NCR, club guestlist, Bollywood night, techno parties, VIP table booking',
+    'canonical'   => cg_absolute_url(''),
+    'image'       => 'images/website/clubgoimg.webp',
+    'type'        => 'website',
+]);
+require_once 'includes/header.php'; ?>
+<script type="application/ld+json">
+<?php echo json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'WebSite',
+    'name' => $set['webname'] ?? 'ClubGo',
+    'url' => cg_absolute_url(''),
+    'potentialAction' => [
+        '@type' => 'SearchAction',
+        'target' => cg_absolute_url('events') . '?q={search_term_string}',
+        'query-input' => 'required name=search_term_string'
+    ]
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+</script>
+<?php
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 $today = date('Y-m-d');

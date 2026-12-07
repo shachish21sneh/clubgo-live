@@ -300,6 +300,13 @@ if (!isset($_SESSION['eventname'])) {
 			</li>
 
 			<li>
+				<a href="seo_settings.php" class="ai-icon" aria-expanded="false">
+					<i class="fas fa-search"></i>
+					<span class="nav-text">SEO Manager</span>
+				</a>
+			</li>
+
+			<li>
 				<a href="setting.php" class="ai-icon" aria-expanded="false">
 					<i class="fas fa-cog"></i>
 					<span class="nav-text">Settings</span>

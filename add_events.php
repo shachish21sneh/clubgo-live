@@ -434,6 +434,18 @@ $priorityVal = $isEdit
                                 <input type="hidden" name="headline_list_json" id="headline_list_json" value="<?php echo htmlspecialchars($data['headline_json'] ?? '', ENT_QUOTES); ?>">
                             </div>
 
+                            <!-- Section 8: SEO & Social Meta -->
+                            <?php
+                            $seoRow = $data ?? [];
+                            $seoConfig = [
+                                'show_slug'     => true,
+                                'url_prefix'    => 'https://www.clubgo.in/v2/event/',
+                                'default_title' => !empty($data['title']) ? ($data['title'] . ' - ClubGo') : 'Event Name - ClubGo',
+                                'default_desc'  => !empty($data['description']) ? mb_substr(trim(strip_tags((string)$data['description'])), 0, 155) : 'Book passes, VIP tables & free guestlist on ClubGo.',
+                            ];
+                            include 'include/seo_form_fields.php';
+                            ?>
+
                             <!-- Action Footer Bar -->
                             <div class="adm-form-footer">
                                 <a href="list_events.php" class="btn btn-outline-secondary">Cancel</a>

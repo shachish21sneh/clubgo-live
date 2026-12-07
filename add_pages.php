@@ -52,6 +52,17 @@ include 'include/sidebar.php';
                                         
 										
                                     
+										<?php
+										$seoRow = $data ?? [];
+										$seoConfig = [
+											'show_slug'     => false,
+											'url_prefix'    => 'https://www.clubgo.in/v2/page/',
+											'default_title' => !empty($data['title']) ? (trim($data['title']) . ' - ClubGo') : 'Page Title - ClubGo',
+											'default_desc'  => !empty($data['description']) ? mb_substr(trim(strip_tags((string)$data['description'])), 0, 155) : 'ClubGo information page.',
+										];
+										include 'include/seo_form_fields.php';
+										?>
+                                    
                                     <div class="form-group">
                                         <button type="submit" class="btn btn-rounded btn-primary"><span class="btn-icon-start text-primary"><i class="fa fa-list"></i>
                                     </span>Edit Page</button>
@@ -96,6 +107,17 @@ include 'include/sidebar.php';
                                         </div>
                                         
 										
+                                    
+										<?php
+										$seoRow = [];
+										$seoConfig = [
+											'show_slug'     => false,
+											'url_prefix'    => 'https://www.clubgo.in/v2/page/',
+											'default_title' => 'Page Title - ClubGo',
+											'default_desc'  => 'ClubGo information page.',
+										];
+										include 'include/seo_form_fields.php';
+										?>
                                     
                                     <div class="form-group">
                                         <button type="submit" class="btn btn-rounded btn-primary"><span class="btn-icon-start text-primary"><i class="fa fa-list"></i>

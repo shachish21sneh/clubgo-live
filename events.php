@@ -48,19 +48,32 @@ if (cg_is_legacy_php_request('events.php')) {
 
 $webName = $set['webname'] ?? 'ClubGo';
 if ($selectedCatTitle !== '') {
-    $pageTitle = $selectedCatTitle . ' Events & Parties - ' . $webName;
-    $pageDescription = 'Book passes, VIP tables & guestlist for the best ' . $selectedCatTitle . ' events and nightlife parties on ' . $webName . '.';
+    $fallbackTitle = $selectedCatTitle . ' Events & Parties - ' . $webName;
+    $fallbackDesc  = 'Book passes, VIP tables & guestlist for the best ' . $selectedCatTitle . ' events and nightlife parties on ' . $webName . '.';
+    $seoSource     = $catById[$selectedCatId] ?? [];
+    $fallbackImg   = !empty($seoSource['cover_img']) ? $seoSource['cover_img'] : (!empty($seoSource['img']) ? $seoSource['img'] : '');
 } elseif ($isFree) {
-    $pageTitle = 'Free Guestlist Passes & Nightlife Offers - ' . $webName;
-    $pageDescription = 'Explore free club entry, ladies night offers, and exclusive guestlist passes in your city with ' . $webName . '.';
+    $fallbackTitle = 'Free Guestlist Passes & Nightlife Offers - ' . $webName;
+    $fallbackDesc  = 'Explore free club entry, ladies night offers, and exclusive guestlist passes in your city with ' . $webName . '.';
+    $seoSource     = cg_load_page_seo($event, 'offers');
+    $fallbackImg   = '';
 } elseif ($dateFilter !== 'all') {
-    $pageTitle = ucfirst($dateFilter) . "'s Parties & Nightlife Events - " . $webName;
-    $pageDescription = 'Discover ' . $dateFilter . "'s top DJ nights, live music, and club parties on " . $webName . '.';
+    $fallbackTitle = ucfirst($dateFilter) . "'s Parties & Nightlife Events - " . $webName;
+    $fallbackDesc  = 'Discover ' . $dateFilter . "'s top DJ nights, live music, and club parties on " . $webName . '.';
+    $seoSource     = [];
+    $fallbackImg   = '';
 } else {
-    $pageTitle = 'Explore Events, DJ Nights & Parties - ' . $webName;
-    $pageDescription = 'Find top DJ nights, concerts, club guestlists, and live performances in your city on ' . $webName . '.';
+    $fallbackTitle = 'Explore Events, DJ Nights & Parties - ' . $webName;
+    $fallbackDesc  = 'Find top DJ nights, concerts, club guestlists, and live performances in your city on ' . $webName . '.';
+    $seoSource     = cg_load_page_seo($event, 'events');
+    $fallbackImg   = '';
 }
-$canonicalUrl = cg_absolute_url(cg_events_url($selectedCatSlug, $dateFilter, $isFree, ''));
+$seoMeta = cg_build_seo_meta($seoSource, [
+    'title'       => $fallbackTitle,
+    'description' => $fallbackDesc,
+    'canonical'   => cg_absolute_url(cg_events_url($selectedCatSlug, $dateFilter, $isFree, '')),
+    'image'       => $fallbackImg,
+]);
 require_once 'includes/header.php';
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;

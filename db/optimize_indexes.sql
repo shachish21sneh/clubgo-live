@@ -85,3 +85,25 @@ CREATE TABLE IF NOT EXISTS `tbl_blog` (
   UNIQUE KEY `idx_blog_slug` (`slug`(191)),
   KEY `idx_blog_status_pub` (`status`, `is_featured`, `published_at`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- SEO columns across content entities (tbl_event, tbl_veneu, tbl_blog, tbl_page, tbl_cat, tbl_venue_category)
+-- meta_title, meta_description, meta_keywords, og_title, og_description, og_image, canonical_url, meta_robots
+
+-- Global Listing Pages SEO table
+CREATE TABLE IF NOT EXISTS `tbl_seo_pages` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `page_key` VARCHAR(50) NOT NULL,
+  `page_label` VARCHAR(100) NOT NULL,
+  `meta_title` VARCHAR(255) NOT NULL DEFAULT '',
+  `meta_description` TEXT,
+  `meta_keywords` TEXT,
+  `og_title` VARCHAR(255) NOT NULL DEFAULT '',
+  `og_description` TEXT,
+  `og_image` VARCHAR(255) NOT NULL DEFAULT '',
+  `canonical_url` VARCHAR(500) NOT NULL DEFAULT '',
+  `meta_robots` VARCHAR(50) NOT NULL DEFAULT 'index, follow',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_seo_page_key` (`page_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

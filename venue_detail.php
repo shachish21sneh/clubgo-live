@@ -40,12 +40,34 @@ if (!$venue) {
 }
 
 $vid = (int)$venue['loc_id'];
-$pageTitle = $venue['loc_title'] . ' - Nightclub & Lounge in ' . ($venue['city_name'] ?? 'Delhi');
 $plainVenueDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($venue['loc_description'] ?? ''))));
-$pageDescription = $plainVenueDesc !== '' ? mb_substr($plainVenueDesc, 0, 155) : ('Book VIP tables, guestlist & events at ' . $venue['loc_title'] . ' in ' . ($venue['city_name'] ?? 'Delhi') . ' on ClubGo.');
-$canonicalUrl = cg_absolute_url(cg_venue_url($venue));
-$ogImage = !empty($venue['loc_image']) ? get_image_url($venue['loc_image']) : '';
-require_once 'includes/header.php';
+$venFallbackDesc = $plainVenueDesc !== '' ? mb_substr($plainVenueDesc, 0, 155) : ('Book VIP tables, guestlist & events at ' . $venue['loc_title'] . ' in ' . ($venue['city_name'] ?? 'Delhi') . ' on ClubGo.');
+$venFallbackImg = !empty($venue['loc_image']) ? get_image_url($venue['loc_image']) : '';
+$seoMeta = cg_build_seo_meta($venue, [
+    'title'       => $venue['loc_title'] . ' - Nightclub & Lounge in ' . ($venue['city_name'] ?? 'Delhi'),
+    'description' => $venFallbackDesc,
+    'canonical'   => cg_absolute_url(cg_venue_url($venue)),
+    'image'       => $venFallbackImg,
+    'type'        => 'website',
+]);
+require_once 'includes/header.php'; ?>
+<script type="application/ld+json">
+<?php echo json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'NightClub',
+    'name' => $venue['loc_title'],
+    'description' => $seoMeta['description'],
+    'image' => $seoMeta['og_image'] ?: $venFallbackImg,
+    'address' => [
+        '@type' => 'PostalAddress',
+        'streetAddress' => $venue['loc_customer_headlines'] ?: $venue['loc_title'],
+        'addressLocality' => $venue['city_name'] ?? 'New Delhi',
+        'addressCountry' => 'IN',
+    ],
+    'url' => $seoMeta['canonical'],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+</script>
+<?php
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 

@@ -28,9 +28,13 @@ if (cg_is_legacy_php_request('blog.php')) {
 }
 
 $webName = $set['webname'] ?? 'ClubGo';
-$pageTitle = ($selectedCat !== '' ? ($selectedCat . ' - ') : '') . 'Nightlife Blog, Party Guides & Club Stories - ' . $webName;
-$pageDescription = 'Read insider guides to Delhi NCR, Gurugram, Noida & Mumbai nightlife, free club guestlists, Bollywood & techno nights, VIP tables, and party tips on ' . $webName . '.';
-$canonicalUrl = cg_absolute_url(cg_blogs_url($catSlug, ''));
+$blogSeoRow = ($selectedCat === '') ? cg_load_page_seo($event, 'blog') : [];
+$seoMeta = cg_build_seo_meta($blogSeoRow, [
+    'title'       => ($selectedCat !== '' ? ($selectedCat . ' - ') : '') . 'Nightlife Blog, Party Guides & Club Stories - ' . $webName,
+    'description' => 'Read insider guides to Delhi NCR, Gurugram, Noida & Mumbai nightlife, free club guestlists, Bollywood & techno nights, VIP tables, and party tips on ' . $webName . '.',
+    'keywords'    => 'nightlife blog, clubbing guide, free guestlist, VIP tables, Delhi clubs, party tips',
+    'canonical'   => cg_absolute_url(cg_blogs_url($catSlug, '')),
+]);
 require_once 'includes/header.php';
 
 $page = max(1, (int)($_GET['page'] ?? 1));

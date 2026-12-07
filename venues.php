@@ -43,11 +43,16 @@ if (cg_is_legacy_php_request('venues.php')) {
 }
 
 $webName = $set['webname'] ?? 'ClubGo';
-$pageTitle = ($selectedVCatName !== '' ? ('Top ' . $selectedVCatName . ' Venues & Nightlife') : 'Top Nightclubs, Lounges & Party Venues') . ' - ' . $webName;
-$pageDescription = $selectedVCatName !== ''
+$seoSource = ($selectedVCat > 0 && isset($vcatById[$selectedVCat])) ? $vcatById[$selectedVCat] : cg_load_page_seo($event, 'venues');
+$fallbackTitle = ($selectedVCatName !== '' ? ('Top ' . $selectedVCatName . ' Venues & Nightlife') : 'Top Nightclubs, Lounges & Party Venues') . ' - ' . $webName;
+$fallbackDesc = $selectedVCatName !== ''
     ? ('Explore top ' . $selectedVCatName . ' venues, opening hours, menus, and upcoming events on ' . $webName . '.')
     : ('Discover top nightclubs, lounges, cafes, and party venues with upcoming events and booking on ' . $webName . '.');
-$canonicalUrl = cg_absolute_url(cg_venues_url($selectedVCatSlug, 0, ''));
+$seoMeta = cg_build_seo_meta($seoSource, [
+    'title'       => $fallbackTitle,
+    'description' => $fallbackDesc,
+    'canonical'   => cg_absolute_url(cg_venues_url($selectedVCatSlug, 0, '')),
+]);
 require_once 'includes/header.php';
 
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;

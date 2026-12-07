@@ -1,3 +1,12 @@
 User-agent: *
 Allow: /
-Sitemap: http://event.ajath.com/sitemap.xml
+Disallow: /v2/admin.php
+Disallow: /v2/dashboard.php
+Disallow: /v2/include/
+Disallow: /v2/eapi/
+Disallow: /v2/list_*.php
+Disallow: /v2/add_*.php
+Disallow: /v2/seo_settings.php
+Disallow: /v2/setting.php
+
+Sitemap: https://www.clubgo.in/v2/sitemap.xml

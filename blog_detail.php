@@ -35,11 +35,19 @@ if (empty($_SESSION['_cg_blog_viewed'][$blogId])) {
 }
 
 $webName = $set['webname'] ?? 'ClubGo';
-$pageTitle = $post['title'] . ' - ' . $webName . ' Blog';
 $plainExcerpt = trim(preg_replace('/\s+/', ' ', strip_tags((string)($post['excerpt'] ?: $post['content']))));
-$pageDescription = mb_substr($plainExcerpt, 0, 160);
-$canonicalUrl = cg_absolute_url(cg_blog_url($post));
 $ogImage = !empty($post['cover_img']) ? get_image_url($post['cover_img']) : '';
+$seoMeta = cg_build_seo_meta($post, [
+    'title'       => $post['title'] . ' - ' . $webName . ' Blog',
+    'description' => mb_substr($plainExcerpt, 0, 160),
+    'keywords'    => (string)($post['tags'] ?? ''),
+    'canonical'   => cg_absolute_url(cg_blog_url($post)),
+    'image'       => $ogImage,
+    'type'        => 'article',
+]);
+$canonicalUrl = $seoMeta['canonical'];
+$pageDescription = $seoMeta['description'];
+$ogImage = $seoMeta['og_image'] ?: $ogImage;
 require_once 'includes/header.php';
 
 // Related posts (same category first, then latest)

@@ -329,6 +329,18 @@ include 'include/sidebar.php';
                                     </div>
                                 </div>
 
+                                <!-- SEO & Social Meta (Edit Venue) -->
+                                <?php
+                                $seoRow = $venue ?? [];
+                                $seoConfig = [
+                                    'show_slug'     => true,
+                                    'url_prefix'    => 'https://www.clubgo.in/v2/venue/',
+                                    'default_title' => !empty($venue['loc_title']) ? ($venue['loc_title'] . ' - ClubGo') : 'Venue Name - ClubGo',
+                                    'default_desc'  => !empty($venue['loc_description']) ? mb_substr(trim(strip_tags((string)$venue['loc_description'])), 0, 155) : 'Explore club timings, menu, gallery & upcoming parties on ClubGo.',
+                                ];
+                                include 'include/seo_form_fields.php';
+                                ?>
+
                                 <!-- Submit Button -->
                                 <div class="form-group text-center mt-4">
                                     <button type="submit" class="btn btn-primary btn-rounded">
@@ -667,6 +679,18 @@ include 'include/sidebar.php';
                             </div>
 
                         </div>
+
+                        <!-- SEO & Social Meta (Add Venue) -->
+                        <?php
+                        $seoRow = [];
+                        $seoConfig = [
+                            'show_slug'     => true,
+                            'url_prefix'    => 'https://www.clubgo.in/v2/venue/',
+                            'default_title' => 'Club & Venue Name - ClubGo',
+                            'default_desc'  => 'Explore club timings, menu, gallery & upcoming parties on ClubGo.',
+                        ];
+                        include 'include/seo_form_fields.php';
+                        ?>
 
                         <!-- Submit Button -->
                         <div class="form-group text-center mt-4">

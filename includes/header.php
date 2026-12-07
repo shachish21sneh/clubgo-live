@@ -31,22 +31,50 @@ if (!empty($_SESSION['user_id'])) {
     }
 }
 ?>
+<?php
+$_webName   = $set['webname'] ?? 'ClubGo';
+$_seo       = isset($seoMeta) && is_array($seoMeta) ? $seoMeta : [];
+$_metaTitle = !empty($_seo['title']) ? $_seo['title'] : ($pageTitle ?? ($_webName . ' - Event Booking & Nightlife Management'));
+$_metaDesc  = !empty($_seo['description']) ? $_seo['description'] : ($pageDescription ?? 'Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.');
+$_metaKeys  = !empty($_seo['keywords']) ? $_seo['keywords'] : ($pageKeywords ?? '');
+$_metaRobot = !empty($_seo['robots']) ? $_seo['robots'] : ($metaRobots ?? 'index, follow');
+$_canonUrl  = !empty($_seo['canonical']) ? $_seo['canonical'] : ($canonicalUrl ?? '');
+$_ogTitle   = !empty($_seo['og_title']) ? $_seo['og_title'] : ($ogTitle ?? $_metaTitle);
+$_ogDesc    = !empty($_seo['og_description']) ? $_seo['og_description'] : ($ogDescription ?? $_metaDesc);
+$_ogType    = !empty($_seo['og_type']) ? $_seo['og_type'] : ($ogType ?? 'website');
+$_ogImg     = !empty($_seo['og_image']) ? $_seo['og_image'] : ($ogImage ?? '');
+if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
+    $_ogImg = cg_absolute_url(ltrim($_ogImg, '/'));
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <base href="<?php echo htmlspecialchars(cg_base_path()); ?>">
-    <title><?php echo htmlspecialchars($pageTitle ?? ($set['webname'] ?? 'ClubGo') . ' - Event Booking & Nightlife Management'); ?></title>
-    <meta name="description" content="<?php echo htmlspecialchars($pageDescription ?? 'Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.'); ?>">
-    <?php if (!empty($canonicalUrl)): ?>
-    <link rel="canonical" href="<?php echo htmlspecialchars($canonicalUrl); ?>">
-    <meta property="og:url" content="<?php echo htmlspecialchars($canonicalUrl); ?>">
+    <title><?php echo htmlspecialchars($_metaTitle); ?></title>
+    <meta name="description" content="<?php echo htmlspecialchars($_metaDesc); ?>">
+    <?php if ($_metaKeys !== ''): ?>
+    <meta name="keywords" content="<?php echo htmlspecialchars($_metaKeys); ?>">
     <?php endif; ?>
-    <meta property="og:title" content="<?php echo htmlspecialchars($pageTitle ?? ($set['webname'] ?? 'ClubGo')); ?>">
-    <meta property="og:description" content="<?php echo htmlspecialchars($pageDescription ?? 'Discover and book the best parties, DJ nights, live music, club passes, and nightlife events in your city with ClubGo.'); ?>">
-    <?php if (!empty($ogImage)): ?>
-    <meta property="og:image" content="<?php echo htmlspecialchars($ogImage); ?>">
+    <meta name="robots" content="<?php echo htmlspecialchars($_metaRobot); ?>">
+    <?php if ($_canonUrl !== ''): ?>
+    <link rel="canonical" href="<?php echo htmlspecialchars($_canonUrl); ?>">
+    <meta property="og:url" content="<?php echo htmlspecialchars($_canonUrl); ?>">
+    <?php endif; ?>
+    <meta property="og:type" content="<?php echo htmlspecialchars($_ogType); ?>">
+    <meta property="og:site_name" content="<?php echo htmlspecialchars($_webName); ?>">
+    <meta property="og:title" content="<?php echo htmlspecialchars($_ogTitle); ?>">
+    <meta property="og:description" content="<?php echo htmlspecialchars($_ogDesc); ?>">
+    <?php if ($_ogImg !== ''): ?>
+    <meta property="og:image" content="<?php echo htmlspecialchars($_ogImg); ?>">
+    <?php endif; ?>
+    <meta name="twitter:card" content="<?php echo $_ogImg !== '' ? 'summary_large_image' : 'summary'; ?>">
+    <meta name="twitter:title" content="<?php echo htmlspecialchars($_ogTitle); ?>">
+    <meta name="twitter:description" content="<?php echo htmlspecialchars($_ogDesc); ?>">
+    <?php if ($_ogImg !== ''): ?>
+    <meta name="twitter:image" content="<?php echo htmlspecialchars($_ogImg); ?>">
     <?php endif; ?>
     <link rel="shortcut icon" type="image/png" href="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/clubgoimg.webp')); ?>" />
     

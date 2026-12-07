@@ -51,10 +51,12 @@ if ($pageData && cg_is_legacy_php_request('page.php')) {
 }
 
 $cleanTitle = trim((string)($pageData['title'] ?? 'Information'));
-$pageTitle = $cleanTitle . ' - ' . ($set['webname'] ?? 'ClubGo');
 $plainDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($pageData['description'] ?? ''))));
-$pageDescription = $plainDesc !== '' ? mb_substr($plainDesc, 0, 155) : ($cleanTitle . ' on ' . ($set['webname'] ?? 'ClubGo'));
-$canonicalUrl = $pageData ? cg_absolute_url(cg_page_url($pageData)) : cg_absolute_url('');
+$seoMeta = cg_build_seo_meta($pageData ?? [], [
+    'title'       => $cleanTitle . ' - ' . ($set['webname'] ?? 'ClubGo'),
+    'description' => $plainDesc !== '' ? mb_substr($plainDesc, 0, 155) : ($cleanTitle . ' on ' . ($set['webname'] ?? 'ClubGo')),
+    'canonical'   => $pageData ? cg_absolute_url(cg_page_url($pageData)) : cg_absolute_url(''),
+]);
 require_once 'includes/header.php';
 ?>
 

@@ -160,6 +160,24 @@ if (isset($_POST['type'])) {
 				}
 			}
 		}
+	} else if ($_POST['type'] == 'save_seo_page') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$pageKey = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)($_POST['page_key'] ?? ''))));
+			if ($pageKey === '') {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Page!", "message" => "Missing page key.", "action" => "seo_settings.php");
+			} else {
+				$seo = cg_extract_seo_post($event)['raw'];
+				$stmt = $event->prepare("UPDATE tbl_seo_pages SET meta_title=?, meta_description=?, meta_keywords=?, og_title=?, og_description=?, og_image=?, canonical_url=?, meta_robots=? WHERE page_key=?");
+				$stmt->bind_param("sssssssss", $seo['meta_title'], $seo['meta_description'], $seo['meta_keywords'], $seo['og_title'], $seo['og_description'], $seo['og_image'], $seo['canonical_url'], $seo['meta_robots'], $pageKey);
+				if ($stmt->execute()) {
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "SEO Saved!", "message" => "SEO settings updated for '$pageKey'.", "action" => "seo_settings.php?page=" . urlencode($pageKey));
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Could not save SEO settings.", "action" => "seo_settings.php?page=" . urlencode($pageKey));
+				}
+			}
+		}
 	} else if ($_POST['type'] == 'add_blog') {
 		if (empty($_SESSION['eventname'])) {
 			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
@@ -198,9 +216,11 @@ if (isset($_POST['type'])) {
 				if ($featuredVal === 1) {
 					$event->query("UPDATE tbl_blog SET is_featured = 0");
 				}
-				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $titleRaw, 0);
-				$stmt = $event->prepare("INSERT INTO tbl_blog (title, slug, category, excerpt, content, cover_img, author, read_time, tags, is_featured, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-				$stmt->bind_param("sssssssssiis", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw);
+				$slugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : $titleRaw;
+				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $slugSeed, 0);
+				$seo = cg_extract_seo_post($event)['raw'];
+				$stmt = $event->prepare("INSERT INTO tbl_blog (title, slug, category, excerpt, content, cover_img, author, read_time, tags, is_featured, status, published_at, meta_title, meta_description, meta_keywords, og_title, og_description, og_image, canonical_url, meta_robots) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+				$stmt->bind_param("sssssssssiisssssssss", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $seo['meta_title'], $seo['meta_description'], $seo['meta_keywords'], $seo['og_title'], $seo['og_description'], $seo['og_image'], $seo['canonical_url'], $seo['meta_robots']);
 				if ($stmt->execute()) {
 					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Published!", "message" => "Blog post added successfully.", "action" => "list_blog.php");
 				} else {
@@ -247,13 +267,15 @@ if (isset($_POST['type'])) {
 				if ($featuredVal === 1) {
 					$event->query("UPDATE tbl_blog SET is_featured = 0 WHERE id != $id");
 				}
-				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $titleRaw, $id);
+				$slugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : $titleRaw;
+				$slugVal = cg_unique_slug($event, 'tbl_blog', 'id', $slugSeed, $id);
+				$seo = cg_extract_seo_post($event)['raw'];
 				if ($coverPath !== '') {
-					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, cover_img=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=? WHERE id=?");
-					$stmt->bind_param("sssssssssiisi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $id);
+					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, cover_img=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=?, meta_title=?, meta_description=?, meta_keywords=?, og_title=?, og_description=?, og_image=?, canonical_url=?, meta_robots=? WHERE id=?");
+					$stmt->bind_param("sssssssssiisssssssssi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $coverPath, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $seo['meta_title'], $seo['meta_description'], $seo['meta_keywords'], $seo['og_title'], $seo['og_description'], $seo['og_image'], $seo['canonical_url'], $seo['meta_robots'], $id);
 				} else {
-					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=? WHERE id=?");
-					$stmt->bind_param("ssssssssiisi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $id);
+					$stmt = $event->prepare("UPDATE tbl_blog SET title=?, slug=?, category=?, excerpt=?, content=?, author=?, read_time=?, tags=?, is_featured=?, status=?, published_at=?, meta_title=?, meta_description=?, meta_keywords=?, og_title=?, og_description=?, og_image=?, canonical_url=?, meta_robots=? WHERE id=?");
+					$stmt->bind_param("ssssssssiisssssssssi", $titleRaw, $slugVal, $categoryRaw, $excerptRaw, $contentRaw, $authorRaw, $readTimeRaw, $tagsRaw, $featuredVal, $statusVal, $pubDateRaw, $seo['meta_title'], $seo['meta_description'], $seo['meta_keywords'], $seo['og_title'], $seo['og_description'], $seo['og_image'], $seo['canonical_url'], $seo['meta_robots'], $id);
 				}
 				if ($stmt->execute()) {
 					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Updated!", "message" => "Blog post updated successfully.", "action" => "list_blog.php");
@@ -325,9 +347,10 @@ if (isset($_POST['type'])) {
 
 		move_uploaded_file($_FILES["cat_img"]["tmp_name"], $target_file);
 		move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 		$table = "tbl_cat";
-		$field_values = array("img", "status", "title", "cover_img");
-		$data_values = array("$url", "$okey", "$title", "$urls");
+		$field_values = array_merge(array("img", "status", "title", "cover_img"), array_keys($seoEsc));
+		$data_values = array_merge(array("$url", "$okey", "$title", "$urls"), array_values($seoEsc));
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -337,67 +360,29 @@ if (isset($_POST['type'])) {
 	} else if ($_POST['type'] == 'edit_category') {
 		$okey = $_POST['status'];
 		$title = $event->real_escape_string($_POST['title']);
-		$id = $_POST['id'];
-		$target_dir = dirname(dirname(__FILE__)) . "/images/category/";
-		$url = "images/category/";
-		$temp = explode(".", $_FILES["cat_img"]["name"]);
-		$newfilename = round(microtime(true)) . '.' . end($temp);
-		$target_file = $target_dir . basename($newfilename);
-		$url = $url . basename($newfilename);
-
-		$target_dirs = dirname(dirname(__FILE__)) . "/images/category/";
-		$urls = "images/category/";
-		$temps = explode(".", $_FILES["cover_img"]["name"]);
-		$newfilenames = uniqid() . round(microtime(true)) . '.' . end($temps);
-		$target_files = $target_dirs . basename($newfilenames);
-		$urls = $urls . basename($newfilenames);
-
-		if ($_FILES["cat_img"]["name"] != '' and $_FILES["cover_img"]["name"] == '') {
-
-			move_uploaded_file($_FILES["cat_img"]["tmp_name"], $target_file);
-			$table = "tbl_cat";
-			$field = array('status' => $okey, 'img' => $url, 'title' => $title);
-			$where = "where id=" . $id . "";
-			$h = new Eventmania();
-			$check = $h->eventupdateData($field, $table, $where);
-
-			if ($check == 1) {
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Category Update Successfully!!", "message" => "Category section!", "action" => "list_category.php");
-			}
-		} else if ($_FILES["cat_img"]["name"] == '' and $_FILES["cover_img"]["name"] != '') {
-
-			move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
-			$table = "tbl_cat";
-			$field = array('status' => $okey, 'cover_img' => $urls, 'title' => $title);
-			$where = "where id=" . $id . "";
-			$h = new Eventmania();
-			$check = $h->eventupdateData($field, $table, $where);
-
-			if ($check == 1) {
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Category Update Successfully!!", "message" => "Category section!", "action" => "list_category.php");
-			}
-		} else if ($_FILES["cat_img"]["name"] != '' and $_FILES["cover_img"]["name"] != '') {
-
-			move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
-			move_uploaded_file($_FILES["cat_img"]["tmp_name"], $target_file);
-			$table = "tbl_cat";
-			$field = array('status' => $okey, 'cover_img' => $urls, 'img' => $url, 'title' => $title);
-			$where = "where id=" . $id . "";
-			$h = new Eventmania();
-			$check = $h->eventupdateData($field, $table, $where);
-
-			if ($check == 1) {
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Category Update Successfully!!", "message" => "Category section!", "action" => "list_category.php");
-			}
-		} else {
-			$table = "tbl_cat";
-			$field = array('status' => $okey, 'title' => $title);
-			$where = "where id=" . $id . "";
-			$h = new Eventmania();
-			$check = $h->eventupdateData($field, $table, $where);
-			if ($check == 1) {
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Category Update Successfully!!", "message" => "Category section!", "action" => "list_category.php");
-			}
+		$id = (int)$_POST['id'];
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
+		$field = array_merge(array('status' => $okey, 'title' => $title), $seoEsc);
+		if (!empty($_FILES["cat_img"]["name"])) {
+			$target_dir = dirname(dirname(__FILE__)) . "/images/category/";
+			$temp = explode(".", $_FILES["cat_img"]["name"]);
+			$newfilename = round(microtime(true)) . '.' . end($temp);
+			move_uploaded_file($_FILES["cat_img"]["tmp_name"], $target_dir . basename($newfilename));
+			$field['img'] = "images/category/" . basename($newfilename);
+		}
+		if (!empty($_FILES["cover_img"]["name"])) {
+			$target_dirs = dirname(dirname(__FILE__)) . "/images/category/";
+			$temps = explode(".", $_FILES["cover_img"]["name"]);
+			$newfilenames = uniqid() . round(microtime(true)) . '.' . end($temps);
+			move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_dirs . basename($newfilenames));
+			$field['cover_img'] = "images/category/" . basename($newfilenames);
+		}
+		$table = "tbl_cat";
+		$where = "where id=" . $id;
+		$h = new Eventmania();
+		$check = $h->eventupdateData($field, $table, $where);
+		if ($check == 1) {
+			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Category Update Successfully!!", "message" => "Category section!", "action" => "list_category.php");
 		}
 	} else if ($_POST['type'] == 'edit_code') {
 		$okey = $_POST['status'];
@@ -491,10 +476,11 @@ if (isset($_POST['type'])) {
 		$ctitle = $event->real_escape_string($_POST['ctitle']);
 		$cstatus = $_POST['cstatus'];
 		$cdesc = $event->real_escape_string($_POST['cdesc']);
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 		$table = "tbl_page";
 
-		$field_values = array("description", "status", "title");
-		$data_values = array("$cdesc", "$cstatus", "$ctitle");
+		$field_values = array_merge(array("description", "status", "title"), array_keys($seoEsc));
+		$data_values = array_merge(array("$cdesc", "$cstatus", "$ctitle"), array_values($seoEsc));
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -502,13 +488,14 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Page Add Successfully!!", "message" => "Page section!", "action" => "list_pages.php");
 		}
 	} else if ($_POST['type'] == 'edit_page') {
-		$id = $_POST['id'];
+		$id = (int)$_POST['id'];
 		$ctitle = $event->real_escape_string($_POST['ctitle']);
 		$cstatus = $_POST['cstatus'];
 		$cdesc = $event->real_escape_string($_POST['cdesc']);
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 
 		$table = "tbl_page";
-		$field = array('description' => $cdesc, 'status' => $cstatus, 'title' => $ctitle);
+		$field = array_merge(array('description' => $cdesc, 'status' => $cstatus, 'title' => $ctitle), $seoEsc);
 		$where = "where id=" . $id . "";
 		$h = new Eventmania();
 		$check = $h->eventupdateData($field, $table, $where);
@@ -774,13 +761,15 @@ if (isset($_POST['type'])) {
 		move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
 		$table = "tbl_event";
 		$event_status = ($sdate >= date('Y-m-d')) ? 'Pending' : 'Completed';
-		$evSlug = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), 0, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
+		$evSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$title);
+		$evSlug = cg_unique_slug($event, 'tbl_event', 'id', $evSlugSeed, 0, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
 		$priority = (isset($_POST['priority']) && (int)$_POST['priority'] > 0)
 			? (int)$_POST['priority']
 			: ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_event")->fetch_row()[0]);
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 
-		$field_values = array("cid", "title", "slug", "priority", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition");
-		$data_values = array("$cid", "$title", "$evSlug", "$priority", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms);
+		$field_values = array_merge(array("cid", "title", "slug", "priority", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition"), array_keys($seoEsc));
+		$data_values = array_merge(array("$cid", "$title", "$evSlug", "$priority", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms), array_values($seoEsc));
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -889,11 +878,13 @@ if (isset($_POST['type'])) {
 			}
 		}
 
-		// Update SEO slug, priority + database
+		// Update SEO slug, SEO meta fields, priority + database
 		if (isset($_POST['priority']) && (int)$_POST['priority'] > 0) {
 			$field['priority'] = (int)$_POST['priority'];
 		}
-		$field['slug'] = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), (int)$id, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
+		$evSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$title);
+		$field['slug'] = cg_unique_slug($event, 'tbl_event', 'id', $evSlugSeed, (int)$id, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
+		$field = array_merge($field, cg_extract_seo_post($event)['escaped']);
 		$table = "tbl_event";
 		$where = "where id=" . $id;
 		$h = new Eventmania();
@@ -1482,15 +1473,13 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "city Update Successfully!!", "message" => "city section!", "action" => "list_city.php");
 		}
 	} else if ($_POST['type'] == 'add_venue_category') {
-
-
 		$ctitle = $event->real_escape_string($_POST['title']);
-
 		$cstatus = $_POST['status'];
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 
 		$table = "tbl_venue_category";
-		$field_values = array("name", "status");
-		$data_values = array("$ctitle", "$cstatus");
+		$field_values = array_merge(array("name", "status"), array_keys($seoEsc));
+		$data_values = array_merge(array("$ctitle", "$cstatus"), array_values($seoEsc));
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -1498,13 +1487,13 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Category Add Successfully!!", "message" => "city section!", "action" => "list_venue_category.php");
 		}
 	} else if ($_POST['type'] == 'edit_venue_category') {
-		$id = $_POST['id'];
-
+		$id = (int)$_POST['id'];
 		$ctitle = $event->real_escape_string($_POST['title']);
 		$cstatus = $_POST['status'];
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
 
 		$table = "tbl_venue_category";
-		$field = array('name' => $ctitle, 'status' => $cstatus);
+		$field = array_merge(array('name' => $ctitle, 'status' => $cstatus), $seoEsc);
 		$where = "where id=" . $id . "";
 		$h = new Eventmania();
 		$check = $h->eventupdateData($field, $table, $where);
@@ -1642,11 +1631,13 @@ if (isset($_POST['type'])) {
 		}
 
 		$table = "tbl_veneu";
-		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', stripslashes((string)$ctitle), 0);
+		$vSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$ctitle);
+		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', $vSlugSeed, 0);
 		$venuePriority = (isset($_POST['priority']) && (int)$_POST['priority'] > 0)
 			? (int)$_POST['priority']
 			: ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_veneu")->fetch_row()[0]);
-		$field_values = array(
+		$seoEsc = cg_extract_seo_post($event)['escaped'];
+		$field_values = array_merge(array(
 			"loc_title",
 			"slug",
 			"priority",
@@ -1669,8 +1660,8 @@ if (isset($_POST['type'])) {
 			"is_featured",
 			"loc_image",
 			"loc_days_json"
-		);
-		$data_values = array(
+		), array_keys($seoEsc));
+		$data_values = array_merge(array(
 			"$ctitle",
 			"$venueSlug",
 			"$venuePriority",
@@ -1693,7 +1684,7 @@ if (isset($_POST['type'])) {
 			"$featuredorder",
 			"$image",
 			"$loc_days_json"
-		);
+		), array_values($seoEsc));
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -1771,8 +1762,9 @@ if (isset($_POST['type'])) {
 		}
 
 		$table = "tbl_veneu";
-		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', stripslashes((string)$ctitle), (int)$id);
-		$fields = array(
+		$vSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$ctitle);
+		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', $vSlugSeed, (int)$id);
+		$fields = array_merge(array(
 			"loc_title" => $ctitle,
 			"slug" => $venueSlug,
 			"loc_description" => $vdesc,
@@ -1793,7 +1785,7 @@ if (isset($_POST['type'])) {
 			"loc_status" => $status,
 			"is_featured" => $featuredorder,
 			"loc_days_json" => $loc_days_json
-		);
+		), cg_extract_seo_post($event)['escaped']);
 
 		// Update priority if provided
 		if (isset($_POST['priority']) && (int)$_POST['priority'] > 0) {

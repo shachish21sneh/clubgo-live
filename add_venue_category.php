@@ -51,6 +51,17 @@ include 'include/sidebar.php';
 
 
 
+                <?php
+                $seoRow = $data ?? [];
+                $seoConfig = [
+                  'show_slug'     => false,
+                  'url_prefix'    => 'https://www.clubgo.in/v2/venues/',
+                  'default_title' => !empty($data['name']) ? ($data['name'] . ' Venues & Clubs - ClubGo') : 'Venue Category - ClubGo',
+                  'default_desc'  => 'Discover top nightclubs, lounges & party destinations on ClubGo.',
+                ];
+                include 'include/seo_form_fields.php';
+                ?>
+
                 <div class="form-group">
                   <button type="submit" class="btn btn-rounded btn-primary"><span class="btn-icon-start text-primary"><i
                         class="fa fa-list"></i>
@@ -87,6 +98,17 @@ include 'include/sidebar.php';
                 </div>
 
 
+
+                <?php
+                $seoRow = [];
+                $seoConfig = [
+                  'show_slug'     => false,
+                  'url_prefix'    => 'https://www.clubgo.in/v2/venues/',
+                  'default_title' => 'Venue Category - ClubGo',
+                  'default_desc'  => 'Discover top nightclubs, lounges & party destinations on ClubGo.',
+                ];
+                include 'include/seo_form_fields.php';
+                ?>
 
                 <div class="form-group">
                   <button type="submit" class="btn btn-rounded btn-primary"><span class="btn-icon-start text-primary"><i
