@@ -153,7 +153,6 @@ $i = $offset;
                                 <thead>
                                     <tr>
                                         <th class="adm-col-tight">#</th>
-                                        <th class="adm-col-tight">ID</th>
                                         <th class="adm-col-tight">Priority</th>
                                         <th>Event</th>
                                         <th>Venue</th>
@@ -176,7 +175,6 @@ $i = $offset;
                                     ?>
                                     <tr>
                                         <td class="adm-col-tight"><?php echo $i; ?></td>
-                                        <td class="adm-col-tight"><strong><?php echo (int)$row['id']; ?></strong></td>
                                         <td class="adm-col-tight">
                                             <div class="adm-priority-wrap">
                                                 <input type="number" min="1" class="adm-priority-input" value="<?php echo (int)($row['priority'] ?? 0); ?>" data-id="<?php echo (int)$row['id']; ?>" title="Enter priority number (1 = top)" aria-label="Priority for event <?php echo (int)$row['id']; ?>">
@@ -223,7 +221,7 @@ $i = $offset;
                                         }
                                     } else {
                                         $no_results_message = !empty($search) ? 'No events found matching your search.' : 'No events found.';
-                                        echo '<tr><td colspan="10" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
+                                        echo '<tr><td colspan="9" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
                                 </tbody>
