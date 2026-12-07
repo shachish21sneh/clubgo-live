@@ -9,6 +9,7 @@ $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
 $records_per_page = in_array($records_per_page, [10, 25, 50, 100]) ? $records_per_page : 10;
 
 $today = date('Y-m-d');
+$tomorrow = date('Y-m-d', strtotime('+1 day'));
 
 // Sync event_status at most once every 5 minutes per session (avoids write locks on every page view)
 if (empty($_SESSION['_cg_ev_status_sync']) || (time() - (int)$_SESSION['_cg_ev_status_sync']) > 300) {
@@ -17,10 +18,54 @@ if (empty($_SESSION['_cg_ev_status_sync']) || (time() - (int)$_SESSION['_cg_ev_s
     $_SESSION['_cg_ev_status_sync'] = time();
 }
 
-// Search functionality
+// Date & Search Filters
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
+$date_filter = isset($_GET['date_filter']) ? strtolower(trim($_GET['date_filter'])) : 'all';
+if (!in_array($date_filter, ['all', 'today', 'tomorrow', 'upcoming', 'past'], true)) {
+    $date_filter = 'all';
+}
+
+$from_date = (isset($_GET['from_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['from_date']))) ? trim($_GET['from_date']) : '';
+$to_date   = (isset($_GET['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['to_date']))) ? trim($_GET['to_date']) : '';
+if ($from_date !== '' && $to_date !== '' && $from_date > $to_date) {
+    $tmpDate = $from_date;
+    $from_date = $to_date;
+    $to_date = $tmpDate;
+}
+
+$hasDateRange = ($from_date !== '' || $to_date !== '');
+if ($hasDateRange) {
+    $date_filter = 'custom';
+}
+
 $where_clauses = [];
-$search_params = '';
+$param_parts = [];
+
+if ($hasDateRange) {
+    if ($from_date !== '' && $to_date !== '') {
+        $where_clauses[] = "(tbl_event.sdate BETWEEN '" . $event->real_escape_string($from_date) . "' AND '" . $event->real_escape_string($to_date) . "')";
+    } elseif ($from_date !== '') {
+        $where_clauses[] = "tbl_event.sdate >= '" . $event->real_escape_string($from_date) . "'";
+    } else {
+        $where_clauses[] = "tbl_event.sdate <= '" . $event->real_escape_string($to_date) . "'";
+    }
+    if ($from_date !== '') $param_parts[] = 'from_date=' . urlencode($from_date);
+    if ($to_date !== '')   $param_parts[] = 'to_date=' . urlencode($to_date);
+} else {
+    if ($date_filter === 'today') {
+        $where_clauses[] = "tbl_event.sdate = '$today'";
+        $param_parts[] = 'date_filter=today';
+    } elseif ($date_filter === 'tomorrow') {
+        $where_clauses[] = "tbl_event.sdate = '$tomorrow'";
+        $param_parts[] = 'date_filter=tomorrow';
+    } elseif ($date_filter === 'upcoming') {
+        $where_clauses[] = "tbl_event.sdate >= '$today'";
+        $param_parts[] = 'date_filter=upcoming';
+    } elseif ($date_filter === 'past') {
+        $where_clauses[] = "tbl_event.sdate < '$today'";
+        $param_parts[] = 'date_filter=past';
+    }
+}
 
 if ($search !== '') {
     $search_escaped = $event->real_escape_string($search);
@@ -29,19 +74,33 @@ if ($search !== '') {
                             OR tbl_event.event_status LIKE '%$search_escaped%' 
                             OR tbl_event.sdate LIKE '%$search_escaped%'
                             OR {$venue_table}.loc_title LIKE '%$search_escaped%')";
-    $search_params = '&search=' . urlencode($search);
+    $param_parts[] = 'search=' . urlencode($search);
 }
 
 $search_condition = !empty($where_clauses) ? ('WHERE ' . implode(' AND ', $where_clauses)) : '';
+$filter_params = !empty($param_parts) ? ('&' . implode('&', $param_parts)) : '';
+$isFiltered = ($search !== '' || $date_filter !== 'all' || $hasDateRange);
+
+// Single fast query for quick-tab counts
+$evCounts = $event->query("SELECT
+    COUNT(id) AS cnt_all,
+    SUM(CASE WHEN sdate = '$today' THEN 1 ELSE 0 END) AS cnt_today,
+    SUM(CASE WHEN sdate = '$tomorrow' THEN 1 ELSE 0 END) AS cnt_tomorrow,
+    SUM(CASE WHEN sdate >= '$today' THEN 1 ELSE 0 END) AS cnt_upcoming,
+    SUM(CASE WHEN sdate < '$today' THEN 1 ELSE 0 END) AS cnt_past
+    FROM tbl_event")->fetch_assoc();
+
+// Helper for quick tab URLs (preserves search + page size, resets page to 1 and clears custom date range)
+$evTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=' . urlencode($search) : '');
 
 // Pagination settings
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Fast total count (skip JOIN when no search active)
+// Fast total count (skip JOIN when no text search active)
 if ($search === '') {
-    $total_row = $event->query("SELECT COUNT(id) as total FROM tbl_event")->fetch_assoc();
+    $total_row = $event->query("SELECT COUNT(tbl_event.id) as total FROM tbl_event $search_condition")->fetch_assoc();
 } else {
     $total_row = $event->query("SELECT COUNT(tbl_event.id) as total FROM tbl_event LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id $search_condition")->fetch_assoc();
 }
@@ -77,10 +136,11 @@ $i = $offset;
                         <!-- Search Box -->
                         <div class="d-flex me-2">
                             <input type="hidden" id="pageSize" value="<?php echo (int)$records_per_page; ?>">
+                            <input type="hidden" id="activeDateFilter" value="<?php echo htmlspecialchars($date_filter); ?>">
                             <input type="text" id="searchBox" class="form-control me-2" 
                                 placeholder="Search by event name, ID, status, venue..." 
                                 value="<?php echo htmlspecialchars($search); ?>" 
-                                style="width: 300px;">
+                                style="width: 290px;">
 
                             <!-- Search A Tag -->
                             <a href="javascript:void(0);" class="btn btn-primary btn-sm" onclick="doSearch()">
@@ -88,9 +148,9 @@ $i = $offset;
                             </a>
 
                             <!-- Clear A Tag -->
-                            <?php if (!empty($search)) { ?>
+                            <?php if ($isFiltered) { ?>
                                 <a href="?size=<?php echo $records_per_page; ?>" class="btn btn-secondary btn-sm ms-2">
-                                    <i class="fa fa-times"></i> Clear
+                                    <i class="fa fa-times"></i> Reset
                                 </a>
                             <?php } ?>
                         </div>
@@ -99,16 +159,25 @@ $i = $offset;
                         function doSearch() {
                             let search = document.getElementById("searchBox").value.trim();
                             let size   = document.getElementById("pageSize").value;
+                            let df     = document.getElementById("activeDateFilter").value;
+                            let fromEl = document.getElementById("fromDate");
+                            let toEl   = document.getElementById("toDate");
+                            let fromD  = fromEl ? fromEl.value.trim() : "";
+                            let toD    = toEl ? toEl.value.trim() : "";
 
-                            // हमेशा page 1 से शुरू करें
                             let url = "?page=1&size=" + encodeURIComponent(size);
+                            if (fromD !== "" || toD !== "") {
+                                if (fromD !== "") url += "&from_date=" + encodeURIComponent(fromD);
+                                if (toD !== "")   url += "&to_date=" + encodeURIComponent(toD);
+                            } else if (df && df !== "all" && df !== "custom") {
+                                url += "&date_filter=" + encodeURIComponent(df);
+                            }
                             if (search !== "") {
                                 url += "&search=" + encodeURIComponent(search);
                             }
                             window.location.href = url;
                         }
 
-                        // Enter दबाने पर भी redirect हो
                         document.getElementById("searchBox").addEventListener("keypress", function(e) {
                             if (e.key === "Enter") {
                                 e.preventDefault();
@@ -120,6 +189,47 @@ $i = $offset;
                     </div>
                     
                     <div class="card-body">
+                        <!-- Event Quick Date Tabs + Custom From/To Date Range -->
+                        <div class="adm-filter-bar">
+                            <div class="adm-filter-pills" role="tablist" aria-label="Filter events by date">
+                                <a href="<?php echo $evTabBase; ?>" class="adm-filter-pill <?php echo ($date_filter === 'all') ? 'active' : ''; ?>">
+                                    All <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_all'] ?? 0); ?></span>
+                                </a>
+                                <a href="<?php echo $evTabBase . '&date_filter=today'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'today') ? 'active' : ''; ?>">
+                                    Today <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_today'] ?? 0); ?></span>
+                                </a>
+                                <a href="<?php echo $evTabBase . '&date_filter=tomorrow'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'tomorrow') ? 'active' : ''; ?>">
+                                    Tomorrow <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_tomorrow'] ?? 0); ?></span>
+                                </a>
+                                <a href="<?php echo $evTabBase . '&date_filter=upcoming'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'upcoming') ? 'active' : ''; ?>">
+                                    Upcoming <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_upcoming'] ?? 0); ?></span>
+                                </a>
+                                <a href="<?php echo $evTabBase . '&date_filter=past'; ?>" class="adm-filter-pill <?php echo ($date_filter === 'past') ? 'active' : ''; ?>">
+                                    Past <span class="adm-pill-cnt"><?php echo (int)($evCounts['cnt_past'] ?? 0); ?></span>
+                                </a>
+                            </div>
+
+                            <form method="GET" class="adm-date-range">
+                                <input type="hidden" name="page" value="1">
+                                <input type="hidden" name="size" value="<?php echo (int)$records_per_page; ?>">
+                                <?php if ($search !== ''): ?>
+                                <input type="hidden" name="search" value="<?php echo htmlspecialchars($search); ?>">
+                                <?php endif; ?>
+                                <label class="adm-range-lbl" for="fromDate">From</label>
+                                <input type="date" id="fromDate" name="from_date" class="adm-date-input" value="<?php echo htmlspecialchars($from_date); ?>">
+                                <label class="adm-range-lbl" for="toDate">To</label>
+                                <input type="date" id="toDate" name="to_date" class="adm-date-input" value="<?php echo htmlspecialchars($to_date); ?>">
+                                <button type="submit" class="btn btn-primary btn-sm adm-filter-apply">
+                                    <i class="fas fa-filter"></i> Apply
+                                </button>
+                                <?php if ($hasDateRange): ?>
+                                <a href="<?php echo $evTabBase; ?>" class="btn btn-outline-secondary btn-sm adm-filter-clear" title="Clear date range">
+                                    <i class="fas fa-times"></i>
+                                </a>
+                                <?php endif; ?>
+                            </form>
+                        </div>
+
                         <!-- Records Info -->
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <div class="dataTables_info">
@@ -129,13 +239,21 @@ $i = $offset;
                                 } else {
                                     echo "Showing 0 to 0 of 0 entries";
                                 }
-                                if (!empty($search)) echo " (filtered from total entries)";
+                                if ($isFiltered) echo " (filtered)";
                                 ?>
                             </div>
                             <div class="dataTables_length">
                                 <label>Show 
                                     <form method="GET" class="d-inline">
+                                        <?php if ($search !== ''): ?>
                                         <input type="hidden" name="search" value="<?php echo htmlspecialchars($search); ?>">
+                                        <?php endif; ?>
+                                        <?php if ($hasDateRange): ?>
+                                            <?php if ($from_date !== ''): ?><input type="hidden" name="from_date" value="<?php echo htmlspecialchars($from_date); ?>"><?php endif; ?>
+                                            <?php if ($to_date !== ''): ?><input type="hidden" name="to_date" value="<?php echo htmlspecialchars($to_date); ?>"><?php endif; ?>
+                                        <?php elseif ($date_filter !== 'all'): ?>
+                                        <input type="hidden" name="date_filter" value="<?php echo htmlspecialchars($date_filter); ?>">
+                                        <?php endif; ?>
                                         <input type="hidden" name="page" value="1">
                                         <select name="size" onchange="this.form.submit()" class="form-select d-inline" style="width: auto;">
                                             <option value="10" <?php echo $records_per_page == 10 ? 'selected' : ''; ?>>10</option>
@@ -220,7 +338,7 @@ $i = $offset;
                                     <?php 
                                         }
                                     } else {
-                                        $no_results_message = !empty($search) ? 'No events found matching your search.' : 'No events found.';
+                                        $no_results_message = $isFiltered ? 'No events found matching the selected filter.' : 'No events found.';
                                         echo '<tr><td colspan="9" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
@@ -235,7 +353,7 @@ $i = $offset;
                                 <!-- Previous Button -->
                                 <?php if ($page > 1) { ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page - 1; ?>&size=<?php echo $records_per_page; ?><?php echo $search_params; ?>">
+                                    <a class="page-link" href="?page=<?php echo $page - 1; ?>&size=<?php echo $records_per_page; ?><?php echo $filter_params; ?>">
                                         Previous
                                     </a>
                                 </li>
@@ -247,7 +365,7 @@ $i = $offset;
                                 $end_page = min($total_pages, $page + 2);
                                 
                                 if ($start_page > 1) {
-                                    echo '<li class="page-item"><a class="page-link" href="?page=1&size=' . $records_per_page . $search_params . '">1</a></li>';
+                                    echo '<li class="page-item"><a class="page-link" href="?page=1&size=' . $records_per_page . $filter_params . '">1</a></li>';
                                     if ($start_page > 2) {
                                         echo '<li class="page-item disabled"><span class="page-link">...</span></li>';
                                     }
@@ -256,7 +374,7 @@ $i = $offset;
                                 for ($p = $start_page; $p <= $end_page; $p++) {
                                     $active = ($p == $page) ? 'active' : '';
                                     echo '<li class="page-item ' . $active . '">';
-                                    echo '<a class="page-link" href="?page=' . $p . '&size=' . $records_per_page . $search_params . '">' . $p . '</a>';
+                                    echo '<a class="page-link" href="?page=' . $p . '&size=' . $records_per_page . $filter_params . '">' . $p . '</a>';
                                     echo '</li>';
                                 }
                                 
@@ -264,14 +382,14 @@ $i = $offset;
                                     if ($end_page < $total_pages - 1) {
                                         echo '<li class="page-item disabled"><span class="page-link">...</span></li>';
                                     }
-                                    echo '<li class="page-item"><a class="page-link" href="?page=' . $total_pages . '&size=' . $records_per_page . $search_params . '">' . $total_pages . '</a></li>';
+                                    echo '<li class="page-item"><a class="page-link" href="?page=' . $total_pages . '&size=' . $records_per_page . $filter_params . '">' . $total_pages . '</a></li>';
                                 }
                                 ?>
                                 
                                 <!-- Next Button -->
                                 <?php if ($page < $total_pages) { ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page + 1; ?>&size=<?php echo $records_per_page; ?><?php echo $search_params; ?>">
+                                    <a class="page-link" href="?page=<?php echo $page + 1; ?>&size=<?php echo $records_per_page; ?><?php echo $filter_params; ?>">
                                         Next
                                     </a>
                                 </li>
@@ -292,10 +410,6 @@ $i = $offset;
         </div>
     </div>
 </div>
-
-<script>
-console.log('Event Management with Pagination + Venue Join loaded');
-</script>
 
 <?php include 'include/footer.php';?>
 

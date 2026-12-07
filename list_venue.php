@@ -6,31 +6,61 @@ include 'include/sidebar.php';
 $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
 $records_per_page = in_array($records_per_page, [10, 25, 50, 100]) ? $records_per_page : 10;
 
-// Search functionality
+// City & Search filters
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
-$search_condition = '';
-$search_params = '';
+$city_id = isset($_GET['city']) ? (int)$_GET['city'] : 0;
 
-if (!empty($search)) {
-    $search_escaped = $event->real_escape_string($search);
-    $search_condition = "WHERE (tbl_veneu.loc_title LIKE '%$search_escaped%' OR tbl_veneu.loc_description LIKE '%$search_escaped%' OR tbl_city.name LIKE '%$search_escaped%' OR tbl_veneu.loc_id LIKE '%$search_escaped%')";
-    $search_params = '&search=' . urlencode($search);
+// Load cities with venue counts in 1 fast query
+$cities = [];
+$allVenueCount = 0;
+$cityRes = $event->query("SELECT c.id, c.name, COUNT(v.loc_id) AS venue_count
+                          FROM tbl_city c
+                          LEFT JOIN tbl_veneu v ON v.loc_city_id = c.id
+                          GROUP BY c.id, c.name
+                          ORDER BY venue_count DESC, c.name ASC");
+if ($cityRes) {
+    while ($cr = $cityRes->fetch_assoc()) {
+        $cities[] = $cr;
+    }
 }
+$allVenueCount = (int)$event->query("SELECT COUNT(loc_id) FROM tbl_veneu")->fetch_row()[0];
+
+$where_clauses = [];
+$param_parts = [];
+
+if ($city_id > 0) {
+    $where_clauses[] = "tbl_veneu.loc_city_id = $city_id";
+    $param_parts[] = 'city=' . $city_id;
+}
+
+if ($search !== '') {
+    $search_escaped = $event->real_escape_string($search);
+    $where_clauses[] = "(tbl_veneu.loc_title LIKE '%$search_escaped%' OR tbl_veneu.loc_description LIKE '%$search_escaped%' OR tbl_city.name LIKE '%$search_escaped%' OR tbl_veneu.loc_id = '" . (int)$search . "')";
+    $param_parts[] = 'search=' . urlencode($search);
+}
+
+$search_condition = !empty($where_clauses) ? ('WHERE ' . implode(' AND ', $where_clauses)) : '';
+$filter_params = !empty($param_parts) ? ('&' . implode('&', $param_parts)) : '';
+$isFiltered = ($search !== '' || $city_id > 0);
 
 // Pagination settings
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-// Fast total count (skip JOIN when unfiltered)
-if (empty($search)) {
-    $total_records = (int)$event->query("SELECT COUNT(loc_id) FROM `tbl_veneu`")->fetch_row()[0];
+// Fast total count (skip JOIN when no text search active)
+if ($search === '' && $city_id === 0) {
+    $total_records = $allVenueCount;
+} elseif ($search === '') {
+    $total_records = (int)$event->query("SELECT COUNT(loc_id) FROM `tbl_veneu` $search_condition")->fetch_row()[0];
 } else {
     $total_query = "SELECT COUNT(tbl_veneu.loc_id) as total FROM `tbl_veneu` LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id $search_condition";
     $total_stmt = $event->query($total_query);
     $total_records = (int)$total_stmt->fetch_assoc()['total'];
 }
-$total_pages = ceil($total_records / $records_per_page);
+$total_pages = ($total_records > 0) ? ceil($total_records / $records_per_page) : 0;
+
+$cityTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=' . urlencode($search) : '');
 ?>
 
 <div class="content-body">
@@ -50,10 +80,11 @@ $total_pages = ceil($total_records / $records_per_page);
                         <!-- Search Box -->
                         <div class="d-flex me-2">
                             <input type="hidden" id="pageSize" value="<?php echo $records_per_page; ?>">
+                            <input type="hidden" id="activeCityId" value="<?php echo (int)$city_id; ?>">
                             <input type="text" id="searchBox" class="form-control me-2" 
                                 placeholder="Search by title, city, description..." 
                                 value="<?php echo htmlspecialchars($search); ?>" 
-                                style="width: 320px;">
+                                style="width: 300px;">
 
                             <!-- Search as A Tag -->
                             <a href="javascript:void(0);" class="btn btn-primary btn-sm" onclick="doSearch()">
@@ -61,9 +92,9 @@ $total_pages = ceil($total_records / $records_per_page);
                             </a>
 
                             <!-- Clear -->
-                            <?php if (!empty($search)) { ?>
+                            <?php if ($isFiltered) { ?>
                                 <a href="?size=<?php echo $records_per_page; ?>" class="btn btn-secondary btn-sm ms-2">
-                                    <i class="fa fa-times"></i> Clear
+                                    <i class="fa fa-times"></i> Reset
                                 </a>
                             <?php } ?>
                         </div>
@@ -72,14 +103,17 @@ $total_pages = ceil($total_records / $records_per_page);
                         function doSearch() {
                             let search = document.getElementById("searchBox").value.trim();
                             let size   = document.getElementById("pageSize").value;
-                            let url    = "?page=1&size=" + encodeURIComponent(size); // हमेशा page=1 से शुरू
+                            let city   = document.getElementById("activeCityId").value;
+                            let url    = "?page=1&size=" + encodeURIComponent(size);
+                            if (city && parseInt(city, 10) > 0) {
+                                url += "&city=" + encodeURIComponent(city);
+                            }
                             if (search !== "") {
                                 url += "&search=" + encodeURIComponent(search);
                             }
                             window.location.href = url;
                         }
 
-                        // Enter दबाने पर भी search trigger हो
                         document.getElementById("searchBox").addEventListener("keypress", function(e) {
                             if (e.key === "Enter") {
                                 e.preventDefault();
@@ -91,17 +125,69 @@ $total_pages = ceil($total_records / $records_per_page);
                     </div>
                     
                     <div class="card-body">
+                        <!-- City Filter Bar (Quick City Pills + City Dropdown) -->
+                        <div class="adm-filter-bar">
+                            <div class="adm-filter-pills" role="tablist" aria-label="Filter venues by city">
+                                <a href="<?php echo $cityTabBase; ?>" class="adm-filter-pill <?php echo ($city_id === 0) ? 'active' : ''; ?>">
+                                    All Cities <span class="adm-pill-cnt"><?php echo $allVenueCount; ?></span>
+                                </a>
+                                <?php
+                                $pillShown = 0;
+                                foreach ($cities as $cRow) {
+                                    if ((int)$cRow['venue_count'] <= 0 && (int)$cRow['id'] !== $city_id) continue;
+                                    if ($pillShown >= 6 && (int)$cRow['id'] !== $city_id) continue;
+                                    $pillShown++;
+                                ?>
+                                <a href="<?php echo $cityTabBase . '&city=' . (int)$cRow['id']; ?>" class="adm-filter-pill <?php echo ($city_id === (int)$cRow['id']) ? 'active' : ''; ?>">
+                                    <?php echo htmlspecialchars($cRow['name']); ?> <span class="adm-pill-cnt"><?php echo (int)$cRow['venue_count']; ?></span>
+                                </a>
+                                <?php } ?>
+                            </div>
+
+                            <form method="GET" class="adm-date-range">
+                                <input type="hidden" name="page" value="1">
+                                <input type="hidden" name="size" value="<?php echo (int)$records_per_page; ?>">
+                                <?php if ($search !== ''): ?>
+                                <input type="hidden" name="search" value="<?php echo htmlspecialchars($search); ?>">
+                                <?php endif; ?>
+                                <label class="adm-range-lbl" for="cityFilterSelect"><i class="fas fa-map-marker-alt me-1"></i>City</label>
+                                <select id="cityFilterSelect" name="city" class="adm-city-select" onchange="this.form.submit()">
+                                    <option value="0">All Cities (<?php echo $allVenueCount; ?>)</option>
+                                    <?php foreach ($cities as $cRow): ?>
+                                    <option value="<?php echo (int)$cRow['id']; ?>" <?php echo ($city_id === (int)$cRow['id']) ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($cRow['name']); ?> (<?php echo (int)$cRow['venue_count']; ?>)
+                                    </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <?php if ($city_id > 0): ?>
+                                <a href="<?php echo $cityTabBase; ?>" class="btn btn-outline-secondary btn-sm adm-filter-clear" title="Clear city filter">
+                                    <i class="fas fa-times"></i>
+                                </a>
+                                <?php endif; ?>
+                            </form>
+                        </div>
+
                         <!-- Records Info -->
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <div class="dataTables_info">
-                                Showing <?php echo $offset + 1; ?> to <?php echo min($offset + $records_per_page, $total_records); ?> 
-                                of <?php echo $total_records; ?> entries
-                                <?php if (!empty($search)) echo "(filtered from total entries)"; ?>
+                                <?php
+                                if ($total_records > 0) {
+                                    echo "Showing " . ($offset + 1) . " to " . min($offset + $records_per_page, $total_records) . " of " . $total_records . " entries";
+                                } else {
+                                    echo "Showing 0 to 0 of 0 entries";
+                                }
+                                if ($isFiltered) echo " (filtered)";
+                                ?>
                             </div>
                             <div class="dataTables_length">
                                 <label>Show 
                                     <form method="GET" class="d-inline">
+                                        <?php if ($city_id > 0): ?>
+                                        <input type="hidden" name="city" value="<?php echo (int)$city_id; ?>">
+                                        <?php endif; ?>
+                                        <?php if ($search !== ''): ?>
                                         <input type="hidden" name="search" value="<?php echo htmlspecialchars($search); ?>">
+                                        <?php endif; ?>
                                         <input type="hidden" name="page" value="1">
                                         <select name="size" onchange="this.form.submit()" class="form-select d-inline" style="width: auto;">
                                             <option value="10" <?php echo $records_per_page == 10 ? 'selected' : ''; ?>>10</option>
@@ -187,7 +273,7 @@ $total_pages = ceil($total_records / $records_per_page);
                                     <?php 
                                         }
                                     } else {
-                                        $no_results_message = !empty($search) ? 'No venues found matching your search.' : 'No venues found.';
+                                        $no_results_message = $isFiltered ? 'No venues found matching the selected filter.' : 'No venues found.';
                                         echo '<tr><td colspan="8" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
@@ -202,7 +288,7 @@ $total_pages = ceil($total_records / $records_per_page);
                                 <!-- Previous Button -->
                                 <?php if ($page > 1) { ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page - 1; ?>&size=<?php echo $records_per_page; ?><?php echo $search_params; ?>">
+                                    <a class="page-link" href="?page=<?php echo $page - 1; ?>&size=<?php echo $records_per_page; ?><?php echo $filter_params; ?>">
                                         Previous
                                     </a>
                                 </li>
@@ -214,16 +300,16 @@ $total_pages = ceil($total_records / $records_per_page);
                                 $end_page = min($total_pages, $page + 2);
                                 
                                 if ($start_page > 1) {
-                                    echo '<li class="page-item"><a class="page-link" href="?page=1&size=' . $records_per_page . $search_params . '">1</a></li>';
+                                    echo '<li class="page-item"><a class="page-link" href="?page=1&size=' . $records_per_page . $filter_params . '">1</a></li>';
                                     if ($start_page > 2) {
                                         echo '<li class="page-item disabled"><span class="page-link">...</span></li>';
                                     }
                                 }
                                 
-                                for ($i = $start_page; $i <= $end_page; $i++) {
-                                    $active = ($i == $page) ? 'active' : '';
+                                for ($p = $start_page; $p <= $end_page; $p++) {
+                                    $active = ($p == $page) ? 'active' : '';
                                     echo '<li class="page-item ' . $active . '">';
-                                    echo '<a class="page-link" href="?page=' . $i . '&size=' . $records_per_page . $search_params . '">' . $i . '</a>';
+                                    echo '<a class="page-link" href="?page=' . $p . '&size=' . $records_per_page . $filter_params . '">' . $p . '</a>';
                                     echo '</li>';
                                 }
                                 
@@ -231,14 +317,14 @@ $total_pages = ceil($total_records / $records_per_page);
                                     if ($end_page < $total_pages - 1) {
                                         echo '<li class="page-item disabled"><span class="page-link">...</span></li>';
                                     }
-                                    echo '<li class="page-item"><a class="page-link" href="?page=' . $total_pages . '&size=' . $records_per_page . $search_params . '">' . $total_pages . '</a></li>';
+                                    echo '<li class="page-item"><a class="page-link" href="?page=' . $total_pages . '&size=' . $records_per_page . $filter_params . '">' . $total_pages . '</a></li>';
                                 }
                                 ?>
                                 
                                 <!-- Next Button -->
                                 <?php if ($page < $total_pages) { ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page + 1; ?>&size=<?php echo $records_per_page; ?><?php echo $search_params; ?>">
+                                    <a class="page-link" href="?page=<?php echo $page + 1; ?>&size=<?php echo $records_per_page; ?><?php echo $filter_params; ?>">
                                         Next
                                     </a>
                                 </li>
@@ -259,10 +345,6 @@ $total_pages = ceil($total_records / $records_per_page);
         </div>
     </div>
 </div>
-
-<script>
-console.log('Venue Management with Pagination loaded');
-</script>
 
 <?php include 'include/footer.php';?>
 
