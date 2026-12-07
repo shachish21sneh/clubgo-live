@@ -11,11 +11,11 @@ if ($uid <= 0) {
 }
 
 $today = date("Y-m-d");
-$query = "SELECT e.id AS event_id, e.title AS event_title, COALESCE(NULLIF(e.cover_img, ''), e.img) AS event_img, e.sdate, e.address 
+$query = "SELECT e.id AS event_id, e.priority, e.title AS event_title, COALESCE(NULLIF(e.cover_img, ''), e.img) AS event_img, e.sdate, e.address 
           FROM tbl_fav f 
           JOIN tbl_event e ON f.eid = e.id 
           WHERE f.uid = $uid AND e.status = 1 AND e.sdate >= '$today'
-          ORDER BY e.sdate ASC, f.id DESC";
+          ORDER BY CASE WHEN e.priority > 0 THEN 0 ELSE 1 END ASC, e.priority ASC, e.updated_at DESC, e.sdate ASC, f.id DESC";
 
 $result = $event->query($query);
 $v = [];
@@ -24,6 +24,7 @@ if ($result && $result->num_rows > 0) {
         $date = date_create($ev['sdate']);
         $v[] = [
             'event_id'      => (string)$ev['event_id'],
+            'priority'      => (int)($ev['priority'] ?? 0),
             'event_title'   => $ev['event_title'],
             'event_img'     => $ev['event_img'],
             'event_sdate'   => $date ? date_format($date, "d F") : '',

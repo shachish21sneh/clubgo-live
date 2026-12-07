@@ -93,7 +93,7 @@ if ($isFree) {
     $sql .= " AND payment_type = 'F'";
 }
 
-$sql .= " ORDER BY sdate ASC, id DESC LIMIT 50";
+$sql .= " ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50";
 
 $eventsResult = $event->query($sql);
 $eventsList = [];

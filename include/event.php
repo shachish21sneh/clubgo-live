@@ -117,6 +117,23 @@ if (isset($_POST['type'])) {
 		} else {
 			$returnArr = array("ResponseCode" => "200", "Result" => "false", "title" => "Option Not There!!", "message" => "Error!!", "action" => "dashboard.php");
 		}
+	} else if ($_POST['type'] == 'update_event_priority') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized!", "message" => "Please sign in as admin.", "action" => "admin.php");
+		} else {
+			$id = (int)($_POST['id'] ?? 0);
+			$priority = (int)($_POST['priority'] ?? 0);
+			if ($id <= 0 || $priority <= 0) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Priority!", "message" => "Please enter a priority number of 1 or higher.", "action" => "list_events.php");
+			} else {
+				$ok = $event->query("UPDATE tbl_event SET priority = $priority, updated_at = NOW() WHERE id = $id");
+				if ($ok) {
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Priority Updated!", "message" => "Event #$id priority set to #$priority.", "action" => "list_events.php");
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Update Failed!", "message" => "Could not update priority.", "action" => "list_events.php");
+				}
+			}
+		}
 	} else if ($_POST['type'] == 'event_delete') {
 		$id = (int)$_POST['id'];
 		$table = "tbl_event";
@@ -619,9 +636,12 @@ if (isset($_POST['type'])) {
 		$table = "tbl_event";
 		$event_status = ($sdate >= date('Y-m-d')) ? 'Pending' : 'Completed';
 		$evSlug = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), 0, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
+		$priority = (isset($_POST['priority']) && (int)$_POST['priority'] > 0)
+			? (int)$_POST['priority']
+			: ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_event")->fetch_row()[0]);
 
-		$field_values = array("cid", "title", "slug", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition");
-		$data_values = array("$cid", "$title", "$evSlug", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms);
+		$field_values = array("cid", "title", "slug", "priority", "img", "cover_img", "sdate", "stime", "etime", "address", "status", "event_status", "description", "disclaimer", "latitude", "longtitude", "place_name", "dress_img", "floor_img", "payment_type", "non_booking", "user_number", "user_link", "similer_event", "loc_id", "edate", "menu_description", "headline_json", "term_and_condition");
+		$data_values = array("$cid", "$title", "$evSlug", "$priority", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms);
 
 		$h = new Eventmania();
 		$check = $h->eventinsertdata($field_values, $data_values, $table);
@@ -730,7 +750,10 @@ if (isset($_POST['type'])) {
 			}
 		}
 
-		// Update SEO slug + database
+		// Update SEO slug, priority + database
+		if (isset($_POST['priority']) && (int)$_POST['priority'] > 0) {
+			$field['priority'] = (int)$_POST['priority'];
+		}
 		$field['slug'] = cg_unique_slug($event, 'tbl_event', 'id', stripslashes((string)$title), (int)$id, !empty($sdate) ? date('d-M', strtotime($sdate)) : '');
 		$table = "tbl_event";
 		$where = "where id=" . $id;

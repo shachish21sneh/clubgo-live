@@ -19,9 +19,9 @@ require_once 'includes/header.php';
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
 $today = date('Y-m-d');
 
-// 1. Fetch Featured Events for Hero Carousel (Current & Future only)
+// 1. Fetch Featured Events for Hero Carousel (Current & Future only, sorted by priority ASC)
 $heroEvents = [];
-$heroQuery = $event->query("SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (cover_img != '' OR img != '') ORDER BY sdate ASC, id DESC LIMIT 5");
+$heroQuery = $event->query("SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (cover_img != '' OR img != '') ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 5");
 if ($heroQuery) {
     while ($ev = $heroQuery->fetch_assoc()) {
         $heroEvents[] = $ev;
@@ -43,7 +43,7 @@ $eventSql = "SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today'";
 if ($selectedCatId > 0) {
     $eventSql .= " AND FIND_IN_SET('$selectedCatId', cid)";
 }
-$eventSql .= " ORDER BY sdate ASC, id DESC LIMIT 12";
+$eventSql .= " ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12";
 $eventsResult = $event->query($eventSql);
 $upcomingEvents = [];
 

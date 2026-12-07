@@ -27,6 +27,8 @@ ALTER TABLE `tbl_fav` ADD INDEX `idx_fav_uid_eid` (`uid`, `eid`);
 ALTER TABLE `tbl_fav_venue` ADD INDEX `idx_fav_venue_uid_vid` (`uid`, `vid`);
 
 -- tbl_event
+ALTER TABLE `tbl_event` ADD COLUMN `priority` INT NOT NULL DEFAULT 0 AFTER `id`;
+ALTER TABLE `tbl_event` ADD INDEX `idx_event_priority` (`status`, `priority`, `sdate`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_status_sdate` (`status`, `sdate`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_status_id` (`status`, `id`);
 ALTER TABLE `tbl_event` ADD INDEX `idx_event_loc_id` (`loc_id`, `status`);

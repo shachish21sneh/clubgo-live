@@ -38,6 +38,9 @@ $priceStatusVal = $isEdit ? (string)($data['payment_type'] ?? 'F') : 'F';
 $nonBookingVal = $isEdit ? strtoupper(trim((string)($data['non_booking'] ?? 'FALSE'))) : 'FALSE';
 $isNonBookingYes = ($nonBookingVal === 'TRUE');
 $statusVal = $isEdit ? (int)($data['status'] ?? 1) : 1;
+$priorityVal = $isEdit
+    ? max(1, (int)($data['priority'] ?? 1))
+    : ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_event")->fetch_row()[0]);
 ?>
 <div class="content-body">
     <div class="container-fluid">
@@ -73,7 +76,7 @@ $statusVal = $isEdit ? (int)($data['status'] ?? 1) : 1;
                                     <span>Basic Information</span>
                                 </div>
                                 <div class="row g-3">
-                                    <div class="col-md-6">
+                                    <div class="col-md-5">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Event Name <span class="text-danger">*</span></label>
                                             <input type="text" class="form-control" name="title"
@@ -81,7 +84,14 @@ $statusVal = $isEdit ? (int)($data['status'] ?? 1) : 1;
                                                 placeholder="e.g. Friday Bollywood Night" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-2">
+                                        <div class="form-group mb-3">
+                                            <label class="form-label">Priority <span class="text-danger">*</span></label>
+                                            <input type="number" min="1" class="form-control" name="priority"
+                                                value="<?php echo $priorityVal; ?>" placeholder="1" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Publish Status <span class="text-danger">*</span></label>
                                             <select name="status" class="form-control" required>

@@ -7,10 +7,10 @@ $uid = isset($data['uid']) ? (int)$data['uid'] : 0;
 
 $today = date("Y-m-d");
 
-$eventlist = $event->query("SELECT id, title, img, cover_img, sdate, address 
+$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address 
                             FROM tbl_event 
                             WHERE status = 1 AND sdate >= '$today'
-                            ORDER BY sdate ASC, id DESC LIMIT 50");
+                            ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
 
 $v = [];
 if ($eventlist && $eventlist->num_rows > 0) {
@@ -77,6 +77,7 @@ if ($eventlist && $eventlist->num_rows > 0) {
         $date = date_create($ev['sdate']);
         $v[] = [
             'event_id'          => (string)$eid,
+            'priority'          => (int)($ev['priority'] ?? 0),
             'event_title'       => $ev['title'],
             'event_img'         => $ev['cover_img'] ?: $ev['img'],
             'event_sdate'       => $date ? date_format($date, "d F") : '',

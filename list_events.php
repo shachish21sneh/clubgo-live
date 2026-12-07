@@ -48,12 +48,12 @@ if ($search === '') {
 $total_records = isset($total_row['total']) ? (int)$total_row['total'] : 0;
 $total_pages = ($total_records > 0) ? ceil($total_records / $records_per_page) : 0;
 
-// Main query: select ONLY columns rendered in table (avoids loading large HTML description/disclaimer blobs)
-$main_query = "SELECT tbl_event.id, tbl_event.title, tbl_event.sdate, tbl_event.stime, tbl_event.etime, tbl_event.status, tbl_event.event_status, {$venue_table}.loc_title as venue_name 
+// Main query: order by Priority ASC (1 at top, 2 second...) and select ONLY rendered columns
+$main_query = "SELECT tbl_event.id, tbl_event.priority, tbl_event.title, tbl_event.sdate, tbl_event.stime, tbl_event.etime, tbl_event.status, tbl_event.event_status, {$venue_table}.loc_title as venue_name 
                FROM tbl_event 
                LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id 
                $search_condition 
-               ORDER BY tbl_event.id DESC 
+               ORDER BY CASE WHEN tbl_event.priority > 0 THEN 0 ELSE 1 END ASC, tbl_event.priority ASC, tbl_event.updated_at DESC, tbl_event.id DESC 
                LIMIT " . (int)$records_per_page . " OFFSET " . (int)$offset;
 
 $city = $event->query($main_query);
@@ -154,6 +154,7 @@ $i = $offset;
                                     <tr>
                                         <th class="adm-col-tight">#</th>
                                         <th class="adm-col-tight">ID</th>
+                                        <th class="adm-col-tight">Priority</th>
                                         <th>Event</th>
                                         <th>Venue</th>
                                         <th class="adm-nowrap">Date</th>
@@ -176,6 +177,12 @@ $i = $offset;
                                     <tr>
                                         <td class="adm-col-tight"><?php echo $i; ?></td>
                                         <td class="adm-col-tight"><strong><?php echo (int)$row['id']; ?></strong></td>
+                                        <td class="adm-col-tight">
+                                            <div class="adm-priority-wrap">
+                                                <input type="number" min="1" class="adm-priority-input" value="<?php echo (int)($row['priority'] ?? 0); ?>" data-id="<?php echo (int)$row['id']; ?>" title="Enter priority number (1 = top)" aria-label="Priority for event <?php echo (int)$row['id']; ?>">
+                                                <button type="button" class="btn btn-primary btn-xs sharp adm-priority-save" data-id="<?php echo (int)$row['id']; ?>" title="Update Priority"><i class="fa fa-check"></i></button>
+                                            </div>
+                                        </td>
                                         <td class="adm-col-title">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['title']); ?>"><?php echo htmlspecialchars($row['title']); ?></div>
                                         </td>
@@ -216,7 +223,7 @@ $i = $offset;
                                         }
                                     } else {
                                         $no_results_message = !empty($search) ? 'No events found matching your search.' : 'No events found.';
-                                        echo '<tr><td colspan="9" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
+                                        echo '<tr><td colspan="10" class="text-center py-4">' . htmlspecialchars($no_results_message) . '</td></tr>';
                                     }
                                     ?>
                                 </tbody>

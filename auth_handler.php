@@ -269,7 +269,7 @@ if ($action === 'search_suggest') {
         
         // Search Events (Current & Future only)
         $today = date('Y-m-d');
-        $events = $event->query("SELECT id, title, slug, img, place_name, sdate FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (title LIKE '%$escaped%' OR place_name LIKE '%$escaped%') ORDER BY sdate ASC LIMIT 5");
+        $events = $event->query("SELECT id, priority, title, slug, img, place_name, sdate FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (title LIKE '%$escaped%' OR place_name LIKE '%$escaped%') ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 5");
         while ($ev = $events->fetch_assoc()) {
             $date = date_create($ev['sdate']);
             $results[] = [

@@ -120,7 +120,7 @@ $row['similarvenue'] = $similarVenues;
 // 4. Hosted Events at Venue (Current & Future only)
 $se = [];
 $today = date("Y-m-d");
-$evResult = $event->query("SELECT id, title, img, sdate, stime, address, payment_type, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND sdate >= '$today' ORDER BY sdate ASC LIMIT 10");
+$evResult = $event->query("SELECT id, priority, title, img, sdate, stime, address, payment_type, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND sdate >= '$today' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
 if ($evResult && $evResult->num_rows > 0) {
     // User bookmarks
     $userBookmarks = [];
@@ -148,6 +148,7 @@ if ($evResult && $evResult->num_rows > 0) {
 
         $se[] = [
             'event_id'          => (string)$eid,
+            'priority'          => (int)($rownew['priority'] ?? 0),
             'event_title'       => $rownew['title'],
             'event_img'         => $rownew['img'],
             'event_sdate'       => date("d M", strtotime($rownew['sdate'])),

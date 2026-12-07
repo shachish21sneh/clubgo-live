@@ -160,6 +160,55 @@
         return false;
     });
 
+    // 4b. Inline Event Priority Update (.adm-priority-save & Enter in .adm-priority-input)
+    function saveEventPriority($wrap) {
+        var $input = $wrap.find('.adm-priority-input');
+        var $btn = $wrap.find('.adm-priority-save');
+        var id = $input.attr('data-id');
+        var val = parseInt($input.val(), 10);
+        if (!val || val < 1) {
+            window.notifyAdmin('error', 'Invalid Priority', 'Priority must be 1 or higher.');
+            $input.focus();
+            return;
+        }
+        if ($btn.data('busy')) return;
+        $btn.data('busy', true).prop('disabled', true);
+
+        $.ajax({
+            type: 'POST',
+            url: 'include/event.php',
+            data: { type: 'update_event_priority', id: id, priority: val },
+            success: function (data) {
+                var res = parseJsonSafe(data);
+                if (res && res.Result === 'true') {
+                    window.notifyAdmin('success', res.title || 'Priority Updated', res.message || '');
+                    setTimeout(function () {
+                        window.location.reload();
+                    }, 550);
+                } else {
+                    $btn.data('busy', false).prop('disabled', false);
+                    window.notifyAdmin('error', (res && res.title) || 'Error', (res && res.message) || 'Could not update priority.');
+                }
+            },
+            error: function (xhr) {
+                $btn.data('busy', false).prop('disabled', false);
+                window.notifyAdmin('error', 'Request Failed (' + xhr.status + ')', 'Could not save priority.');
+            }
+        });
+    }
+
+    $(document).on('click', '.adm-priority-save', function (e) {
+        e.preventDefault();
+        saveEventPriority($(this).closest('.adm-priority-wrap'));
+    });
+
+    $(document).on('keydown', '.adm-priority-input', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveEventPriority($(this).closest('.adm-priority-wrap'));
+        }
+    });
+
     // 5. Global POST Form Handler (WAF-safe base64 payload + multipart files + Summernote sync)
     $(document).on('submit', 'form', function (e) {
         var method = ($(this).attr('method') || '').toLowerCase();

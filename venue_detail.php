@@ -141,7 +141,7 @@ if ($catResAll) while ($cr = $catResAll->fetch_assoc()) $catMap[(int)$cr['id']] 
 $venueEvents = [];
 $today = date('Y-m-d');
 $escTitle = $event->real_escape_string($venue['loc_title']);
-$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (loc_id=$vid OR place_name LIKE '%$escTitle%') ORDER BY sdate ASC LIMIT 10");
+$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (loc_id=$vid OR place_name LIKE '%$escTitle%') ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
 $userEventBookmarks = [];
 if ($currentUid > 0) {
     $efRes = $event->query("SELECT eid FROM tbl_fav WHERE uid=$currentUid");

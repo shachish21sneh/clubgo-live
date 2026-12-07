@@ -173,7 +173,7 @@ if (!empty($ev['similer_event'])) {
     $simIds = array_filter(array_map('intval', explode(',', $ev['similer_event'])));
     if (!empty($simIds)) {
         $simStr = implode(',', $simIds);
-        $simRes = $event->query("SELECT id, title, img, cover_img, sdate, stime, place_name, address, payment_type, non_booking FROM tbl_event WHERE id IN ($simStr) AND status=1 AND sdate >= '$today' ORDER BY sdate ASC LIMIT 3");
+        $simRes = $event->query("SELECT id, title, slug, priority, img, cover_img, sdate, stime, place_name, address, payment_type, non_booking FROM tbl_event WHERE id IN ($simStr) AND status=1 AND sdate >= '$today' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 3");
         if ($simRes) {
             while ($sRow = $simRes->fetch_assoc()) {
                 $similarEvents[] = $sRow;

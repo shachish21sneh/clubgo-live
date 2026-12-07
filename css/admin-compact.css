@@ -432,6 +432,7 @@ a.adm-icon-badge:hover {
 
 .dataTables_wrapper .dataTables_length select,
 .dataTables_length .form-select {
+  min-width: 68px !important;
   height: 34px !important;
   padding: 4px 28px 4px 10px !important;
   font-size: 13px !important;
@@ -1093,5 +1094,39 @@ footer .copyright {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Inline Event Priority Control in list_events.php */
+.adm-priority-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.adm-priority-input {
+  width: 56px;
+  height: 28px;
+  padding: 2px 5px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.adm-priority-input:focus {
+  background: #ffffff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+}
+
+.adm-priority-input::-webkit-inner-spin-button,
+.adm-priority-input::-webkit-outer-spin-button {
+  opacity: 0.7;
 }
 
