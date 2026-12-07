@@ -742,3 +742,356 @@ footer .copyright {
   padding: 6px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
+
+/* ==========================================================================
+   8. Global Professional Add / Edit Form Styling (All add_*.php & edit pages)
+   ========================================================================== */
+.card-body form label,
+.card-body .form-label {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  margin-bottom: 6px !important;
+  display: inline-block;
+}
+
+.card-body form .form-control,
+.card-body form select.form-control,
+.card-body form .form-select {
+  min-height: 40px !important;
+  height: auto;
+  padding: 8px 12px !important;
+  font-size: 13.5px !important;
+  color: #0f172a !important;
+  background-color: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.card-body form input.form-control,
+.card-body form select.form-control,
+.card-body form .form-select {
+  height: 40px !important;
+}
+
+.card-body form textarea.form-control {
+  min-height: 84px !important;
+  line-height: 1.5 !important;
+}
+
+.card-body form .form-control:focus,
+.card-body form select.form-control:focus,
+.card-body form .form-select:focus {
+  background-color: #ffffff !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12) !important;
+  outline: none !important;
+}
+
+/* Match Select2 & Multi-Check Dropdown Buttons to exact 40px Input Styling */
+.select2-container {
+  width: 100% !important;
+}
+
+.select2-container--default .select2-selection--single {
+  height: 40px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  background-color: #f8fafc !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+  line-height: 38px !important;
+  padding-left: 12px !important;
+  padding-right: 28px !important;
+  font-size: 13.5px !important;
+  color: #0f172a !important;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+  height: 38px !important;
+  right: 6px !important;
+}
+
+.card-body form .dropdown > .dropdown-toggle {
+  height: 40px !important;
+  padding: 0 12px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: #0f172a !important;
+  background-color: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  text-align: left !important;
+  box-shadow: none !important;
+}
+
+.card-body form .dropdown > .dropdown-toggle:hover,
+.card-body form .dropdown > .dropdown-toggle:focus {
+  background-color: #ffffff !important;
+  border-color: #4f46e5 !important;
+  color: #0f172a !important;
+}
+
+.card-body form .dropdown-menu {
+  width: 100% !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12) !important;
+  padding: 8px !important;
+}
+
+.card-body form .dropdown-menu .dropdown-item {
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: normal;
+  margin-bottom: 0 !important;
+}
+
+.card-body form .dropdown-menu .dropdown-item:hover {
+  background: #f1f5ff;
+  color: #0f172a;
+}
+
+.card-body form .dropdown-menu input[type="checkbox"] {
+  accent-color: #4f46e5;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* Styled Native File Inputs across ALL Add / Edit Forms */
+.card-body form input[type="file"] {
+  display: block;
+  width: 100%;
+  font-size: 12.5px;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.card-body form input[type="file"]:hover {
+  border-color: #4f46e5;
+  background: #f1f5ff;
+}
+
+.card-body form input[type="file"]::file-selector-button {
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 11px;
+  margin-right: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Clean Form Section Blocks */
+.adm-form-section {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 16px 18px 6px;
+  margin-bottom: 16px;
+}
+
+.adm-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.adm-section-head i {
+  color: #4f46e5;
+  font-size: 14px;
+}
+
+/* Media Upload Preview Box */
+.adm-upload-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-upload-preview {
+  width: 100%;
+  height: 96px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adm-upload-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+
+.adm-upload-empty {
+  font-size: 11.5px;
+  color: #94a3b8;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Clean Pill Radio Group (Price & Non-Booking) */
+.adm-radio-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-radio-pill {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  margin-bottom: 0 !important;
+  transition: all 0.14s ease;
+}
+
+.adm-radio-pill:has(input:checked) {
+  border-color: #4f46e5;
+  background: #eef2ff;
+  color: #4f46e5 !important;
+}
+
+.adm-radio-pill input[type="radio"] {
+  accent-color: #4f46e5;
+  margin: 0;
+}
+
+/* Polished Summernote Rich Editor */
+.note-editor.note-frame {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+.note-editor.note-frame .note-toolbar {
+  background-color: #f1f5f9 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 6px 10px !important;
+}
+
+.note-editor.note-frame .note-btn {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  padding: 4px 9px !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+}
+
+.note-editor.note-frame .note-btn:hover,
+.note-editor.note-frame .note-btn.active {
+  background: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+.note-editor.note-frame .note-editing-area .note-editable {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 13.5px !important;
+  padding: 12px !important;
+}
+
+/* Compact Headline Cards */
+.adm-headline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+}
+
+.adm-headline-chip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.adm-headline-chip h6 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.adm-headline-chip p {
+  font-size: 12px;
+  color: #475569;
+  margin-bottom: 0;
+  line-height: 1.4;
+}
+
+/* Sticky Form Submit Footer */
+.adm-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.adm-form-footer .btn {
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 8px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+

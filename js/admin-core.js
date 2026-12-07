@@ -295,11 +295,17 @@
                 '<a href="' + addMap[pageFile][0] + '" class="btn btn-primary btn-sm adm-add-btn">' +
                 '<i class="fa fa-plus"></i> ' + addMap[pageFile][1] + '</a>'
             );
+        } else if (pageFile.indexOf('add_') === 0 && $('.form-head').length && !$('.adm-add-btn').length) {
+            var listFile = pageFile.replace(/^add_/, 'list_');
+            $('.form-head').append(
+                '<a href="' + listFile + '" class="btn btn-outline-secondary btn-sm adm-add-btn">' +
+                '<i class="fa fa-arrow-left"></i> Back to List</a>'
+            );
         }
 
-        // 8. Click-to-zoom lightbox for compact 44x44 table thumbnails
+        // 8. Click-to-zoom lightbox for compact table & upload preview thumbnails
         var $lb = $('<div id="admImgLightbox"><img src="" alt="Preview"></div>').appendTo('body');
-        $(document).on('click', 'table tbody td img:not(.rounded-circle)', function () {
+        $(document).on('click', 'table tbody td img:not(.rounded-circle), .adm-upload-preview img', function () {
             var src = $(this).attr('src');
             if (src) {
                 $lb.find('img').attr('src', src);

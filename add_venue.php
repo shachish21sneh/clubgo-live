@@ -49,16 +49,10 @@ include 'include/sidebar.php';
 
                                 <!-- Row 2 -->
                                 <div class="row">
-                                    <!-- <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Location Open Close</label>
-                                            <textarea class="form-control" rows="3" name="loc_open_close" required><?= htmlspecialchars($venue['loc_open_close']); ?></textarea>
-                                        </div>
-                                    </div> -->
-                                    <div class="col-md-6">
+                                    <div class="col-md-12">
                                         <div class="form-group mb-3">
                                             <label>Location Customer Headlines</label>
-                                            <textarea class="form-control" rows="3" name="loc_cus_headline"><?= htmlspecialchars($venue['loc_customer_headlines']); ?></textarea>
+                                            <textarea class="form-control" rows="2" name="loc_cus_headline"><?= htmlspecialchars($venue['loc_customer_headlines']); ?></textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -372,16 +366,10 @@ include 'include/sidebar.php';
 
                         <!-- Row 2 -->
                         <div class="row">
-                            <!-- <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Location Open Close</label>
-                                    <textarea class="form-control" rows="3" name="loc_open_close" required></textarea>
-                                </div>
-                            </div> -->
-                            <div class="col-md-6">
+                            <div class="col-md-12">
                                 <div class="form-group mb-3">
                                     <label>Location Customer Headlines</label>
-                                    <textarea class="form-control" rows="3" name="loc_cus_headline" required></textarea>
+                                    <textarea class="form-control" rows="2" name="loc_cus_headline" required></textarea>
                                 </div>
                             </div>
                         </div>

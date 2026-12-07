@@ -48,30 +48,36 @@ include 'include/sidebar.php';
                                     </div>
                                 </div>
 
-                                <div class="form-group mb-3">
-                                    <label>Select Event</label>
-                                    <select name="eid" class="form-control select2-single" required>
-                                        <option value="" disabled selected>Select Event</option>
-                                        <?php
-                                        $cat = $event->query("SELECT id, title FROM tbl_event ORDER BY id DESC");
-                                        while ($row = $cat->fetch_assoc()) {
-                                            ?>
-                                            <option value="<?php echo $row['id']; ?>" <?php if ($data['eid'] == $row['id']) {
-                                                   echo 'selected';
-                                               } ?>>
-                                                <?php echo $row['title']; ?>
-                                            </option>
-                                            <?php
-                                        }
-                                        ?>
-                                    </select>
-                                </div>
-                                <div class="form-group mb-3">
-                                    <label>Select Entry Type</label>
-                                    <select id="entryType" name="entrytype" class="form-control select2-single" required>
-                                        <option value="single" <?php echo ($data['entry_type'] ?? '') == 'single' ? 'selected' : ''; ?>>Single</option>
-                                        <option value="couple" <?php echo ($data['entry_type'] ?? '') == 'couple' ? 'selected' : ''; ?>>Couple</option>
-                                    </select>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label>Select Event</label>
+                                            <select name="eid" class="form-control select2-single" required>
+                                                <option value="" disabled selected>Select Event</option>
+                                                <?php
+                                                $cat = $event->query("SELECT id, title FROM tbl_event ORDER BY id DESC");
+                                                while ($row = $cat->fetch_assoc()) {
+                                                    ?>
+                                                    <option value="<?php echo $row['id']; ?>" <?php if ($data['eid'] == $row['id']) {
+                                                           echo 'selected';
+                                                       } ?>>
+                                                        <?php echo htmlspecialchars($row['title']); ?>
+                                                    </option>
+                                                    <?php
+                                                }
+                                                ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label>Select Entry Type</label>
+                                            <select id="entryType" name="entrytype" class="form-control select2-single" required>
+                                                <option value="single" <?php echo ($data['entry_type'] ?? '') == 'single' ? 'selected' : ''; ?>>Single</option>
+                                                <option value="couple" <?php echo ($data['entry_type'] ?? '') == 'couple' ? 'selected' : ''; ?>>Couple</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div id="ticketDetailsSingle">
@@ -326,40 +332,40 @@ include 'include/sidebar.php';
 
                             
 
-<!--- --!---->
-                                            <div class="form-group mb-3">
-											<label>Select Event</label>
-											<div class="dropdown">
-												<button class="btn btn-outline-primary dropdown-toggle w-100" type="button"
-													data-bs-toggle="dropdown">
-													Select Event
-												</button>
-												<ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
-													<?php
-													$cat = $event->query("SELECT id, title FROM `tbl_event` ORDER BY id DESC");
-													while ($row = $cat->fetch_assoc()) { ?>
-														<li>
-															<label class="dropdown-item">
-																<input type="checkbox" name="eid[]"
-																	value="<?= $row['id']; ?>">
-																<?= htmlspecialchars($row['title']); ?>
-															</label>
-														</li>
-													<?php } ?>
-												</ul>
-											</div>
-										</div>
-<!---- ---->
-
-
-
-
-                                <div class="form-group mb-3">
-                                    <label>Select Entry type</label>
-                                    <select id="entryType" name="entrytype" class="form-control select2-single" required>
-                                        <option value="single" selected>Single</option>
-                                        <option value="couple">Couple</option>
-                                    </select>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label>Select Event</label>
+                                            <div class="dropdown" data-bs-auto-close="outside">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button"
+                                                    data-bs-toggle="dropdown">
+                                                    Select Event
+                                                </button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                                    <?php
+                                                    $cat = $event->query("SELECT id, title FROM `tbl_event` ORDER BY id DESC");
+                                                    while ($row = $cat->fetch_assoc()) { ?>
+                                                        <li>
+                                                            <label class="dropdown-item">
+                                                                <input type="checkbox" name="eid[]"
+                                                                    value="<?= $row['id']; ?>">
+                                                                <?= htmlspecialchars($row['title']); ?>
+                                                            </label>
+                                                        </li>
+                                                    <?php } ?>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label>Select Entry Type</label>
+                                            <select id="entryType" name="entrytype" class="form-control select2-single" required>
+                                                <option value="single" selected>Single</option>
+                                                <option value="couple">Couple</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div id="ticketDetailsSingle">
