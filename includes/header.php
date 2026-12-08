@@ -51,7 +51,7 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <base href="<?php echo htmlspecialchars(cg_base_path()); ?>">
     <title><?php echo htmlspecialchars($_metaTitle); ?></title>
     <meta name="description" content="<?php echo htmlspecialchars($_metaDesc); ?>">
@@ -119,6 +119,11 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                 </nav>
 
                 <?php if ($loggedInUser): ?>
+                    <!-- Mobile Search Toggle (< 768px) -->
+                    <button type="button" class="mobile-icon-btn mobile-search-toggle" id="mobileSearchToggle" aria-label="Search events and clubs">
+                        <svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </button>
+
                     <!-- Wallet Pill -->
                     <a href="wallet" class="wallet-badge-btn" title="Your ClubGo Wallet">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
@@ -129,7 +134,7 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <div class="user-dropdown">
                         <div class="user-profile-trigger">
                             <img src="<?php echo htmlspecialchars(get_image_url($loggedInUser['pro_pic'] ?? 'images/profile/pic1.jpg')); ?>" alt="<?php echo htmlspecialchars($loggedInUser['name']); ?>">
-                            <span style="font-weight:600; font-size:13px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            <span class="user-trigger-name" style="font-weight:600; font-size:13px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                                 <?php echo htmlspecialchars(explode(' ', $loggedInUser['name'])[0]); ?>
                             </span>
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -163,14 +168,90 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                         </div>
                     </div>
                 <?php else: ?>
-                    <button type="button" class="btn btn-primary btn-sm btn-pill" onclick="openModal('authModal')" id="loginTriggerBtn">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
-                        Sign In / Register
+                    <!-- Mobile Search Toggle (< 768px) -->
+                    <button type="button" class="mobile-icon-btn mobile-search-toggle" id="mobileSearchToggle" aria-label="Search events and clubs">
+                        <svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </button>
+
+                    <button type="button" class="btn btn-primary btn-sm btn-pill header-auth-btn" onclick="openModal('authModal')" id="loginTriggerBtn">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                        <span class="auth-label-full">Sign In / Register</span>
+                        <span class="auth-label-short">Sign In</span>
                     </button>
                 <?php endif; ?>
+
+                <!-- Mobile Navigation Drawer Trigger (< 992px) -->
+                <button type="button" class="mobile-icon-btn mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open menu">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Expandable Mobile Search Bar (< 768px) -->
+        <div class="mobile-search-bar" id="mobileSearchBar">
+            <div class="container">
+                <div class="mobile-search-field">
+                    <svg class="search-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="text" id="mobileSearchInput" placeholder="Search events, clubs, DJs, venues..." autocomplete="off">
+                    <button type="button" class="mobile-search-close" id="mobileSearchClose" aria-label="Close search">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                    <div class="search-suggestions" id="mobileSearchSuggestions"></div>
+                </div>
             </div>
         </div>
     </header>
+
+    <!-- Mobile Slide-Out Navigation Drawer -->
+    <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop"></div>
+    <aside class="mobile-nav-drawer" id="mobileNavDrawer" aria-label="Mobile navigation">
+        <div class="mobile-drawer-head">
+            <a href="./" class="brand-logo">
+                <img src="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/logo-red.svg')); ?>" alt="ClubGo">
+            </a>
+            <button type="button" class="modal-close-btn" id="mobileMenuClose" aria-label="Close menu">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="mobile-drawer-body">
+            <button type="button" class="mobile-drawer-city" onclick="closeMobileMenu(); openModal('cityModal');">
+                <svg width="18" height="18" fill="none" stroke="var(--primary)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>City: <strong><?php echo htmlspecialchars($selectedCityName); ?></strong></span>
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left:auto;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <div class="mobile-drawer-section-label">Explore</div>
+            <nav class="mobile-drawer-links">
+                <a href="./" class="mobile-drawer-link" data-nav="home">Home</a>
+                <a href="events" class="mobile-drawer-link" data-nav="events">Upcoming Events</a>
+                <a href="venues" class="mobile-drawer-link" data-nav="venues">Clubs &amp; Lounges</a>
+                <a href="offers" class="mobile-drawer-link" data-nav="offers">Free Guestlist &amp; Offers</a>
+                <a href="blog" class="mobile-drawer-link" data-nav="blog">Nightlife Blog</a>
+            </nav>
+
+            <div class="mobile-drawer-section-label">Your Account</div>
+            <nav class="mobile-drawer-links">
+                <?php if ($loggedInUser): ?>
+                    <a href="my-tickets" class="mobile-drawer-link" data-nav="tickets">My Bookings / Passes</a>
+                    <a href="saved" class="mobile-drawer-link" data-nav="saved">Saved Events &amp; Clubs</a>
+                    <a href="wallet" class="mobile-drawer-link">ClubGo Wallet (₹<?php echo number_format($loggedInUser['wallet'] ?? 0); ?>)</a>
+                    <a href="profile" class="mobile-drawer-link">Profile Settings</a>
+                    <a href="javascript:void(0);" onclick="fetch('auth_handler.php?action=logout').then(() => window.location.reload());" class="mobile-drawer-link text-danger">Sign Out</a>
+                <?php else: ?>
+                    <button type="button" class="btn btn-primary w-100 btn-pill" onclick="closeMobileMenu(); openModal('authModal');" style="margin-top:6px;">
+                        Sign In / Register with OTP
+                    </button>
+                <?php endif; ?>
+            </nav>
+
+            <div class="mobile-drawer-section-label">Support</div>
+            <nav class="mobile-drawer-links">
+                <a href="page/contact-us" class="mobile-drawer-link">Contact &amp; Support</a>
+                <a href="page/privacy-policy" class="mobile-drawer-link">Privacy Policy</a>
+                <a href="page/terms-and-conditions" class="mobile-drawer-link">Terms &amp; Conditions</a>
+            </nav>
+        </div>
+    </aside>
 
     <!-- City Selection Modal -->
     <div class="modal-backdrop" id="cityModal">

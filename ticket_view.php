@@ -143,11 +143,11 @@ $qrPayload = json_encode([
                     </div>
 
                     <!-- User Details Row (mirrors finalticket.dart lines 449-461) -->
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
                         <div style="font-weight:800; font-size:16px; color:var(--text-main);">
                             <?php echo htmlspecialchars($ticket['user_name'] ?: 'Guest'); ?>
                         </div>
-                        <div style="text-align:right; font-size:13px; color:var(--text-secondary); line-height:1.5;">
+                        <div style="text-align:right; font-size:13px; color:var(--text-secondary); line-height:1.5; word-break:break-word;">
                             <div><?php echo htmlspecialchars($ticket['user_mobile'] ?: ''); ?></div>
                             <div><?php echo htmlspecialchars($ticket['user_email'] ?: ''); ?></div>
                         </div>
@@ -185,7 +185,7 @@ $qrPayload = json_encode([
                     </div>
 
                     <!-- 2x2 Key Info Grid (mirrors finalticket.dart lines 540-556) -->
-                    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; margin-bottom:18px;">
+                    <div class="cg-ticket-info-grid">
                         <div>
                             <div style="font-size:12px; color:var(--text-muted); margin-bottom:2px;">Date</div>
                             <div style="font-size:15px; font-weight:700; color:var(--text-main);"><?php echo htmlspecialchars($formattedSelectDate); ?></div>

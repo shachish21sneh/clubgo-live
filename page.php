@@ -67,7 +67,7 @@ require_once 'includes/header.php';
                 <?php echo htmlspecialchars($cleanTitle); ?>
             </h1>
 
-            <div style="font-size:15px; color:var(--text-secondary); line-height:1.8;">
+            <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.8;">
                 <?php if (!empty($pageData['description'])): ?>
                     <?php echo $pageData['description']; ?>
                 <?php else: ?>

@@ -148,11 +148,11 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
         </div>
 
         <!-- Event Top Header Card (mirrors mobile app ticket.dart header) -->
-        <div class="detail-info-card" style="margin-bottom: 24px; padding: 22px 24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:240px;">
+        <div class="detail-info-card cg-book-head-card" style="margin-bottom: 24px;">
+            <div class="cg-book-head-row">
+                <div style="flex:1; min-width:0;">
                     <span class="section-tag" style="margin-bottom:4px; display:block;">Ticket Booking</span>
-                    <h1 style="font-size:24px; font-weight:800; margin-bottom:6px; line-height:1.3;"><?php echo htmlspecialchars($ev['title']); ?></h1>
+                    <h1 class="cg-detail-h1" style="margin-bottom:6px;"><?php echo htmlspecialchars($ev['title']); ?></h1>
                     <?php if (!empty($catTitles)): ?>
                     <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                         <?php foreach ($catTitles as $ct): ?>
@@ -407,8 +407,8 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
         <div class="modal-body">
             <!-- Manual Coupon Entry -->
             <div style="display:flex; gap:8px; margin-bottom:14px;">
-                <input type="text" id="manualCouponInput" class="form-control" placeholder="Enter voucher code" style="text-transform:uppercase;">
-                <button type="button" class="btn btn-primary" onclick="applyManualCoupon()">Apply</button>
+                <input type="text" id="manualCouponInput" class="form-control" placeholder="Enter voucher code" style="text-transform:uppercase; min-width:0; flex:1;">
+                <button type="button" class="btn btn-primary" style="flex-shrink:0;" onclick="applyManualCoupon()">Apply</button>
             </div>
             <div id="manualCouponMsg" style="font-size:12px; margin-bottom:16px;"></div>
 
@@ -425,7 +425,7 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                         <?php if (!empty($cp['c_desc'])): ?>
                             <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"><?php echo htmlspecialchars($cp['c_desc']); ?></p>
                         <?php endif; ?>
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                             <span style="font-size:11px; color:var(--text-muted);">Min order: <?php echo htmlspecialchars($currency . number_format($cp['min_amt'])); ?> • Valid till <?php echo htmlspecialchars($cp['cdate']); ?></span>
                             <button type="button" class="btn btn-sm btn-outline cg-coupon-apply-btn"
                                 data-cid="<?php echo $cp['id']; ?>"
@@ -476,9 +476,9 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                     <span style="font-weight:700; font-size:13px;">Primary Guest Details</span>
                     <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('bookingSummaryModal'); openModal('authModal');">Sign In / OTP</button>
                 </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-                    <input type="text" id="summaryGuestName" class="form-control" style="height:40px; background:var(--surface);" placeholder="Full Name *" required>
-                    <input type="tel" id="summaryGuestMobile" class="form-control" style="height:40px; background:var(--surface);" placeholder="10-digit Mobile *" maxlength="10" required>
+                <div class="cg-guest-form-grid">
+                    <input type="text" id="summaryGuestName" class="form-control" style="height:42px; background:var(--surface);" placeholder="Full Name *" required>
+                    <input type="tel" id="summaryGuestMobile" class="form-control" style="height:42px; background:var(--surface);" placeholder="10-digit Mobile *" maxlength="10" required>
                 </div>
                 <input type="email" id="summaryGuestEmail" class="form-control" style="height:40px; background:var(--surface);" placeholder="Email Address (optional)">
             </div>

@@ -41,7 +41,7 @@ if (isset($event) && $event instanceof mysqli) {
                 <!-- Brand Summary -->
                 <div class="footer-brand">
                     <a href="./" class="brand-logo" style="color:#fff;">
-                        <img src="<?php echo htmlspecialchars($set['weblogo'] ?? 'images/website/logo-red.svg'); ?>" alt="ClubGo" style="max-height:36px; filter:brightness(0) invert(1);">
+                        <img src="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/logo-red.svg')); ?>" alt="ClubGo" style="max-height:36px; filter:brightness(0) invert(1);">
                     </a>
                     <p>India's premier party and nightlife booking platform. Instant table reservations, free club guestlists, DJ concerts, and nightlife passes in top venues.</p>
                     <div style="margin-top:18px; display:flex; gap:12px;">
@@ -99,7 +99,7 @@ if (isset($event) && $event instanceof mysqli) {
             <!-- Footer Bottom -->
             <div class="footer-bottom">
                 <div>© <?php echo date('Y'); ?> <?php echo htmlspecialchars($set['webname'] ?? 'ClubGo'); ?>. All rights reserved.</div>
-                <div style="display:flex; gap:16px;">
+                <div style="display:flex; gap:14px; flex-wrap:wrap; justify-content:center;">
                     <a href="page/privacy-policy" class="footer-link">Privacy</a>
                     <span>•</span>
                     <a href="page/terms-and-conditions" class="footer-link">Terms</a>

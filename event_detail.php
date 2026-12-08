@@ -244,17 +244,17 @@ if (!empty($ev['similer_event'])) {
 
                 <!-- Gallery Thumbnails if available -->
                 <?php if (count($galleryImages) > 1): ?>
-                <div style="display:flex; gap:12px; overflow-x:auto; padding-bottom:6px;">
+                <div class="cg-thumb-strip">
                     <?php foreach ($galleryImages as $gImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($gImg)); ?>" alt="Gallery photo" style="width:84px; height:60px; object-fit:cover; border-radius:var(--radius-sm); cursor:pointer; border:2px solid transparent;" onclick="document.getElementById('mainDetailImg').src = this.src;">
+                    <img src="<?php echo htmlspecialchars(get_image_url($gImg)); ?>" alt="Gallery photo" class="cg-thumb-item" onclick="document.getElementById('mainDetailImg').src = this.src;">
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
 
                 <!-- Event Primary Info Card -->
                 <div class="detail-info-card">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:12px;">
-                        <div>
+                    <div class="cg-detail-title-row">
+                        <div style="min-width:0; flex:1;">
                             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                                 <?php foreach ($catTitles as $cTitle): ?>
                                     <span class="badge badge-primary"><?php echo htmlspecialchars($cTitle); ?></span>
@@ -266,7 +266,7 @@ if (!empty($ev['similer_event'])) {
                                     <span class="badge badge-accent"><?php echo $totalGoing; ?>+ Going</span>
                                 <?php endif; ?>
                             </div>
-                            <h1 style="font-size:26px; font-weight:800; line-height:1.3;"><?php echo htmlspecialchars($ev['title']); ?></h1>
+                            <h1 class="cg-detail-h1"><?php echo htmlspecialchars($ev['title']); ?></h1>
                         </div>
 
                         <!-- Bookmark Button -->
@@ -365,7 +365,7 @@ if (!empty($ev['similer_event'])) {
 
                     <!-- Tab: About Event -->
                     <div class="tab-content active" id="tabAbout">
-                        <div style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
+                        <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
                             <?php echo !empty($ev['description']) ? $ev['description'] : 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.'; ?>
                         </div>
                     </div>
@@ -413,7 +413,7 @@ if (!empty($ev['similer_event'])) {
                     <!-- Tab: Terms & Guidelines -->
                     <div class="tab-content" id="tabTerms">
                         <h4 style="margin-bottom:12px;">Entry Policy & Terms</h4>
-                        <div style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                        <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
                             <?php if (!empty($ev['term_and_condition'])): ?>
                                 <?php echo $ev['term_and_condition']; ?>
                             <?php else: ?>
@@ -438,7 +438,7 @@ if (!empty($ev['similer_event'])) {
                 <?php if (!empty($similarEvents)): ?>
                 <div>
                     <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Similar Events</h3>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
+                    <div class="cg-similar-grid">
                         <?php foreach ($similarEvents as $sim): 
                             $simDate = date_create($sim['sdate']);
                         ?>
@@ -468,14 +468,14 @@ if (!empty($ev['similer_event'])) {
                 <div class="booking-sidebar">
                     <?php if ($isNonBooking): ?>
                         <!-- RSVP Mode -->
-                        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-                            <div>
+                        <div class="cg-sidebar-price-row">
+                            <div style="min-width:0;">
                                 <span class="price-label">Booking Mode</span>
                                 <div class="price-amount" style="font-size:22px; color:var(--primary);">
                                     <?php echo ($ev['payment_type'] === 'F') ? '<span style="color:var(--success);">Free RSVP / Guestlist</span>' : 'Direct RSVP'; ?>
                                 </div>
                             </div>
-                            <span class="badge badge-primary">RSVP Only</span>
+                            <span class="badge badge-primary" style="flex-shrink:0;">RSVP Only</span>
                         </div>
 
                         <hr style="border:none; border-top:1px solid var(--border);">
@@ -491,14 +491,14 @@ if (!empty($ev['similer_event'])) {
 
                     <?php else: ?>
                         <!-- Standard Ticket Booking Mode -->
-                        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-                            <div>
+                        <div class="cg-sidebar-price-row">
+                            <div style="min-width:0;">
                                 <span class="price-label">Ticket Starting From</span>
                                 <div class="price-amount" style="font-size:24px; color:var(--primary);">
                                     <?php echo ($minPrice > 0) ? (htmlspecialchars($currency) . ' ' . number_format($minPrice)) : '<span style="color:var(--success);">Free Guestlist</span>'; ?>
                                 </div>
                             </div>
-                            <span class="badge badge-success">Pay At Venue</span>
+                            <span class="badge badge-success" style="flex-shrink:0;">Pay At Venue</span>
                         </div>
 
                         <hr style="border:none; border-top:1px solid var(--border);">

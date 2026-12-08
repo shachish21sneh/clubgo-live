@@ -15,11 +15,55 @@ document.addEventListener('DOMContentLoaded', () => {
   else if (lastSeg === 'events.php') activeNav = window.location.search.includes('free=1') ? 'offers' : 'events';
   else if (lastSeg === 'venues.php') activeNav = 'venues';
 
-  document.querySelectorAll('.bottom-nav-item[data-nav], .nav-link[data-nav]').forEach(link => {
+  document.querySelectorAll('.bottom-nav-item[data-nav], .nav-link[data-nav], .mobile-drawer-link[data-nav]').forEach(link => {
     if (link.dataset.nav === activeNav) {
       link.classList.add('active');
     }
   });
+
+  // Mobile Slide-Out Menu Drawer
+  const mobileMenuToggle = document.getElementById('mobileMenuToggle');
+  const mobileMenuClose = document.getElementById('mobileMenuClose');
+  const mobileNavDrawer = document.getElementById('mobileNavDrawer');
+  const mobileDrawerBackdrop = document.getElementById('mobileDrawerBackdrop');
+
+  window.openMobileMenu = function() {
+    if (mobileNavDrawer) mobileNavDrawer.classList.add('active');
+    if (mobileDrawerBackdrop) mobileDrawerBackdrop.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.closeMobileMenu = function() {
+    if (mobileNavDrawer) mobileNavDrawer.classList.remove('active');
+    if (mobileDrawerBackdrop) mobileDrawerBackdrop.classList.remove('active');
+    document.body.style.overflow = '';
+  };
+
+  if (mobileMenuToggle) mobileMenuToggle.addEventListener('click', window.openMobileMenu);
+  if (mobileMenuClose) mobileMenuClose.addEventListener('click', window.closeMobileMenu);
+  if (mobileDrawerBackdrop) mobileDrawerBackdrop.addEventListener('click', window.closeMobileMenu);
+
+  // Mobile Expandable Search Bar
+  const mobileSearchToggle = document.getElementById('mobileSearchToggle');
+  const mobileSearchBar = document.getElementById('mobileSearchBar');
+  const mobileSearchInput = document.getElementById('mobileSearchInput');
+  const mobileSearchClose = document.getElementById('mobileSearchClose');
+  const mobileSearchSuggestions = document.getElementById('mobileSearchSuggestions');
+
+  if (mobileSearchToggle && mobileSearchBar) {
+    mobileSearchToggle.addEventListener('click', () => {
+      const isOpen = mobileSearchBar.classList.toggle('active');
+      if (isOpen && mobileSearchInput) {
+        setTimeout(() => mobileSearchInput.focus(), 80);
+      }
+    });
+  }
+  if (mobileSearchClose && mobileSearchBar) {
+    mobileSearchClose.addEventListener('click', () => {
+      mobileSearchBar.classList.remove('active');
+      if (mobileSearchSuggestions) mobileSearchSuggestions.classList.remove('active');
+    });
+  }
 
   // Modal Open / Close Logic
   window.openModal = function(modalId) {
@@ -83,22 +127,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Live Search Suggestions
-  const searchInput = document.getElementById('globalSearchInput');
-  const searchSuggestions = document.getElementById('searchSuggestions');
-  let searchTimeout = null;
+  // Live Search Suggestions (Desktop + Mobile)
+  function bindLiveSearch(inputEl, suggestionsEl) {
+    if (!inputEl || !suggestionsEl) return;
+    let timer = null;
 
-  if (searchInput && searchSuggestions) {
-    searchInput.addEventListener('input', function() {
-      clearTimeout(searchTimeout);
+    inputEl.addEventListener('input', function() {
+      clearTimeout(timer);
       const query = this.value.trim();
       if (query.length < 2) {
-        searchSuggestions.classList.remove('active');
-        searchSuggestions.innerHTML = '';
+        suggestionsEl.classList.remove('active');
+        suggestionsEl.innerHTML = '';
         return;
       }
 
-      searchTimeout = setTimeout(() => {
+      timer = setTimeout(() => {
         fetch(`auth_handler.php?action=search_suggest&q=${encodeURIComponent(query)}`)
           .then(res => res.json())
           .then(data => {
@@ -109,32 +152,41 @@ document.addEventListener('DOMContentLoaded', () => {
                 html += `
                   <a href="${item.url}" class="suggestion-item">
                     <img src="${img}" alt="${item.title}" class="suggestion-thumb">
-                    <div>
-                      <div style="font-weight:700; font-size:14px;">${item.title}</div>
-                      <div style="font-size:12px; color:var(--text-muted);">${item.subtitle || ''} • <span class="badge badge-primary">${item.type}</span></div>
+                    <div style="min-width:0; flex:1;">
+                      <div style="font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.title}</div>
+                      <div style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.subtitle || ''} • <span class="badge badge-primary">${item.type}</span></div>
                     </div>
                   </a>
                 `;
               });
-              searchSuggestions.innerHTML = html;
-              searchSuggestions.classList.add('active');
+              suggestionsEl.innerHTML = html;
+              suggestionsEl.classList.add('active');
             } else {
-              searchSuggestions.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:13px;">No matching events or venues found.</div>';
-              searchSuggestions.classList.add('active');
+              suggestionsEl.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:13px;">No matching events or venues found.</div>';
+              suggestionsEl.classList.add('active');
             }
           })
           .catch(() => {
-            searchSuggestions.classList.remove('active');
+            suggestionsEl.classList.remove('active');
           });
       }, 300);
     });
 
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && inputEl.value.trim().length > 0) {
+        window.location.href = `events?q=${encodeURIComponent(inputEl.value.trim())}`;
+      }
+    });
+
     document.addEventListener('click', (e) => {
-      if (!searchInput.contains(e.target) && !searchSuggestions.contains(e.target)) {
-        searchSuggestions.classList.remove('active');
+      if (!inputEl.contains(e.target) && !suggestionsEl.contains(e.target)) {
+        suggestionsEl.classList.remove('active');
       }
     });
   }
+
+  bindLiveSearch(document.getElementById('globalSearchInput'), document.getElementById('searchSuggestions'));
+  bindLiveSearch(mobileSearchInput, mobileSearchSuggestions);
 
   // Bookmark Toggle Action
   document.querySelectorAll('.bookmark-btn').forEach(btn => {

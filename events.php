@@ -182,22 +182,22 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
         </div>
 
         <!-- Filter Controls Bar -->
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 24px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
+        <div class="cg-filter-bar">
             
             <!-- Category Pills Filter -->
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                <a href="<?php echo htmlspecialchars(cg_events_url('', $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === 0) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
+            <div class="cg-filter-cats">
+                <a href="<?php echo htmlspecialchars(cg_events_url('', $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === 0) ? 'badge-primary' : 'badge-dark'; ?> cg-filter-cat-pill">
                     All Categories
                 </a>
                 <?php foreach ($categories as $cat): ?>
-                <a href="<?php echo htmlspecialchars(cg_events_url($cat['slug'], $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === (int)$cat['id']) ? 'badge-primary' : 'badge-dark'; ?>" style="padding: 8px 14px; font-size: 13px; cursor: pointer; text-decoration: none;">
+                <a href="<?php echo htmlspecialchars(cg_events_url($cat['slug'], $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === (int)$cat['id']) ? 'badge-primary' : 'badge-dark'; ?> cg-filter-cat-pill">
                     <?php echo htmlspecialchars($cat['title']); ?>
                 </a>
                 <?php endforeach; ?>
             </div>
 
             <!-- Date & Free Fast Filters -->
-            <div style="display: flex; gap: 8px; align-items: center;">
+            <div class="cg-filter-dates">
                 <a href="<?php echo htmlspecialchars(cg_events_url($selectedCatSlug, $dateFilter === 'today' ? 'all' : 'today', $isFree, $searchQ)); ?>" class="btn btn-sm <?php echo ($dateFilter === 'today') ? 'btn-primary' : 'btn-secondary'; ?>">
                     Today
                 </a>

@@ -51,13 +51,13 @@ if ($uid > 0) {
         <?php else: ?>
 
             <!-- Wallet Card Balance Banner -->
-            <div style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); border-radius:var(--radius-xl); padding:32px; color:#fff; box-shadow:var(--shadow-lg); margin-bottom:28px; position:relative; overflow:hidden;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+            <div class="cg-wallet-banner">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
                     <div>
                         <span style="font-size:13px; font-weight:600; color:#c7d2fe; text-transform:uppercase; letter-spacing:0.5px;">Available Balance</span>
-                        <div style="font-size:36px; font-weight:800; margin-top:4px;">₹ <?php echo number_format($userWallet, 2); ?></div>
+                        <div class="cg-wallet-amount">₹ <?php echo number_format($userWallet, 2); ?></div>
                     </div>
-                    <div style="width:48px; height:48px; border-radius:var(--radius-pill); background:rgba(255,255,255,0.15); display:flex; align-items:center; justify-content:center;">
+                    <div style="width:48px; height:48px; border-radius:var(--radius-pill); background:rgba(255,255,255,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                         <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                     </div>
                 </div>
@@ -83,21 +83,21 @@ if ($uid > 0) {
                         <?php foreach ($transactions as $tr): 
                             $isCredit = (strtolower($tr['status']) === 'credit');
                         ?>
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:var(--bg-alt); border-radius:var(--radius-md);">
-                            <div style="display:flex; align-items:center; gap:12px;">
-                                <div style="width:36px; height:36px; border-radius:var(--radius-pill); background:<?php echo $isCredit ? 'var(--success-subtle)' : 'var(--danger-subtle)'; ?>; color:<?php echo $isCredit ? 'var(--success)' : 'var(--danger)'; ?>; display:flex; align-items:center; justify-content:center;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; background:var(--bg-alt); border-radius:var(--radius-md);">
+                            <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                                <div style="width:36px; height:36px; flex-shrink:0; border-radius:var(--radius-pill); background:<?php echo $isCredit ? 'var(--success-subtle)' : 'var(--danger-subtle)'; ?>; color:<?php echo $isCredit ? 'var(--success)' : 'var(--danger)'; ?>; display:flex; align-items:center; justify-content:center;">
                                     <?php if ($isCredit): ?>
                                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"/></svg>
                                     <?php else: ?>
                                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"/></svg>
                                     <?php endif; ?>
                                 </div>
-                                <div>
-                                    <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($tr['message']); ?></div>
+                                <div style="min-width:0;">
+                                    <div style="font-weight:700; font-size:14px; overflow-wrap:anywhere;"><?php echo htmlspecialchars($tr['message']); ?></div>
                                     <div style="font-size:12px; color:var(--text-muted);"><?php echo date('d M Y, h:i A', strtotime($tr['tdate'])); ?></div>
                                 </div>
                             </div>
-                            <div style="font-weight:800; font-size:16px; color:<?php echo $isCredit ? 'var(--success)' : 'var(--danger)'; ?>;">
+                            <div style="font-weight:800; font-size:15px; white-space:nowrap; flex-shrink:0; color:<?php echo $isCredit ? 'var(--success)' : 'var(--danger)'; ?>;">
                                 <?php echo $isCredit ? '+' : '-'; ?> ₹ <?php echo number_format((float)$tr['amt'], 2); ?>
                             </div>
                         </div>

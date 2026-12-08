@@ -234,19 +234,19 @@ if (!empty($venue['loc_similer_venue'])) {
                 </div>
 
                 <?php if (count($venueGallery) > 1): ?>
-                <div style="display:flex; gap:12px; overflow-x:auto; padding-bottom:6px;">
+                <div class="cg-thumb-strip">
                     <?php foreach ($venueGallery as $vgImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($vgImg)); ?>" alt="Venue photo" style="width:84px; height:60px; object-fit:cover; border-radius:var(--radius-sm); cursor:pointer; border:2px solid transparent;" onclick="document.getElementById('mainVenueImg').src = this.src;">
+                    <img src="<?php echo htmlspecialchars(get_image_url($vgImg)); ?>" alt="Venue photo" class="cg-thumb-item" onclick="document.getElementById('mainVenueImg').src = this.src;">
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
 
                 <!-- Venue Info Card -->
                 <div class="detail-info-card">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:12px;">
-                        <div>
+                    <div class="cg-detail-title-row">
+                        <div style="min-width:0; flex:1;">
                             <span class="badge badge-primary" style="margin-bottom:8px;"><?php echo htmlspecialchars($venue['city_name'] ?? 'Nightlife'); ?></span>
-                            <h1 style="font-size:26px; font-weight:800; line-height:1.3;"><?php echo htmlspecialchars($venue['loc_title']); ?></h1>
+                            <h1 class="cg-detail-h1"><?php echo htmlspecialchars($venue['loc_title']); ?></h1>
                             <?php if (!empty($venue['loc_customer_headlines'])): ?>
                             <p style="color:var(--text-muted); font-size:14px; margin-top:6px;"><?php echo htmlspecialchars($venue['loc_customer_headlines']); ?></p>
                             <?php endif; ?>
@@ -291,7 +291,7 @@ if (!empty($venue['loc_similer_venue'])) {
                     <?php if (!empty($venue['loc_description'])): ?>
                     <div style="margin-top:20px; padding-top:20px; border-top:1px solid var(--border-light);">
                         <h3 style="font-size:17px; font-weight:800; margin-bottom:10px;">About Venue</h3>
-                        <div style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
+                        <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
                             <?php echo $venue['loc_description']; ?>
                         </div>
                     </div>
@@ -354,9 +354,9 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php if (!empty($facilitiesList)): ?>
                         <div style="padding-top:18px; border-top:1px solid var(--border-light);">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Facilities</h3>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px;">
+                            <div class="cg-auto-feature-grid">
                                 <?php foreach ($facilitiesList as $fItem): ?>
-                                    <div style="display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--text-secondary);">
+                                    <div style="display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--text-secondary); min-width:0;">
                                         <svg width="18" height="18" fill="none" stroke="var(--success)" viewBox="0 0 24 24" style="flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span><?php echo htmlspecialchars($fItem); ?></span>
                                     </div>
@@ -369,9 +369,9 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php if (!empty($knownList)): ?>
                         <div style="padding-top:18px; border-top:1px solid var(--border-light);">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Known For</h3>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px;">
+                            <div class="cg-auto-feature-grid">
                                 <?php foreach ($knownList as $kItem): ?>
-                                    <div style="display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-secondary);">
+                                    <div style="display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-secondary); min-width:0;">
                                         <span style="width:6px; height:6px; border-radius:50%; background:var(--primary); flex-shrink:0;"></span>
                                         <span><?php echo htmlspecialchars($kItem); ?></span>
                                     </div>
@@ -384,9 +384,9 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php if (!empty($packagesList)): ?>
                         <div style="padding-top:18px; border-top:1px solid var(--border-light);">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Packages</h3>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px;">
+                            <div class="cg-auto-feature-grid">
                                 <?php foreach ($packagesList as $pk): ?>
-                                    <div style="padding:10px 14px; background:var(--bg-alt); border-radius:var(--radius-sm); display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--text-secondary);">
+                                    <div style="padding:10px 14px; background:var(--bg-alt); border-radius:var(--radius-sm); display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--text-secondary); min-width:0;">
                                         <span style="width:6px; height:6px; border-radius:50%; background:var(--accent); flex-shrink:0;"></span>
                                         <span><?php echo htmlspecialchars($pk['name']); ?></span>
                                     </div>
@@ -401,7 +401,7 @@ if (!empty($venue['loc_similer_venue'])) {
                 <div id="venueEventsSection">
                     <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Venue Events at <?php echo htmlspecialchars($venue['loc_title']); ?></h3>
                     <?php if (!empty($venueEvents)): ?>
-                    <div class="event-grid" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));">
+                    <div class="cg-venue-events-grid">
                         <?php foreach ($venueEvents as $vev): 
                             $date = date_create($vev['sdate']);
                             $isRsvpEv = (strtoupper(trim((string)($vev['non_booking'] ?? ''))) === 'TRUE');
@@ -472,7 +472,7 @@ if (!empty($venue['loc_similer_venue'])) {
                 <?php if (!empty($similarVenues)): ?>
                 <div>
                     <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Similar Venues</h3>
-                    <div class="venue-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));">
+                    <div class="cg-similar-grid">
                         <?php foreach ($similarVenues as $sv): ?>
                         <div class="venue-card">
                             <div class="venue-card-media">
