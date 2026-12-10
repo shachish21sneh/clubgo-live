@@ -49,6 +49,7 @@ while($ev = $eventlist->fetch_assoc())
 	while($row = $getprice->fetch_assoc())
 	{
 		$tier = cg_resolve_ticket_tier_pricing($row);
+		$ratioInfo = cg_parse_couple_ratio($row['couple_ratio'] ?? '');
 
 		$tick = array();
 		$tick['typeid'] = $row['id'];
@@ -61,7 +62,10 @@ while($ev = $eventlist->fetch_assoc())
 		$tick['ticket_percent_off'] = $tier['single']['percent_off'];
 		$tick['ticket_stime'] = $row['start_time'];
 		$tick['ticket_limit'] = $row['tlimit'] - $row['ticket_book'];
-		$tick['couple_ratio'] = $row['couple_ratio'];
+		$tick['couple_ratio'] = $ratioInfo['enabled'] ? $ratioInfo['raw'] : trim((string)($row['couple_ratio'] ?? ''));
+		$tick['couple_ratio_couples'] = $ratioInfo['couple_ratio'];
+		$tick['couple_ratio_males'] = $ratioInfo['male_ratio'];
+		$tick['ratio_enabled'] = $ratioInfo['enabled'];
 		$tick['entry_type'] = $row['entry_type'];
 		$tick['ticket_singlename'] = $row['single_name'];
 		$tick['has_discount'] = $tier['has_discount'];

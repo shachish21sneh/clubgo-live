@@ -76,12 +76,13 @@ if (!empty($ev['cid'])) {
     }
 }
 
-// Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php + shared pricing engine)
+// Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php + shared pricing & ratio engine)
 $ticketList = [];
 $tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 if ($tQuery) {
     while ($row = $tQuery->fetch_assoc()) {
         $tier = cg_resolve_ticket_tier_pricing($row);
+        $ratioInfo = cg_parse_couple_ratio($row['couple_ratio'] ?? '');
         $ticketList[] = [
             'typeid' => (int)$row['id'],
             'ticket_type' => $row['type'] ?? '',
@@ -95,7 +96,10 @@ if ($tQuery) {
             'ticket_etime' => !empty($row['end_time']) ? $row['end_time'] : ($ev['etime'] ?: '23:59:00'),
             'ticket_limit' => max(0, (int)($row['tlimit'] ?? 0) - (int)($row['ticket_book'] ?? 0)),
             'tlimit' => (int)($row['tlimit'] ?? 0),
-            'couple_ratio' => !empty(trim((string)($row['couple_ratio'] ?? ''))) ? trim((string)$row['couple_ratio']) : '1:3',
+            'couple_ratio' => $ratioInfo['enabled'] ? $ratioInfo['raw'] : '',
+            'couple_ratio_couples' => $ratioInfo['couple_ratio'],
+            'couple_ratio_males' => $ratioInfo['male_ratio'],
+            'ratio_enabled' => $ratioInfo['enabled'],
             'entry_type' => $tier['entry_type'],
             'ticket_singlename' => $row['single_name'] ?? '',
             'has_discount' => $tier['has_discount'],
@@ -251,15 +255,15 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                     </div>
                 </div>
 
-                <!-- Step 4: GUEST SELECTION (Couple / Male / Female with Ratio Calculator) -->
+                <!-- Step 4: GUEST SELECTION (Couple / Male / Female with Dynamic Ratio Validation) -->
                 <div class="detail-info-card" id="guestCounterCard" style="display:none; padding:22px 24px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                         <div class="cg-step-label" style="margin-bottom:0;">SELECT GUESTS</div>
-                        <span class="badge badge-primary" id="ratioRuleBadge">Couple : Male Ratio 1:3</span>
+                        <span class="badge badge-primary" id="ratioRuleBadge" style="display:none;"></span>
                     </div>
 
-                    <div id="ratioHintNote" style="font-size:12px; color:var(--text-muted); background:var(--bg-alt); padding:10px 14px; border-radius:var(--radius-sm); margin-bottom:16px;">
-                        Stag male entries follow the club's Couple-to-Male ratio rule. Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
+                    <div id="ratioHintNote" class="cg-ratio-hint">
+                        Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
                     </div>
 
                     <!-- Couple Row -->
@@ -563,6 +567,32 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
     </div>
 </div>
 
+<!-- Dynamic Couple & Male Stag Entry Ratio Policy Popup -->
+<div class="modal-backdrop" id="ratioPolicyModal" role="dialog" aria-modal="true" aria-labelledby="ratioPolicyTitle">
+    <div class="modal-box" style="max-width:460px;">
+        <div class="modal-header">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span class="cg-ratio-modal-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                </span>
+                <div class="modal-title" id="ratioPolicyTitle">Entry Ratio Policy</div>
+            </div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('ratioPolicyModal')" aria-label="Close">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" style="padding:20px 24px;">
+            <div class="cg-ratio-policy-pill" id="ratioPolicyBadge"></div>
+            <p id="ratioPolicyMessage" style="font-size:14px; color:var(--text-main); line-height:1.6; margin:12px 0 16px;"></p>
+            <div class="cg-ratio-stats-box" id="ratioPolicyStats"></div>
+            <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="ratioModalAddCoupleBtn" style="flex:1; min-width:140px;" onclick="addCoupleFromRatioModal()">+ Add 1 Couple</button>
+                <button type="button" class="btn btn-secondary" style="flex:1; min-width:120px;" onclick="closeModal('ratioPolicyModal')">Got It</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php if (!$isNonBooking && !empty($ticketList)): ?>
 <script>
 // Exact Mobile App TicketCalculator & Flow State (ported from TicketCalcuatore.dart + ticket.dart)
@@ -586,13 +616,15 @@ let selectedDateStr = ''; // YYYY-MM-DD
 let selectedTimeStr = ''; // HH:mm:ss
 let selectedTicket = null;
 
-// Calculator State
+// Calculator State (dynamically populated from admin-configured tier ratio)
 let calc = {
     couples: 0,
     males: 0,
     females: 0,
-    coupleRatio: 1,
-    maleRatio: 3
+    ratioEnabled: false,
+    coupleRatio: 0,
+    maleRatio: 0,
+    ratioRaw: ''
 };
 
 // Coupon & Pricing State
@@ -740,11 +772,175 @@ function formatTime12(timeRaw) {
     return `${h12}:${m} ${period}`;
 }
 
-function parseRatio(ratioStr) {
-    const parts = String(ratioStr || '1:3').split(':');
-    const cr = (parts.length === 2 && parseInt(parts[0], 10) > 0) ? parseInt(parts[0], 10) : 1;
-    const mr = (parts.length === 2 && parseInt(parts[1], 10) >= 0) ? parseInt(parts[1], 10) : 3;
-    return { cr, mr };
+function parseRatio(ticketOrStr) {
+    if (ticketOrStr && typeof ticketOrStr === 'object') {
+        if (ticketOrStr.ratio_enabled && Number(ticketOrStr.couple_ratio_couples) > 0 && Number(ticketOrStr.couple_ratio_males) >= 0) {
+            const cr = parseInt(ticketOrStr.couple_ratio_couples, 10);
+            const mr = parseInt(ticketOrStr.couple_ratio_males, 10);
+            return { enabled: true, cr, mr, raw: `${cr}:${mr}` };
+        }
+        return parseRatio(ticketOrStr.couple_ratio || '');
+    }
+    const raw = String(ticketOrStr || '').trim();
+    const m = raw.match(/^(\d+)\s*:\s*(\d+)$/);
+    if (!m) {
+        return { enabled: false, cr: 0, mr: 0, raw: '' };
+    }
+    const cr = parseInt(m[1], 10);
+    const mr = parseInt(m[2], 10);
+    if (cr <= 0 || mr < 0) {
+        return { enabled: false, cr: 0, mr: 0, raw: '' };
+    }
+    return { enabled: true, cr, mr, raw: `${cr}:${mr}` };
+}
+
+function getMaxAllowedMales(couplesCount, ratioState) {
+    if (!ratioState || !ratioState.ratioEnabled || ratioState.coupleRatio <= 0) {
+        return Infinity;
+    }
+    const couples = Math.max(0, parseInt(couplesCount, 10) || 0);
+    const cr = ratioState.coupleRatio;
+    const mr = ratioState.maleRatio;
+    if (mr <= 0 || couples < cr) {
+        return 0;
+    }
+    return Math.floor((couples * mr) / cr);
+}
+
+function validateRatioSelection(couplesCount, malesCount, ratioState, isAddingAttempt = false) {
+    const couples = Math.max(0, parseInt(couplesCount, 10) || 0);
+    const males = Math.max(0, parseInt(malesCount, 10) || 0);
+    if (!ratioState || !ratioState.ratioEnabled || ratioState.coupleRatio <= 0) {
+        return { valid: true, scenario: 'ok', maxMales: Infinity, title: '', message: '' };
+    }
+    const cr = ratioState.coupleRatio;
+    const mr = ratioState.maleRatio;
+    const raw = `${cr}:${mr}`;
+    const maxMales = getMaxAllowedMales(couples, ratioState);
+    if (males <= maxMales) {
+        return { valid: true, scenario: 'ok', maxMales, title: '', message: '' };
+    }
+
+    const cWord = cr === 1 ? 'couple' : 'couples';
+    const mWord = mr === 1 ? 'male stag' : 'male stags';
+
+    if (mr === 0) {
+        return {
+            valid: false,
+            scenario: 'no_stags',
+            maxMales: 0,
+            title: 'Male Stag Entry Not Permitted',
+            message: `Male stag entry is not permitted for this ticket tier (configured ratio: ${raw}). Please book as a Couple or Female pass, as per the event entry policy.`
+        };
+    }
+
+    if (couples < cr) {
+        return {
+            valid: false,
+            scenario: 'no_couple',
+            maxMales: 0,
+            title: 'Couple Required for Male Stag Entry',
+            message: `Male stag entry is allowed only with the required couple ratio (${raw}). You must have at least ${cr} ${cWord} with up to ${mr} ${mWord}, as per the event entry policy.`
+        };
+    }
+
+    const selCWord = couples === 1 ? 'couple' : 'couples';
+    const selMWord = males === 1 ? 'male stag' : 'male stags';
+    const maxMWord = maxMales === 1 ? 'male stag is' : 'male stags are';
+    const lead = isAddingAttempt
+        ? `Adding ${males} ${selMWord} exceeds the permitted entry ratio (${raw}).`
+        : `Your selection of ${males} ${selMWord} exceeds the permitted entry ratio (${raw}).`;
+
+    return {
+        valid: false,
+        scenario: 'ratio_exceeded',
+        maxMales,
+        title: 'Entry Ratio Limit Exceeded',
+        message: `${lead} With ${couples} ${selCWord} selected, a maximum of ${maxMales} ${maxMWord} allowed as per the event entry policy. Please add more couples or adjust your male stag quantity to proceed.`
+    };
+}
+
+function openRatioPolicyModal(check, serverOverrideMsg = '') {
+    const titleEl = document.getElementById('ratioPolicyTitle');
+    const badgeEl = document.getElementById('ratioPolicyBadge');
+    const msgEl = document.getElementById('ratioPolicyMessage');
+    const statsEl = document.getElementById('ratioPolicyStats');
+    const addCoupleBtn = document.getElementById('ratioModalAddCoupleBtn');
+
+    const cr = calc.coupleRatio;
+    const mr = calc.maleRatio;
+    const cWord = cr === 1 ? 'Couple' : 'Couples';
+    const mWord = mr === 1 ? 'Male Stag' : 'Male Stags';
+
+    titleEl.innerText = (check && check.title) ? check.title : 'Entry Ratio Policy';
+    if (calc.ratioEnabled) {
+        badgeEl.style.display = 'inline-flex';
+        badgeEl.innerText = mr === 0
+            ? `Event Policy • Ratio ${cr}:0 (No Male Stags)`
+            : `Event Policy • ${cr} ${cWord} : up to ${mr} ${mWord} (${cr}:${mr})`;
+    } else {
+        badgeEl.style.display = 'none';
+    }
+
+    msgEl.innerText = serverOverrideMsg || (check ? check.message : 'Please adjust your guest selection to match the event entry ratio.');
+
+    const currentMax = getMaxAllowedMales(calc.couples, calc);
+    const maxLabel = Number.isFinite(currentMax) ? `${currentMax}` : 'Unlimited';
+    statsEl.innerHTML = `
+        <div class="cg-ratio-stat-row"><span>Selected Couples</span><strong>${calc.couples}</strong></div>
+        <div class="cg-ratio-stat-row"><span>Selected Male Stags</span><strong>${calc.males}</strong></div>
+        <div class="cg-ratio-stat-row"><span>Allowed Male Stags (for ${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'})</span><strong>${maxLabel}</strong></div>
+    `;
+
+    addCoupleBtn.style.display = (calc.ratioEnabled && mr > 0) ? 'inline-flex' : 'none';
+    openModal('ratioPolicyModal');
+}
+
+function addCoupleFromRatioModal() {
+    closeModal('ratioPolicyModal');
+    handleCounter('couple', 1);
+}
+
+function updateRatioHintUI() {
+    const badgeEl = document.getElementById('ratioRuleBadge');
+    const hintEl = document.getElementById('ratioHintNote');
+    if (!hintEl) return;
+
+    if (!selectedTicket || !calc.ratioEnabled) {
+        if (badgeEl) badgeEl.style.display = 'none';
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = 'Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.';
+        return;
+    }
+
+    const cr = calc.coupleRatio;
+    const mr = calc.maleRatio;
+    const cWord = cr === 1 ? 'Couple' : 'Couples';
+    const mWord = mr === 1 ? 'Male Stag' : 'Male Stags';
+    const maxMales = getMaxAllowedMales(calc.couples, calc);
+    const currentCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
+
+    if (badgeEl) {
+        badgeEl.style.display = 'inline-flex';
+        badgeEl.innerText = `Couple : Male Ratio ${cr}:${mr}`;
+    }
+
+    if (!currentCheck.valid) {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-error';
+        hintEl.innerText = currentCheck.message;
+    } else if (mr === 0) {
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = `Entry policy (${cr}:0): Male stag entries are not permitted for this tier. Adding 1 Male + 1 Female pairs them into 1 Couple.`;
+    } else if (calc.couples < cr) {
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = `Entry policy (${cr}:${mr}): Select at least ${cr} ${cWord} to allow up to ${mr} ${mWord}. Adding 1 Male + 1 Female automatically pairs them into 1 Couple.`;
+    } else if (calc.males >= maxMales) {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-warn';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — maximum Male Stags reached (${calc.males}/${maxMales} used for ${cr}:${mr} policy). Add another Couple to unlock more Male Stags.`;
+    } else {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add up to ${maxMales} ${maxMales === 1 ? 'Male Stag' : 'Male Stags'} (${calc.males}/${maxMales} used, policy ${cr}:${mr}).`;
+    }
 }
 
 // 1. Generate Dates (mirrors generateDateList in ticket.dart)
@@ -939,7 +1135,7 @@ function renderTickets() {
                     ${t.ticket_details ? `<div class="cg-ticket-pill-sub">${escapeHtml(t.ticket_details)}</div>` : ''}
                     <div class="cg-ticket-pill-meta">
                         <span>${formatTime12(t.ticket_stime)}${endLbl}</span>
-                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : `<span>Ratio ${escapeHtml(t.couple_ratio)}</span>`}
+                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : (t.ratio_enabled && t.couple_ratio ? `<span>Ratio ${escapeHtml(t.couple_ratio)}</span>` : '')}
                     </div>
                 </button>`;
     }).join('');
@@ -954,8 +1150,16 @@ function onSelectTicketIndex(idx) {
 
 function selectTicketTier(ticket) {
     selectedTicket = ticket;
-    const { cr, mr } = parseRatio(ticket.couple_ratio);
-    calc = { couples: 0, males: 0, females: 0, coupleRatio: cr, maleRatio: mr };
+    const parsedRatio = parseRatio(ticket);
+    calc = {
+        couples: 0,
+        males: 0,
+        females: 0,
+        ratioEnabled: parsedRatio.enabled,
+        coupleRatio: parsedRatio.cr,
+        maleRatio: parsedRatio.mr,
+        ratioRaw: parsedRatio.raw
+    };
 
     // Remove coupon on ticket switch
     appliedCoupon = null;
@@ -984,12 +1188,12 @@ function selectTicketTier(ticket) {
         document.getElementById('femaleDescLabel').innerText = ticket.ticket_fdesc || '';
     }
 
-    document.getElementById('ratioRuleBadge').innerText = `Couple : Male Ratio ${cr}:${mr}`;
     document.getElementById('guestCounterCard').style.display = 'block';
     document.getElementById('sidebarTicketVal').innerText = ticket.ticket_name;
 
     renderTickets();
     updateCounterDisplay();
+    updateRatioHintUI();
     recalcPricing();
 }
 
@@ -1000,10 +1204,11 @@ function resetCounters() {
     appliedCoupon = null;
     updateCouponUI();
     updateCounterDisplay();
+    updateRatioHintUI();
     recalcPricing();
 }
 
-// Exact TicketCalculator port (TicketCalcuatore.dart)
+// Dynamic Couple & Male Stag Ratio Counter Logic
 function handleCounter(kind, delta) {
     if (!selectedTicket) {
         showBookingToast('Please select a ticket first.', 'error');
@@ -1015,6 +1220,15 @@ function handleCounter(kind, delta) {
             calc.couples++;
         } else if (calc.couples > 0) {
             calc.couples--;
+            // Recalculate ratio immediately when couple quantity decreases
+            const afterRemoveCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
+            if (!afterRemoveCheck.valid) {
+                updateCounterDisplay();
+                updateRatioHintUI();
+                recalcPricing();
+                openRatioPolicyModal(afterRemoveCheck);
+                return;
+            }
         }
     } else if (kind === 'male') {
         if (delta > 0) {
@@ -1023,11 +1237,11 @@ function handleCounter(kind, delta) {
                 calc.couples++;
                 showBookingToast('1 Male + 1 Female automatically paired into 1 Couple!', 'info');
             } else {
-                const maxMales = (calc.couples / calc.coupleRatio) * calc.maleRatio;
-                if ((calc.males + 1) <= maxMales) {
+                const addCheck = validateRatioSelection(calc.couples, calc.males + 1, calc, true);
+                if (addCheck.valid) {
                     calc.males++;
                 } else {
-                    showBookingToast(`Ratio rule (${calc.coupleRatio}:${calc.maleRatio}): Please add a Couple before adding more Male guests.`, 'error');
+                    openRatioPolicyModal(addCheck);
                     return;
                 }
             }
@@ -1049,6 +1263,7 @@ function handleCounter(kind, delta) {
     }
 
     updateCounterDisplay();
+    updateRatioHintUI();
     recalcPricing();
 }
 
@@ -1252,9 +1467,9 @@ function openBookingSummaryModal() {
         showBookingToast('Please Select At Least One Ticket', 'error');
         return;
     }
-    const maxMales = (calc.couples / calc.coupleRatio) * calc.maleRatio;
-    if (calc.males > maxMales) {
-        showBookingToast(`Please select couple and male in ${calc.coupleRatio}:${calc.maleRatio} ratio`, 'error');
+    const ratioCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
+    if (!ratioCheck.valid) {
+        openRatioPolicyModal(ratioCheck);
         return;
     }
     if (selectedTicket.tlimit > 0 && totalTicketCount > selectedTicket.ticket_limit) {
@@ -1344,6 +1559,11 @@ function submitFinalBooking() {
         } else {
             btn.disabled = false;
             btn.innerText = 'CONTINUE & CONFIRM BOOKING';
+            if (res.ratio_error) {
+                closeModal('bookingSummaryModal');
+                openRatioPolicyModal({ title: res.ratio_title || 'Entry Ratio Policy', message: res.message }, res.message);
+                return;
+            }
             errBox.innerText = res.message || 'Could not complete booking. Please try again.';
             errBox.style.display = 'block';
         }

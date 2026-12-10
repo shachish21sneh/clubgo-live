@@ -275,10 +275,11 @@ include 'include/sidebar.php';
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Couple Ratio</label>
+                                            <label>Couple Ratio (Couples : Male Stags)</label>
                                             <input type="text" class="form-control"
-                                                value="<?php echo $data['couple_ratio']; ?>" name="couple_ratio"
-                                                placeholder="2:1" required="">
+                                                value="<?php echo htmlspecialchars($data['couple_ratio'] ?? ''); ?>" name="couple_ratio"
+                                                placeholder="e.g. 1:3" required="">
+                                            <small class="text-muted">Format: Couples:Males (e.g., 1:3 allows up to 3 male stags per 1 couple; 1:0 disallows male stags)</small>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
@@ -556,9 +557,10 @@ include 'include/sidebar.php';
 
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Couple Ratio</label>
-                                            <input type="text" class="form-control" name="couple_ratio" placeholder="2:1"
+                                            <label>Couple Ratio (Couples : Male Stags)</label>
+                                            <input type="text" class="form-control" name="couple_ratio" placeholder="e.g. 1:3"
                                                 required="">
+                                            <small class="text-muted">Format: Couples:Males (e.g., 1:3 allows up to 3 male stags per 1 couple; 1:0 disallows male stags)</small>
                                         </div>
                                     </div>
 

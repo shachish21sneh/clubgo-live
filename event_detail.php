@@ -512,7 +512,8 @@ if (!empty($ev['similer_event'])) {
                                 <?php foreach ($ticketTypes as $tt): 
                                     $tierPricing = cg_resolve_ticket_tier_pricing($tt);
                                     $isSingle = ($tierPricing['entry_type'] === 'single');
-                                    $ratio = !empty($tt['couple_ratio']) ? $tt['couple_ratio'] : '1:3';
+                                    $ratioInfo = cg_parse_couple_ratio($tt['couple_ratio'] ?? '');
+                                    $ratio = $ratioInfo['enabled'] ? $ratioInfo['raw'] : '';
                                     $sTimeLbl = !empty($tt['start_time']) ? date('g:i A', strtotime($tt['start_time'])) : '';
                                     $eTimeLbl = !empty($tt['end_time']) ? date('g:i A', strtotime($tt['end_time'])) : '';
                                 ?>
@@ -520,9 +521,9 @@ if (!empty($ev['similer_event'])) {
                                     <div class="ticket-header">
                                         <div>
                                             <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'General Entry'); ?></div>
-                                            <?php if ($sTimeLbl): ?>
+                                            <?php if ($sTimeLbl || $ratio !== ''): ?>
                                                 <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
-                                                    Entry: <?php echo $sTimeLbl . ($eTimeLbl ? ' – ' . $eTimeLbl : ''); ?> • Ratio <?php echo htmlspecialchars($ratio); ?>
+                                                    <?php echo $sTimeLbl ? ('Entry: ' . $sTimeLbl . ($eTimeLbl ? ' – ' . $eTimeLbl : '')) : ''; ?><?php echo ($sTimeLbl && $ratio !== '') ? ' • ' : ''; ?><?php echo $ratio !== '' ? ('Ratio ' . htmlspecialchars($ratio)) : ''; ?>
                                                 </div>
                                             <?php endif; ?>
                                         </div>

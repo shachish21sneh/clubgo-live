@@ -1026,7 +1026,7 @@ if (isset($_POST['type'])) {
 
 		}
 
-		// Validate discount prices against original prices before saving
+		// Validate discount prices and couple ratio format before saving
 		$discountErr = null;
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
@@ -1035,15 +1035,20 @@ if (isset($_POST['type'])) {
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
 		}
+		$ratioErr = cg_validate_couple_ratio_format($couple_ratio);
 
-		if ($discountErr !== null) {
+		if ($discountErr !== null || $ratioErr !== null) {
 			$returnArr = array(
 				"ResponseCode" => "400",
 				"Result" => "false",
-				"title" => "Invalid Discount Price",
-				"message" => $discountErr,
+				"title" => $discountErr !== null ? "Invalid Discount Price" : "Invalid Couple Ratio",
+				"message" => $discountErr ?? $ratioErr,
 			);
 		} else {
+			$parsedRatio = cg_parse_couple_ratio($couple_ratio);
+			if ($parsedRatio['enabled']) {
+				$couple_ratio = $parsedRatio['raw'];
+			}
 			// Normalize zero discount values to empty string
 			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
 			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
@@ -1192,7 +1197,7 @@ if (isset($_POST['type'])) {
 			$ticket_description_m = '';
 		}
 
-		// Validate discount prices against original prices before saving
+		// Validate discount prices and couple ratio format before saving
 		$discountErr = null;
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
@@ -1201,15 +1206,20 @@ if (isset($_POST['type'])) {
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
 		}
+		$ratioErr = cg_validate_couple_ratio_format($couple_ratio);
 
-		if ($discountErr !== null) {
+		if ($discountErr !== null || $ratioErr !== null) {
 			$returnArr = array(
 				"ResponseCode" => "400",
 				"Result" => "false",
-				"title" => "Invalid Discount Price",
-				"message" => $discountErr,
+				"title" => $discountErr !== null ? "Invalid Discount Price" : "Invalid Couple Ratio",
+				"message" => $discountErr ?? $ratioErr,
 			);
 		} else {
+			$parsedRatio = cg_parse_couple_ratio($couple_ratio);
+			if ($parsedRatio['enabled']) {
+				$couple_ratio = $parsedRatio['raw'];
+			}
 			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
 			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
 			if (cg_parse_price($discount_price_f) <= 0) $discount_price_f = '';

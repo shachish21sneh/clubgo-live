@@ -458,14 +458,18 @@ if ($action === 'book_ticket') {
         exit;
     }
 
-    // Validate Couple:Male Ratio (exact match to mobile app ticket.dart)
-    $ratioStr = trim((string)($tp['couple_ratio'] ?? '1:3'));
-    $ratioParts = explode(':', $ratioStr);
-    $coupleRatio = (count($ratioParts) === 2 && (int)$ratioParts[0] > 0) ? (int)$ratioParts[0] : 1;
-    $maleRatio = (count($ratioParts) === 2 && (int)$ratioParts[1] >= 0) ? (int)$ratioParts[1] : 3;
-    $maxMalesAllowed = ($guestsCouple / $coupleRatio) * $maleRatio;
-    if ($guestsMale > $maxMalesAllowed) {
-        echo json_encode(['status' => 'error', 'message' => "Please select couple and male in {$coupleRatio}:{$maleRatio} ratio."]);
+    // Validate Couple:Male Stag Ratio dynamically from admin-configured tier ratio
+    $ratioCheck = cg_validate_guest_ratio($tp['couple_ratio'] ?? '', $guestsCouple, $guestsMale);
+    if (!$ratioCheck['valid']) {
+        echo json_encode([
+            'status' => 'error',
+            'ratio_error' => true,
+            'ratio_title' => $ratioCheck['title'],
+            'ratio_scenario' => $ratioCheck['scenario'],
+            'couple_ratio' => $ratioCheck['ratio']['raw'],
+            'max_males_allowed' => $ratioCheck['max_males'],
+            'message' => $ratioCheck['message']
+        ]);
         exit;
     }
 

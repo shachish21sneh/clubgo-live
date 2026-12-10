@@ -39,6 +39,33 @@ else
 	$vp = $event->query("select * from tbl_user where id=".$uid."")->fetch_assoc();
 	$book = $event->query("select * from tbl_type_price where eid=".$eid." and id=".$typeid."")->fetch_assoc();
 
+	if (!$book) {
+		$returnArr = array(
+			"ResponseCode" => "404",
+			"Result" => "false",
+			"ResponseMsg" => "Selected ticket tier not found."
+		);
+		echo json_encode($returnArr);
+		exit;
+	}
+
+	// Enforce dynamic Couple:Male Stag Ratio on server so frontend bypass is impossible
+	$ratioCheck = cg_validate_guest_ratio($book['couple_ratio'] ?? '', $guests_couple, $guests_male);
+	if (!$ratioCheck['valid']) {
+		$returnArr = array(
+			"ResponseCode" => "400",
+			"Result" => "false",
+			"ResponseMsg" => $ratioCheck['message'],
+			"ratio_error" => true,
+			"ratio_title" => $ratioCheck['title'],
+			"ratio_scenario" => $ratioCheck['scenario'],
+			"couple_ratio" => $ratioCheck['ratio']['raw'],
+			"max_males_allowed" => $ratioCheck['max_males']
+		);
+		echo json_encode($returnArr);
+		exit;
+	}
+
 	// Authoritative server-side pricing with validated ticket discounts (applied ONCE)
 	$originalSubtotal = cg_parse_price($subtotal);
 	$discountSavings = 0.0;
