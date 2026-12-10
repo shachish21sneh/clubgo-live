@@ -274,7 +274,8 @@ if (!function_exists('cg_parse_bigdatacloud_result')) {
         $country    = trim((string)($data['countryName'] ?? ''));
         $postalCode = trim((string)($data['postcode'] ?? ''));
 
-        if ($city === '' && $area === '' && $state === '' && $country === '') {
+        // Require at least a country or state so open-ocean region labels (e.g. "Polynesian Triangle") are treated as unresolvable
+        if ($country === '' && $state === '') {
             return null;
         }
         if ($city === '' && $area !== '') {
@@ -396,8 +397,8 @@ if (!function_exists('cg_reverse_geocode')) {
                         return [
                             'ok'       => true,
                             'provider' => 'google',
-                            'lat'      => $lat,
-                            'lng'      => $lng,
+                            'lat'      => round($lat, 7),
+                            'lng'      => round($lng, 7),
                             'address'  => $parsed,
                         ];
                     }
@@ -431,8 +432,8 @@ if (!function_exists('cg_reverse_geocode')) {
                     'ok'            => true,
                     'provider'      => 'openstreetmap',
                     'google_notice' => $googleNotice,
-                    'lat'           => $lat,
-                    'lng'           => $lng,
+                    'lat'           => round($lat, 7),
+                    'lng'           => round($lng, 7),
                     'address'       => $parsed,
                 ];
             }
@@ -452,8 +453,8 @@ if (!function_exists('cg_reverse_geocode')) {
                     'ok'            => true,
                     'provider'      => 'bigdatacloud',
                     'google_notice' => $googleNotice,
-                    'lat'           => $lat,
-                    'lng'           => $lng,
+                    'lat'           => round($lat, 7),
+                    'lng'           => round($lng, 7),
                     'address'       => $parsed,
                 ];
             }
