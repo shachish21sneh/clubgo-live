@@ -2,22 +2,10 @@
 	.container { width: min(1100px, 92vw); margin: 0 auto; }
 	footer { border-top: 1px solid #e5e7eb; margin-top: 32px; }
     .foot { padding: 22px 0; display: grid; gap: 10px; text-align: center; }
-    .foot-links { flex-wrap: wrap; gap: 12px; font-size: 14px; color: var(--muted); }
     .copyright { color: var(--muted); font-size: 14px; }
 </style>
 <footer>
     <div class="container foot">
-      <nav class="foot-links">
-        <a href="./">Home</a>
-        <span>•</span>
-        <a href="page/contact-us">Contact Us</a>
-        <span>•</span>
-        <a href="page/terms-and-conditions">Terms and Conditions</a>
-        <span>•</span>
-        <a href="page/privacy-policy">Privacy Policy</a>
-        <span>•</span>
-        <a href="page/help">Help</a>
-      </nav>
       <div class="copyright">© <?php echo date('Y'); ?> ClubGo. All rights reserved.</div>
     </div>
 </footer>
