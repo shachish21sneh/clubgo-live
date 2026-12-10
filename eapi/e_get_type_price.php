@@ -44,31 +44,45 @@ while($ev = $eventlist->fetch_assoc())
 	$nav['category']=$titles;
 	$tick = array();
 	$ticket = array();
-	$getprice = $event->query("select * from tbl_type_price where eid=".$eid."");
+	$eidInt = (int)$eid;
+	$getprice = $event->query("select * from tbl_type_price where eid=".$eidInt."");
 	while($row = $getprice->fetch_assoc())
 	{
+		$tier = cg_resolve_ticket_tier_pricing($row);
+
+		$tick = array();
 		$tick['typeid'] = $row['id'];
 		$tick['ticket_type'] = $row['type'];
 		$tick['ticket_name'] = $row['name'];
 		$tick['ticket_details'] = $row['details'];
-		$tick['ticket_price'] = $row['price'];
+		$tick['ticket_price'] = cg_api_price_string($tier['single']['original']);
+		$tick['ticket_discount'] = $tier['single']['has_discount'] ? cg_api_price_string($tier['single']['discount']) : 0;
+		$tick['ticket_effective_price'] = cg_api_price_string($tier['single']['effective']);
+		$tick['ticket_percent_off'] = $tier['single']['percent_off'];
 		$tick['ticket_stime'] = $row['start_time'];
 		$tick['ticket_limit'] = $row['tlimit'] - $row['ticket_book'];
 		$tick['couple_ratio'] = $row['couple_ratio'];
 		$tick['entry_type'] = $row['entry_type'];
 		$tick['ticket_singlename'] = $row['single_name'];
+		$tick['has_discount'] = $tier['has_discount'];
 		
-		$tick['ticket_cprice']     = !empty($row['couple_price']) ? $row['couple_price'] : 0;
-		$tick['ticket_cdiscount']  = !empty($row['discount_couple_price']) ? $row['discount_couple_price'] : 0;
-		$tick['ticket_cdesc']      = $row['description_couple'];
+		$tick['ticket_cprice']          = $tier['couple']['original'] > 0 ? cg_api_price_string($tier['couple']['original']) : 0;
+		$tick['ticket_cdiscount']       = $tier['couple']['has_discount'] ? cg_api_price_string($tier['couple']['discount']) : 0;
+		$tick['ticket_ceffective_price'] = $tier['couple']['effective'] > 0 ? cg_api_price_string($tier['couple']['effective']) : 0;
+		$tick['ticket_cpercent_off']    = $tier['couple']['percent_off'];
+		$tick['ticket_cdesc']           = $row['description_couple'];
 
-		$tick['ticket_fprice']     = !empty($row['female_price']) ? $row['female_price'] : 0;
-		$tick['ticket_fdesc']      = $row['description_female'];
-		$tick['ticket_fdiscount']  = !empty($row['discount_female_price']) ? $row['discount_female_price'] : 0;
+		$tick['ticket_fprice']          = $tier['female']['original'] > 0 ? cg_api_price_string($tier['female']['original']) : 0;
+		$tick['ticket_fdesc']           = $row['description_female'];
+		$tick['ticket_fdiscount']       = $tier['female']['has_discount'] ? cg_api_price_string($tier['female']['discount']) : 0;
+		$tick['ticket_feffective_price'] = $tier['female']['effective'] > 0 ? cg_api_price_string($tier['female']['effective']) : 0;
+		$tick['ticket_fpercent_off']    = $tier['female']['percent_off'];
 
-		$tick['ticket_mprice']     = !empty($row['male_price']) ? $row['male_price'] : 0;
-		$tick['ticket_mdiscount']  = !empty($row['discount_male_price']) ? $row['discount_male_price'] : 0;
-		$tick['ticket_mdesc'] = $row['description_male'];
+		$tick['ticket_mprice']          = $tier['male']['original'] > 0 ? cg_api_price_string($tier['male']['original']) : 0;
+		$tick['ticket_mdiscount']       = $tier['male']['has_discount'] ? cg_api_price_string($tier['male']['discount']) : 0;
+		$tick['ticket_meffective_price'] = $tier['male']['effective'] > 0 ? cg_api_price_string($tier['male']['effective']) : 0;
+		$tick['ticket_mpercent_off']    = $tier['male']['percent_off'];
+		$tick['ticket_mdesc']           = $row['description_male'];
 
 		$ticket[] = $tick;
 	}

@@ -39,9 +39,19 @@ if (!empty($ev['cover_img'])) $cover_img[] = $ev['cover_img'];
 $checkCovers = $event->query("SELECT img FROM tbl_cover WHERE eid=$eid AND status=1");
 if ($checkCovers) while ($co = $checkCovers->fetch_assoc()) $cover_img[] = $co['img'];
 
-// 4. Ticket price & bookings
-$getprice = $event->query("SELECT price FROM tbl_type_price WHERE eid=$eid ORDER BY price ASC LIMIT 1")->fetch_assoc();
-$ticketPrice = $getprice['price'] ?? 0;
+// 4. Ticket price & bookings (discount-aware starting price across all active tiers)
+$priceRows = [];
+$tpRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid");
+if ($tpRes) {
+    while ($tpRow = $tpRes->fetch_assoc()) {
+        $priceRows[] = $tpRow;
+    }
+}
+$minPriceInfo = cg_event_min_display_price($priceRows);
+$ticketPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['effective']) : '0';
+$ticketOriginalPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['original']) : '0';
+$ticketHasDiscount = $minPriceInfo ? $minPriceInfo['has_discount'] : false;
+$ticketPercentOff = $minPriceInfo ? $minPriceInfo['percent_off'] : 0;
 
 $ticketSum = $event->query("SELECT SUM(ticket_book) AS books FROM tbl_type_price WHERE eid=$eid")->fetch_assoc();
 $totalMembers = (string)($ticketSum['books'] ?? 0);
@@ -85,6 +95,9 @@ $v = [[
     'menu_description'    => $ev['menu_description'] ?? '',
     'headline_json'       => $ev['headline_json'] ?? '',
     'ticket_price'        => $ticketPrice,
+    'ticket_original_price' => $ticketOriginalPrice,
+    'ticket_has_discount' => $ticketHasDiscount,
+    'ticket_percent_off'  => $ticketPercentOff,
     'IS_BOOKMARK'         => $isBookmark,
     'category'            => $titles,
     'member_list'         => $members,

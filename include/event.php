@@ -1026,6 +1026,30 @@ if (isset($_POST['type'])) {
 
 		}
 
+		// Validate discount prices against original prices before saving
+		$discountErr = null;
+		if ($entrytype == "single") {
+			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
+		} else {
+			$discountErr = cg_validate_discount_pair($t_price_c, $discount_price_c, 'Discount Price for Couple')
+				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
+				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
+		}
+
+		if ($discountErr !== null) {
+			$returnArr = array(
+				"ResponseCode" => "400",
+				"Result" => "false",
+				"title" => "Invalid Discount Price",
+				"message" => $discountErr,
+			);
+		} else {
+			// Normalize zero discount values to empty string
+			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
+			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
+			if (cg_parse_price($discount_price_f) <= 0) $discount_price_f = '';
+			if (cg_parse_price($discount_price_m) <= 0) $discount_price_m = '';
+
 		$table = "tbl_type_price";
 		$field_values = array(
 			"status",
@@ -1094,17 +1118,7 @@ if (isset($_POST['type'])) {
 		}
 
 
-		// $field_values = array("status", "eid", "type", "price", "tlimit");
-		// $data_values = array("$okey", "$eid", "$etype", "$price", "$tlimit","$couple_ratio",
-		//   "$entrytype","$name","$detail","$tstarttime","$tendtime","$discount_price","$t_price_c","$discount_price_c","$ticket_description_c",
-		//   "$single_name","$t_price_f","$discount_price_f","$ticket_description_f","$t_price_m","$discount_price_m","$ticket_description_m","$ticket_description"
-		// );
-
-		// $check = $h->eventinsertdata($field_values, $data_values, $table);
-		// if ($check == 1) {
-		// 	$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Type & Price Add Successfully!!", "message" => "Type & Price section!", "action" => "list_type.php");
-		// }
-// Final response
+		// Final response
 		if ($all_success) {
 			$returnArr = array(
 				"ResponseCode" => "200",
@@ -1120,6 +1134,7 @@ if (isset($_POST['type'])) {
 				"title" => "Insertion Failed",
 				"message" => "One or more entries failed to save.",
 			);
+		}
 		}
 
 	} else if ($_POST['type'] == 'edit_type') {
@@ -1160,7 +1175,7 @@ if (isset($_POST['type'])) {
 		$tendtime = $event->real_escape_string($_POST['t_end_time'] ?? '');
 
 		if ($entrytype == "couple") {
-			$price = '';
+			$price = 0;
 			$discount_price = '';
 			$ticket_description = '';
 			$single_name = '';
@@ -1177,9 +1192,30 @@ if (isset($_POST['type'])) {
 			$ticket_description_m = '';
 		}
 
+		// Validate discount prices against original prices before saving
+		$discountErr = null;
+		if ($entrytype == "single") {
+			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
+		} else {
+			$discountErr = cg_validate_discount_pair($t_price_c, $discount_price_c, 'Discount Price for Couple')
+				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
+				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
+		}
+
+		if ($discountErr !== null) {
+			$returnArr = array(
+				"ResponseCode" => "400",
+				"Result" => "false",
+				"title" => "Invalid Discount Price",
+				"message" => $discountErr,
+			);
+		} else {
+			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
+			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
+			if (cg_parse_price($discount_price_f) <= 0) $discount_price_f = '';
+			if (cg_parse_price($discount_price_m) <= 0) $discount_price_m = '';
 
 		$table = "tbl_type_price";
-		//$field = array('status' => $okey, 'price' => $price, 'eid' => $eid, 'tlimit' => $tlimit, 'type' => $etype);
 		$field = array(
 			'status' => $okey,
 			'eid' => $eid,
@@ -1210,6 +1246,7 @@ if (isset($_POST['type'])) {
 		$check = $h->eventupdateData($field, $table, $where);
 		if ($check == 1) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Type & Price Edit Successfully!!", "message" => "Type & Price section!", "action" => "list_type.php");
+		}
 		}
 	} else if ($_POST['type'] == 'edit_gallery') {
 		$okey = $_POST['status'];

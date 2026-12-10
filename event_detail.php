@@ -168,19 +168,17 @@ if (!empty($ev['headline_json'])) {
 // Fetch Ticket Types & Total Going
 $ticketTypes = [];
 $tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
+$minPriceInfo = null;
 $minPrice = 0;
 $totalGoing = 0;
 if ($tQuery) {
     while ($t = $tQuery->fetch_assoc()) {
         $ticketTypes[] = $t;
         $totalGoing += (int)($t['ticket_book'] ?? 0);
-        $prices = array_filter([(float)$t['price'], (float)$t['couple_price'], (float)$t['female_price'], (float)$t['male_price']], function($p) { return $p > 0; });
-        if (!empty($prices)) {
-            $lowest = min($prices);
-            if ($minPrice === 0 || $lowest < $minPrice) $minPrice = $lowest;
-        }
     }
     $ticketTypes = cg_sort_ticket_rows_by_time($ticketTypes, 'start_time', $ev['stime'] ?? '', 'id');
+    $minPriceInfo = cg_event_min_display_price($ticketTypes);
+    $minPrice = $minPriceInfo ? $minPriceInfo['effective'] : 0;
 }
 
 // Sponsor
@@ -496,7 +494,11 @@ if (!empty($ev['similer_event'])) {
                             <div style="min-width:0;">
                                 <span class="price-label">Ticket Starting From</span>
                                 <div class="price-amount" style="font-size:24px; color:var(--primary);">
-                                    <?php echo ($minPrice > 0) ? (htmlspecialchars($currency) . ' ' . number_format($minPrice)) : '<span style="color:var(--success);">Free Guestlist</span>'; ?>
+                                    <?php if ($minPriceInfo && $minPriceInfo['effective'] > 0): ?>
+                                        <?php echo cg_render_price_html($minPriceInfo, $currency, 'Free Guestlist', true); ?>
+                                    <?php else: ?>
+                                        <span style="color:var(--success);">Free Guestlist</span>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                             <span class="badge badge-success" style="flex-shrink:0;">Pay At Venue</span>
@@ -508,11 +510,8 @@ if (!empty($ev['similer_event'])) {
                             <h4 style="font-size:15px; font-weight:700; margin-bottom:10px;">Available Passes & Time Slots</h4>
                             <?php if (!empty($ticketTypes)): ?>
                                 <?php foreach ($ticketTypes as $tt): 
-                                    $isSingle = (strtolower(trim((string)($tt['entry_type'] ?? 'couple'))) === 'single');
-                                    $tPrice = (float)$tt['price'];
-                                    $cPrice = (float)$tt['couple_price'];
-                                    $fPrice = (float)$tt['female_price'];
-                                    $mPrice = (float)$tt['male_price'];
+                                    $tierPricing = cg_resolve_ticket_tier_pricing($tt);
+                                    $isSingle = ($tierPricing['entry_type'] === 'single');
                                     $ratio = !empty($tt['couple_ratio']) ? $tt['couple_ratio'] : '1:3';
                                     $sTimeLbl = !empty($tt['start_time']) ? date('g:i A', strtotime($tt['start_time'])) : '';
                                     $eTimeLbl = !empty($tt['end_time']) ? date('g:i A', strtotime($tt['end_time'])) : '';
@@ -529,19 +528,27 @@ if (!empty($ev['similer_event'])) {
                                         </div>
                                         <div class="ticket-price-val" style="font-size:14px;">
                                             <?php if ($isSingle): ?>
-                                                <?php echo ($tPrice > 0) ? ($currency . number_format($tPrice)) : '<span style="color:var(--success);">Free</span>'; ?>
+                                                <?php if ($tierPricing['single']['effective'] > 0): ?>
+                                                    <?php echo cg_render_price_html($tierPricing['single'], $currency, 'Free', true); ?>
+                                                <?php else: ?>
+                                                    <span style="color:var(--success);">Free</span>
+                                                <?php endif; ?>
                                             <?php else: ?>
-                                                <?php echo ($cPrice > 0) ? ($currency . number_format($cPrice)) : '<span style="color:var(--success);">Free Couple</span>'; ?>
+                                                <?php if ($tierPricing['couple']['effective'] > 0): ?>
+                                                    <?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free Couple', true); ?>
+                                                <?php else: ?>
+                                                    <span style="color:var(--success);">Free Couple</span>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
                                     </div>
                                     <?php if (!$isSingle): ?>
                                     <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
-                                        <span>Couple: <strong><?php echo $currency . number_format($cPrice); ?></strong></span>
+                                        <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, $currency . '0', true); ?></strong></span>
                                         <span>•</span>
-                                        <span>Male: <strong><?php echo $currency . number_format($mPrice); ?></strong></span>
+                                        <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, $currency . '0', true); ?></strong></span>
                                         <span>•</span>
-                                        <span>Female: <strong><?php echo $currency . number_format($fPrice); ?></strong></span>
+                                        <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, $currency . '0', true); ?></strong></span>
                                     </div>
                                     <?php endif; ?>
                                     <?php if (!empty($tt['details'])): ?>

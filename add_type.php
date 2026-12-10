@@ -88,15 +88,17 @@ include 'include/sidebar.php';
                                                 <label>Ticket Price</label>
                                                 <input type="text" class="form-control numberonly"
                                                     value="<?php echo $data['price']; ?>" name="price"
-                                                    placeholder="Enter Ticket Price" required="">
+                                                    placeholder="Enter Ticket Price">
                                             </div>
                                         </div>
                                         <div class="col-md-6">
                                             <div class="form-group mb-3">
                                                 <label>Discount Price</label>
-                                                <input type="text" class="form-control numberonly" name="discount_price"
+                                                <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
+                                                    data-orig-field="price"
                                                     value="<?php echo $data['discount_price']; ?>"
                                                     placeholder="Enter Discount Price">
+                                                <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
                                             </div>
                                         </div>
                                     </div>
@@ -135,10 +137,12 @@ include 'include/sidebar.php';
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Couple</label>
-                                                    <input type="text" class="form-control numberonly"
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_c"
+                                                        data-orig-field="t_price_c"
                                                         value="<?php echo $data['discount_couple_price']; ?>"
                                                         placeholder="Enter Discount Price for Couple">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Couple Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -160,16 +164,18 @@ include 'include/sidebar.php';
                                                     <label>Ticket Price for Female</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_f"
                                                     value="<?php echo $data['female_price']; ?>"
-                                                        placeholder="Enter Ticket Price">
+                                                        placeholder="Enter Ticket Price for Female">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Female</label>
-                                                    <input type="text" class="form-control numberonly"
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_f"
+                                                        data-orig-field="t_price_f"
                                                         value="<?php echo $data['discount_female_price']; ?>"
                                                         placeholder="Enter Discount Price for Female">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Female Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -192,15 +198,18 @@ include 'include/sidebar.php';
                                                     <label>Ticket Price for Male</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_m"
                                                     value="<?php echo $data['male_price']; ?>"
-                                                        placeholder="Enter Ticket Price">
+                                                        placeholder="Enter Ticket Price for Male">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Male</label>
-                                                    <input type="text" class="form-control numberonly"
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
                                                     value="<?php echo $data['discount_male_price']; ?>"
-                                                        name="discount_price_m" placeholder="Enter Ticket Price">
+                                                        name="discount_price_m"
+                                                        data-orig-field="t_price_m"
+                                                        placeholder="Enter Discount Price for Male">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Male Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -381,8 +390,10 @@ include 'include/sidebar.php';
                                         <div class="col-md-6">
                                             <div class="form-group mb-3">
                                                 <label>Discount Price</label>
-                                                <input type="text" class="form-control numberonly" name="discount_price"
+                                                <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
+                                                    data-orig-field="price"
                                                     placeholder="Enter Discount Price">
+                                                <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
                                             </div>
                                         </div>
                                     </div>
@@ -420,9 +431,11 @@ include 'include/sidebar.php';
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Couple</label>
-                                                    <input type="text" class="form-control numberonly"
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_c"
+                                                        data-orig-field="t_price_c"
                                                         placeholder="Enter Discount Price for Couple">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Couple Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -442,15 +455,17 @@ include 'include/sidebar.php';
                                                 <div class="form-group mb-3">
                                                     <label>Ticket Price for Female</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_f"
-                                                        placeholder="Enter Ticket Price">
+                                                        placeholder="Enter Ticket Price for Female">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Female</label>
-                                                    <input type="text" class="form-control numberonly"
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_f"
+                                                        data-orig-field="t_price_f"
                                                         placeholder="Enter Discount Price for Female">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Female Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -471,14 +486,17 @@ include 'include/sidebar.php';
                                                 <div class="form-group mb-3">
                                                     <label>Ticket Price for Male</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_m"
-                                                        placeholder="Enter Ticket Price">
+                                                        placeholder="Enter Ticket Price for Male">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
                                                     <label>Discount Price for Male</label>
-                                                    <input type="text" class="form-control numberonly"
-                                                        name="discount_price_m" placeholder="Enter Ticket Price">
+                                                    <input type="text" class="form-control numberonly cg-discount-input"
+                                                        name="discount_price_m"
+                                                        data-orig-field="t_price_m"
+                                                        placeholder="Enter Discount Price for Male">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Male Ticket Price)</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -584,15 +602,60 @@ include 'include/sidebar.php';
         // Initially hide the Couple Ticket section
         $("#ticketDetailsCouple").hide();
 
+        function updateDiscountHint($discInput) {
+            var origName = $discInput.data("orig-field");
+            var $form = $discInput.closest("form");
+            var origVal = parseFloat(($form.find("input[name='" + origName + "']").val() || "").replace(/,/g, "")) || 0;
+            var discRaw = ($discInput.val() || "").trim();
+            var $hint = $discInput.siblings(".cg-discount-hint");
+            if (!discRaw || parseFloat(discRaw) === 0) {
+                $discInput.removeClass("is-invalid is-valid");
+                $hint.removeClass("text-danger text-success").addClass("text-muted")
+                    .text("Optional final discounted selling price (must be less than Ticket Price)");
+                return true;
+            }
+            var discVal = parseFloat(discRaw.replace(/,/g, ""));
+            if (isNaN(discVal) || discVal < 0 || origVal <= 0 || discVal >= origVal) {
+                $discInput.removeClass("is-valid").addClass("is-invalid");
+                $hint.removeClass("text-muted text-success").addClass("text-danger")
+                    .text(origVal <= 0
+                        ? "Enter a positive original Ticket Price before setting a Discount Price."
+                        : "Discount Price must be less than original Ticket Price (" + origVal + ").");
+                return false;
+            }
+            var savings = origVal - discVal;
+            var pct = Math.max(1, Math.min(99, Math.round((savings / origVal) * 100)));
+            $discInput.removeClass("is-invalid").addClass("is-valid");
+            $hint.removeClass("text-muted text-danger").addClass("text-success")
+                .text("Valid discount: Customer pays " + discVal + " instead of " + origVal + " (" + pct + "% OFF, saves " + savings + ").");
+            return true;
+        }
+
+        $(".cg-discount-input").each(function () {
+            updateDiscountHint($(this));
+        });
+
+        $(document).on("input blur", ".cg-discount-input", function () {
+            updateDiscountHint($(this));
+        });
+
+        $(document).on("input blur", "input[name='price'], input[name='t_price_c'], input[name='t_price_f'], input[name='t_price_m']", function () {
+            var origName = $(this).attr("name");
+            var $disc = $(this).closest("form").find(".cg-discount-input[data-orig-field='" + origName + "']");
+            if ($disc.length) updateDiscountHint($disc);
+        });
+
         // Listen for changes in the select dropdown
         $("select[name='entrytype']").change(function () {
             var selectedValue = $(this).val();
             if (selectedValue === "couple") {
                 $("#ticketDetailsSingle").hide();
                 $("#ticketDetailsCouple").show();
+                $("#ticketDetailsSingle input[name='price']").prop("required", false);
             } else {
                 $("#ticketDetailsSingle").show();
                 $("#ticketDetailsCouple").hide();
+                $("#ticketDetailsSingle input[name='price']").prop("required", true);
             }
         }).trigger("change"); // Trigger change to apply default behavior
     });

@@ -469,20 +469,13 @@ if ($action === 'book_ticket') {
         exit;
     }
 
-    // Calculate Ticket Count & Subtotal (exact match to ticket.dart ticketpriceCount)
-    $entryType = strtolower(trim((string)($tp['entry_type'] ?? 'couple')));
-    if ($entryType === 'single') {
-        $totalTicket = ($guestsCouple * 2) + $guestsMale + $guestsFemale;
-        $basePrice = (float)($tp['price'] ?? 0);
-        $subtotal = round($totalTicket * $basePrice, 2);
-    } else {
-        $totalTicket = $guestsCouple + $guestsMale + $guestsFemale;
-        $cPrice = (float)($tp['couple_price'] ?? 0);
-        $mPrice = (float)($tp['male_price'] ?? 0);
-        $fPrice = (float)($tp['female_price'] ?? 0);
-        $basePrice = (float)($tp['price'] ?? 0);
-        $subtotal = round(($guestsCouple * $cPrice) + ($guestsMale * $mPrice) + ($guestsFemale * $fPrice), 2);
-    }
+    // Calculate Ticket Count & Discounted Subtotal via shared pricing engine
+    $calc = cg_calculate_booking_totals($tp, $guestsCouple, $guestsMale, $guestsFemale);
+    $totalTicket = $calc['total_ticket'];
+    $basePrice = $calc['unit_base_price'];
+    $originalSubtotal = $calc['original_subtotal'];
+    $discountSavings = $calc['discount_savings'];
+    $subtotal = $calc['subtotal'];
 
     // Check remaining ticket limit
     $tLimit = (int)($tp['tlimit'] ?? 0);
@@ -493,33 +486,35 @@ if ($action === 'book_ticket') {
         exit;
     }
 
-    // Validate Coupon
+    // Validate Coupon against discounted subtotal (prevents duplicate/excess discount)
     $couAmt = 0.0;
     if ($couponId > 0) {
         $today = date('Y-m-d');
         $cRow = $event->query("SELECT * FROM tbl_coupon WHERE id=$couponId AND status=1 LIMIT 1")->fetch_assoc();
         if ($cRow && (empty($cRow['cdate']) || $cRow['cdate'] >= $today) && $subtotal >= (float)$cRow['min_amt']) {
-            $couAmt = min($subtotal, (float)$cRow['c_value']);
+            $couAmt = min($subtotal, max(0.0, (float)$cRow['c_value']));
         }
     }
 
-    // Tax is 0 in mobile app (ticket.dart line 1980)
+    // Tax is 0 in mobile app (ticket.dart)
     $tax = 0.0;
-    $afterCoupon = max(0.0, round($subtotal - $couAmt + $tax, 2));
 
-    // Wallet calculation
+    // Wallet calculation + final total via shared adjustments helper
     $vp = $event->query("SELECT * FROM tbl_user WHERE id=$uid LIMIT 1")->fetch_assoc();
-    $userWalletBal = (float)($vp['wallet'] ?? 0);
-    $wallAmt = 0.0;
-    if ($useWalletFlag && $userWalletBal > 0 && $afterCoupon > 0) {
-        $wallAmt = min($userWalletBal, $afterCoupon);
-    }
-    if ($userWalletBal < $wallAmt) {
+    $userWalletBal = max(0.0, round((float)($vp['wallet'] ?? 0), 2));
+    $requestedWall = ($useWalletFlag && $userWalletBal > 0) ? $userWalletBal : 0.0;
+    $adj = cg_apply_checkout_adjustments($subtotal, $couAmt, $tax, $requestedWall, $userWalletBal);
+
+    $subtotal = $adj['subtotal'];
+    $couAmt = $adj['coupon_applied'];
+    $tax = $adj['tax'];
+    $wallAmt = $adj['wallet_applied'];
+    $totalAmt = $adj['total_amt'];
+
+    if ($userWalletBal + 0.001 < $wallAmt) {
         echo json_encode(['status' => 'error', 'message' => 'Wallet balance not sufficient. Please refresh and try again.']);
         exit;
     }
-
-    $totalAmt = max(0.0, round($afterCoupon - $wallAmt, 2));
     $pMethodId = 3; // Pay At Venue (exact match to mobile app selectidpay = "3")
     $transactionId = '0'; // exact match to mobile app buyNoworder(0)
     $typeName = $event->real_escape_string($tp['name'] ?: 'Entry Pass');

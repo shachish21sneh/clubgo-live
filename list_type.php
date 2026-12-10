@@ -27,7 +27,7 @@ if ($search === '') {
 }
 $total_pages = ($total_records > 0) ? (int)ceil($total_records / $records_per_page) : 0;
 
-$main_query = "SELECT tp.id, tp.name, tp.price, tp.couple_price, tp.entry_type, tp.tlimit, tp.status, e.title AS event_title
+$main_query = "SELECT tp.id, tp.name, tp.price, tp.discount_price, tp.couple_price, tp.discount_couple_price, tp.female_price, tp.discount_female_price, tp.male_price, tp.discount_male_price, tp.entry_type, tp.tlimit, tp.status, e.title AS event_title
                FROM tbl_type_price tp
                LEFT JOIN tbl_event e ON tp.eid = e.id
                $search_condition
@@ -116,16 +116,27 @@ $city = $event->query($main_query);
                                         <tbody>
                                         <?php 
 										$i = $offset;
+                                        $curr = $set['currency'] ?? '₹';
                                         if ($city && $city->num_rows > 0) {
                                             while ($row = $city->fetch_assoc()) {
                                                 $i++;
-                                                $dispPrice = ((float)$row['price'] > 0) ? $row['price'] : ($row['couple_price'] ?? 0);
+                                                $tierMin = cg_tier_min_display_price($row);
 										?>
 											<tr>
                                                 <td class="adm-col-tight"><?php echo $i; ?></td>
 												<td class="adm-col-title"><div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['event_title'] ?? ''); ?>"><?php echo htmlspecialchars($row['event_title'] ?? ''); ?></div></td>
 												<td><strong><?php echo htmlspecialchars($row['name'] ?? ''); ?></strong></td>
-												<td class="adm-nowrap"><?php echo htmlspecialchars($dispPrice . $set['currency']); ?></td>
+												<td class="adm-nowrap">
+                                                    <?php if ($tierMin === null): ?>
+                                                        <span class="badge bg-light text-dark">Free</span>
+                                                    <?php elseif ($tierMin['has_discount']): ?>
+                                                        <del class="text-muted me-1"><?php echo htmlspecialchars(cg_format_money($tierMin['original'], $curr)); ?></del>
+                                                        <strong class="text-success"><?php echo htmlspecialchars(cg_format_money($tierMin['effective'], $curr)); ?></strong>
+                                                        <span class="badge bg-success ms-1" style="font-size:10px;"><?php echo (int)$tierMin['percent_off']; ?>% OFF</span>
+                                                    <?php else: ?>
+                                                        <strong><?php echo htmlspecialchars(cg_format_money($tierMin['effective'], $curr)); ?></strong>
+                                                    <?php endif; ?>
+                                                </td>
 												<td class="adm-nowrap"><?php echo (int)$row['tlimit']; ?></td>
 												<td class="adm-col-tight">
 												<?php if ($row['status'] == 1) { ?>

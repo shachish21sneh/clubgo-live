@@ -76,32 +76,40 @@ if (!empty($ev['cid'])) {
     }
 }
 
-// Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php)
+// Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php + shared pricing engine)
 $ticketList = [];
 $tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 if ($tQuery) {
     while ($row = $tQuery->fetch_assoc()) {
+        $tier = cg_resolve_ticket_tier_pricing($row);
         $ticketList[] = [
             'typeid' => (int)$row['id'],
             'ticket_type' => $row['type'] ?? '',
             'ticket_name' => $row['name'] ?: 'General Entry',
             'ticket_details' => $row['details'] ?? '',
-            'ticket_price' => (float)($row['price'] ?? 0),
+            'ticket_price' => $tier['single']['original'],
+            'ticket_discount' => $tier['single']['discount'],
+            'ticket_effective_price' => $tier['single']['effective'],
+            'ticket_desc' => trim((string)($row['description'] ?? '')),
             'ticket_stime' => !empty($row['start_time']) ? $row['start_time'] : ($ev['stime'] ?: '21:00:00'),
             'ticket_etime' => !empty($row['end_time']) ? $row['end_time'] : ($ev['etime'] ?: '23:59:00'),
             'ticket_limit' => max(0, (int)($row['tlimit'] ?? 0) - (int)($row['ticket_book'] ?? 0)),
             'tlimit' => (int)($row['tlimit'] ?? 0),
             'couple_ratio' => !empty(trim((string)($row['couple_ratio'] ?? ''))) ? trim((string)$row['couple_ratio']) : '1:3',
-            'entry_type' => strtolower(trim((string)($row['entry_type'] ?? 'couple'))),
+            'entry_type' => $tier['entry_type'],
             'ticket_singlename' => $row['single_name'] ?? '',
-            'ticket_cprice' => (float)($row['couple_price'] ?? 0),
-            'ticket_cdiscount' => (float)($row['discount_couple_price'] ?? 0),
+            'has_discount' => $tier['has_discount'],
+            'ticket_cprice' => $tier['couple']['original'],
+            'ticket_cdiscount' => $tier['couple']['discount'],
+            'ticket_ceffective_price' => $tier['couple']['effective'],
             'ticket_cdesc' => trim((string)($row['description_couple'] ?? '')),
-            'ticket_fprice' => (float)($row['female_price'] ?? 0),
-            'ticket_fdiscount' => (float)($row['discount_female_price'] ?? 0),
+            'ticket_fprice' => $tier['female']['original'],
+            'ticket_fdiscount' => $tier['female']['discount'],
+            'ticket_feffective_price' => $tier['female']['effective'],
             'ticket_fdesc' => trim((string)($row['description_female'] ?? '')),
-            'ticket_mprice' => (float)($row['male_price'] ?? 0),
-            'ticket_mdiscount' => (float)($row['discount_male_price'] ?? 0),
+            'ticket_mprice' => $tier['male']['original'],
+            'ticket_mdiscount' => $tier['male']['discount'],
+            'ticket_meffective_price' => $tier['male']['effective'],
             'ticket_mdesc' => trim((string)($row['description_male'] ?? '')),
         ];
     }
@@ -361,8 +369,16 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                         </div>
                     </div>
 
-                    <!-- Price Rows (mirrors mobile app priceRow: Sub Total, Wallet, Coupon, Total / Pay At Venue) -->
+                    <!-- Price Rows (Original Price, Ticket Discount, Sub Total, Coupon, Wallet, Total / Pay At Venue) -->
                     <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
+                        <div style="display:none; justify-content:space-between;" id="priceOriginalRow">
+                            <span style="color:var(--text-muted);">Original Price:</span>
+                            <span style="color:var(--text-muted); text-decoration:line-through; font-weight:600;" id="priceOriginalVal"><?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
+                        <div style="display:none; justify-content:space-between; color:var(--success);" id="priceDiscountRow">
+                            <span>Ticket Discount:</span>
+                            <span style="font-weight:700;" id="priceDiscountVal">- <?php echo htmlspecialchars($currency); ?>0.00</span>
+                        </div>
                         <div style="display:flex; justify-content:space-between;">
                             <span style="color:var(--text-muted);">Sub Total:</span>
                             <span style="font-weight:700;" id="priceSubtotal"><?php echo htmlspecialchars($currency); ?>0.00</span>
@@ -518,6 +534,11 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                 </div>
             </div>
 
+            <div class="cg-savings-banner" id="modalSavingsBanner">
+                <span>Discount Applied</span>
+                <span id="modalSavingsText">You save ₹0.00</span>
+            </div>
+
             <!-- Collapsible Terms Preview -->
             <div id="termsPreviewBox" style="display:none; max-height:140px; overflow-y:auto; padding:12px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:12px; color:var(--text-secondary); margin-bottom:14px; line-height:1.6;">
                 <?php echo !empty($ev['term_and_condition']) ? $ev['term_and_condition'] : '<ul><li>Valid physical Govt ID proof is mandatory (21+).</li><li>Club rules and couple ratio policies apply at entry.</li></ul>'; ?>
@@ -576,11 +597,54 @@ let calc = {
 
 // Coupon & Pricing State
 let appliedCoupon = null; // { id, code, title, value, min_amt }
+let originalSubtotal = 0;
+let ticketDiscountSavings = 0;
 let subtotal = 0;
 let couponAmt = 0;
 let walletAmt = 0;
 let grandTotal = 0;
 let totalTicketCount = 0;
+
+// Shared Discount Price Engine (exact match to include/price_helpers.php)
+function parsePriceVal(raw) {
+    if (raw === null || raw === undefined || raw === '') return 0;
+    const cleaned = String(raw).replace(/[,₹$€£\s]/g, '');
+    const n = parseFloat(cleaned);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.round(n * 100) / 100;
+}
+
+function resolveUnitPrice(origRaw, discRaw) {
+    const original = parsePriceVal(origRaw);
+    const rawDiscount = parsePriceVal(discRaw);
+    if (original > 0 && rawDiscount > 0 && rawDiscount < original) {
+        const savings = Math.round((original - rawDiscount) * 100) / 100;
+        const pct = Math.max(1, Math.min(99, Math.round((savings / original) * 100)));
+        return { original, discount: rawDiscount, effective: rawDiscount, hasDiscount: true, savings, percentOff: pct };
+    }
+    return { original, discount: 0, effective: original, hasDiscount: false, savings: 0, percentOff: 0 };
+}
+
+function formatPriceNum(n) {
+    const val = Math.round((Number(n) || 0) * 100) / 100;
+    return Math.abs(val - Math.round(val)) < 0.005
+        ? Math.round(val).toLocaleString('en-IN')
+        : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function renderUnitPriceHtml(unit, showBadge = true) {
+    const c = escapeHtml(CURRENCY);
+    if (!unit || unit.effective <= 0) {
+        return `<span class="cg-price-now">${c}0</span>`;
+    }
+    if (unit.hasDiscount) {
+        const badge = (showBadge && unit.percentOff > 0)
+            ? `<span class="cg-price-off-badge">${unit.percentOff}% OFF</span>`
+            : '';
+        return `<span class="cg-price-wrap"><span class="cg-price-orig">${c}${formatPriceNum(unit.original)}</span><span class="cg-price-now">${c}${formatPriceNum(unit.effective)}</span>${badge}</span>`;
+    }
+    return `<span class="cg-price-now">${c}${formatPriceNum(unit.effective)}</span>`;
+}
 
 function showBookingToast(msg, type = 'info') {
     const el = document.getElementById('bookingToast');
@@ -865,9 +929,13 @@ function renderTickets() {
         const isSelected = selectedTicket && selectedTicket.typeid === t.typeid;
         const endLbl = t.ticket_etime ? (' - ' + formatTime12(t.ticket_etime)) : '';
         const soldOut = (t.tlimit > 0 && t.ticket_limit <= 0);
+        const offerBadge = t.has_discount ? '<span class="cg-ticket-discount-tag">Discount</span>' : '';
         return `<button type="button" class="cg-ticket-pill-card ${isSelected ? 'active' : ''} ${soldOut ? 'disabled' : ''}"
                     ${soldOut ? 'disabled' : `onclick="onSelectTicketIndex(${idx})"`}>
-                    <div class="cg-ticket-pill-name">${escapeHtml(t.ticket_name)}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div class="cg-ticket-pill-name">${escapeHtml(t.ticket_name)}</div>
+                        ${offerBadge}
+                    </div>
                     ${t.ticket_details ? `<div class="cg-ticket-pill-sub">${escapeHtml(t.ticket_details)}</div>` : ''}
                     <div class="cg-ticket-pill-meta">
                         <span>${formatTime12(t.ticket_stime)}${endLbl}</span>
@@ -893,15 +961,28 @@ function selectTicketTier(ticket) {
     appliedCoupon = null;
     updateCouponUI();
 
-    // Update guest price & description labels (exact match to ticket.dart lines 982, 1228, 1474)
+    // Update guest price & description labels with original + discounted pricing
     const isSingle = (ticket.entry_type === 'single');
-    document.getElementById('couplePriceLabel').innerText = CURRENCY + (isSingle ? 0 : ticket.ticket_cprice);
-    document.getElementById('malePriceLabel').innerText = CURRENCY + (isSingle ? ticket.ticket_price : ticket.ticket_mprice);
-    document.getElementById('femalePriceLabel').innerText = CURRENCY + (isSingle ? 0 : ticket.ticket_fprice);
-
-    document.getElementById('coupleDescLabel').innerText = ticket.ticket_cdesc || '';
-    document.getElementById('maleDescLabel').innerText = ticket.ticket_mdesc || '';
-    document.getElementById('femaleDescLabel').innerText = ticket.ticket_fdesc || '';
+    if (isSingle) {
+        const singleUnit = resolveUnitPrice(ticket.ticket_price, ticket.ticket_discount);
+        const coupleUnit = resolveUnitPrice(singleUnit.original * 2, singleUnit.hasDiscount ? singleUnit.discount * 2 : 0);
+        document.getElementById('couplePriceLabel').innerHTML = renderUnitPriceHtml(coupleUnit, true);
+        document.getElementById('malePriceLabel').innerHTML = renderUnitPriceHtml(singleUnit, true);
+        document.getElementById('femalePriceLabel').innerHTML = renderUnitPriceHtml(singleUnit, true);
+        document.getElementById('coupleDescLabel').innerText = ticket.ticket_desc || '';
+        document.getElementById('maleDescLabel').innerText = ticket.ticket_desc || '';
+        document.getElementById('femaleDescLabel').innerText = ticket.ticket_desc || '';
+    } else {
+        const coupleUnit = resolveUnitPrice(ticket.ticket_cprice, ticket.ticket_cdiscount);
+        const maleUnit = resolveUnitPrice(ticket.ticket_mprice, ticket.ticket_mdiscount);
+        const femaleUnit = resolveUnitPrice(ticket.ticket_fprice, ticket.ticket_fdiscount);
+        document.getElementById('couplePriceLabel').innerHTML = renderUnitPriceHtml(coupleUnit, true);
+        document.getElementById('malePriceLabel').innerHTML = renderUnitPriceHtml(maleUnit, true);
+        document.getElementById('femalePriceLabel').innerHTML = renderUnitPriceHtml(femaleUnit, true);
+        document.getElementById('coupleDescLabel').innerText = ticket.ticket_cdesc || '';
+        document.getElementById('maleDescLabel').innerText = ticket.ticket_mdesc || '';
+        document.getElementById('femaleDescLabel').innerText = ticket.ticket_fdesc || '';
+    }
 
     document.getElementById('ratioRuleBadge').innerText = `Couple : Male Ratio ${cr}:${mr}`;
     document.getElementById('guestCounterCard').style.display = 'block';
@@ -984,26 +1065,38 @@ function updateCounterDisplay() {
 
 function recalcPricing() {
     if (!selectedTicket) {
+        originalSubtotal = 0;
+        ticketDiscountSavings = 0;
         subtotal = 0;
         totalTicketCount = 0;
     } else if (selectedTicket.entry_type === 'single') {
+        const singleUnit = resolveUnitPrice(selectedTicket.ticket_price, selectedTicket.ticket_discount);
         totalTicketCount = (calc.couples * 2) + calc.males + calc.females;
-        subtotal = totalTicketCount * selectedTicket.ticket_price;
+        originalSubtotal = Math.round(totalTicketCount * singleUnit.original * 100) / 100;
+        subtotal = Math.round(totalTicketCount * singleUnit.effective * 100) / 100;
+        ticketDiscountSavings = Math.max(0, Math.round((originalSubtotal - subtotal) * 100) / 100);
     } else {
+        const coupleUnit = resolveUnitPrice(selectedTicket.ticket_cprice, selectedTicket.ticket_cdiscount);
+        const maleUnit = resolveUnitPrice(selectedTicket.ticket_mprice, selectedTicket.ticket_mdiscount);
+        const femaleUnit = resolveUnitPrice(selectedTicket.ticket_fprice, selectedTicket.ticket_fdiscount);
         totalTicketCount = calc.couples + calc.males + calc.females;
-        subtotal = (calc.couples * selectedTicket.ticket_cprice) +
-                   (calc.males * selectedTicket.ticket_mprice) +
-                   (calc.females * selectedTicket.ticket_fprice);
+        originalSubtotal = Math.round(
+            ((calc.couples * coupleUnit.original) + (calc.males * maleUnit.original) + (calc.females * femaleUnit.original)) * 100
+        ) / 100;
+        subtotal = Math.round(
+            ((calc.couples * coupleUnit.effective) + (calc.males * maleUnit.effective) + (calc.females * femaleUnit.effective)) * 100
+        ) / 100;
+        ticketDiscountSavings = Math.max(0, Math.round((originalSubtotal - subtotal) * 100) / 100);
     }
 
-    // Re-check coupon minimum bill
+    // Re-check coupon minimum bill against discounted subtotal (prevents duplicate/invalid discount)
     if (appliedCoupon && subtotal < appliedCoupon.min_amt) {
         appliedCoupon = null;
         updateCouponUI();
     }
-    couponAmt = appliedCoupon ? Math.min(subtotal, appliedCoupon.value) : 0;
+    couponAmt = appliedCoupon ? Math.min(subtotal, Math.max(0, appliedCoupon.value)) : 0;
 
-    const afterCoupon = Math.max(0, subtotal - couponAmt);
+    const afterCoupon = Math.max(0, Math.round((subtotal - couponAmt) * 100) / 100);
 
     // Wallet toggle
     const walletSwitch = document.getElementById('walletToggleSwitch');
@@ -1013,7 +1106,19 @@ function recalcPricing() {
         walletAmt = 0;
     }
 
-    grandTotal = Math.max(0, afterCoupon - walletAmt);
+    grandTotal = Math.max(0, Math.round((afterCoupon - walletAmt) * 100) / 100);
+
+    const origRow = document.getElementById('priceOriginalRow');
+    const discRow = document.getElementById('priceDiscountRow');
+    if (ticketDiscountSavings > 0) {
+        origRow.style.display = 'flex';
+        discRow.style.display = 'flex';
+        document.getElementById('priceOriginalVal').innerText = CURRENCY + originalSubtotal.toFixed(2);
+        document.getElementById('priceDiscountVal').innerText = '- ' + CURRENCY + ticketDiscountSavings.toFixed(2);
+    } else {
+        origRow.style.display = 'none';
+        discRow.style.display = 'none';
+    }
 
     document.getElementById('priceSubtotal').innerText = CURRENCY + subtotal.toFixed(2);
 
@@ -1163,7 +1268,23 @@ function openBookingSummaryModal() {
     document.getElementById('modalSelectedDate').innerText = selDateObj ? formatDateChip(selDateObj) : selectedDateStr;
     document.getElementById('modalSelectedTime').innerText = formatTime12(selectedTimeStr);
     document.getElementById('modalLastEntryTime').innerText = formatTime12(selectedTicket.ticket_etime);
-    document.getElementById('modalPayAtVenue').innerText = CURRENCY + grandTotal.toFixed(2);
+
+    const totalSavings = Math.round((ticketDiscountSavings + couponAmt) * 100) / 100;
+    const payEl = document.getElementById('modalPayAtVenue');
+    if (totalSavings > 0 && originalSubtotal > grandTotal) {
+        payEl.innerHTML = `<span class="cg-price-orig" style="font-size:13px; margin-right:6px;">${escapeHtml(CURRENCY)}${originalSubtotal.toFixed(2)}</span><span>${escapeHtml(CURRENCY)}${grandTotal.toFixed(2)}</span>`;
+    } else {
+        payEl.innerText = CURRENCY + grandTotal.toFixed(2);
+    }
+
+    const savBanner = document.getElementById('modalSavingsBanner');
+    if (totalSavings > 0) {
+        savBanner.style.display = 'flex';
+        document.getElementById('modalSavingsText').innerText = `You save ${CURRENCY}${totalSavings.toFixed(2)}`;
+    } else {
+        savBanner.style.display = 'none';
+    }
+
     document.getElementById('summaryErrorBox').style.display = 'none';
     document.getElementById('acceptTermsCheckbox').checked = false;
 

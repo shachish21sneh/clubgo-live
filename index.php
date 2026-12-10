@@ -92,21 +92,22 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
         if ($favRes) while ($fr = $favRes->fetch_assoc()) $userBookmarks[(int)$fr['eid']] = true;
     }
 
-    $pricesMap = [];
-    $pRes = $event->query("SELECT eid, price, couple_price, female_price, male_price FROM tbl_type_price WHERE eid IN ($eidString) ORDER BY price ASC");
+    $pricesByEid = [];
+    $pRes = $event->query("SELECT eid, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid IN ($eidString) AND status=1");
     if ($pRes) {
         while ($pr = $pRes->fetch_assoc()) {
-            $eIdKey = (int)$pr['eid'];
-            if (!isset($pricesMap[$eIdKey])) {
-                $prices = array_filter([(float)$pr['price'], (float)$pr['couple_price'], (float)$pr['female_price'], (float)$pr['male_price']], function($p) { return $p > 0; });
-                $pricesMap[$eIdKey] = !empty($prices) ? min($prices) : 0;
-            }
+            $pricesByEid[(int)$pr['eid']][] = $pr;
         }
+    }
+    $pricesMap = [];
+    foreach ($pricesByEid as $eIdKey => $tierRows) {
+        $pricesMap[$eIdKey] = cg_event_min_display_price($tierRows);
     }
 
     foreach ($rawEvents as $ev) {
         $eid = (int)$ev['id'];
-        $ev['min_price'] = $pricesMap[$eid] ?? 0;
+        $ev['min_price_info'] = $pricesMap[$eid] ?? null;
+        $ev['min_price'] = $ev['min_price_info'] ? $ev['min_price_info']['effective'] : 0;
         $ev['is_bookmarked'] = isset($userBookmarks[$eid]);
         $evCatLabel = 'DJ Night';
         if (!empty($ev['cid'])) {
@@ -388,10 +389,11 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
                             <div class="event-price-box">
                                 <span class="price-label"><?php echo $isEvRsvp ? 'Guestlist' : (($ev['min_price'] > 0) ? 'Starts from' : 'Entry'); ?></span>
                                 <span class="price-amount">
+                                    <?php $cardCurr = $set['currency'] ?? '₹'; ?>
                                     <?php if ($isEvRsvp): ?>
                                         <span class="cg-price-free">Free RSVP</span>
-                                    <?php elseif ($ev['min_price'] > 0): ?>
-                                        ₹<?php echo number_format($ev['min_price']); ?>
+                                    <?php elseif (!empty($ev['min_price_info']) && $ev['min_price_info']['effective'] > 0): ?>
+                                        <?php echo cg_render_price_html($ev['min_price_info'], $cardCurr, 'Free Entry', true); ?>
                                     <?php else: ?>
                                         <span class="cg-price-free">Free Entry</span>
                                     <?php endif; ?>
