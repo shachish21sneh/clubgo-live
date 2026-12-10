@@ -115,7 +115,7 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <a href="events" class="nav-link" data-nav="events">Events</a>
                     <a href="venues" class="nav-link" data-nav="venues">Clubs</a>
                     <a href="offers" class="nav-link" data-nav="offers">Offers</a>
-                    <a href="blog" class="nav-link" data-nav="blog">Blog</a>
+                    <a href="blog" class="nav-link" data-nav="blog">News</a>
                 </nav>
 
                 <?php if ($loggedInUser): ?>
@@ -226,7 +226,7 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                 <a href="events" class="mobile-drawer-link" data-nav="events">Upcoming Events</a>
                 <a href="venues" class="mobile-drawer-link" data-nav="venues">Clubs &amp; Lounges</a>
                 <a href="offers" class="mobile-drawer-link" data-nav="offers">Free Guestlist &amp; Offers</a>
-                <a href="blog" class="mobile-drawer-link" data-nav="blog">Nightlife Blog</a>
+                <a href="blog" class="mobile-drawer-link" data-nav="blog">News</a>
             </nav>
 
             <div class="mobile-drawer-section-label">Your Account</div>
