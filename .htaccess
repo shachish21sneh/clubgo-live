@@ -42,6 +42,19 @@
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^news/?$ blog.php [L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^news/category/([^/]+)/?$ blog.php?cat_slug=$1 [L,QSA]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^news/([^/]+)/?$ blog_detail.php?slug=$1 [L,QSA]
+
+  # Legacy /blog routes (handled via 301 redirect to /news in PHP)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^blog/?$ blog.php [L,QSA]
 
   RewriteCond %{REQUEST_FILENAME} !-f

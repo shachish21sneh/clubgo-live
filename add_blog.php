@@ -169,7 +169,7 @@ if ($curCat !== '' && !in_array($curCat, $defaultCats, true)) {
                             $seoRow = $blog ?? [];
                             $seoConfig = [
                                 'show_slug'     => true,
-                                'url_prefix'    => 'https://www.clubgo.in/v2/blog/',
+                                'url_prefix'    => 'https://www.clubgo.in/v2/news/',
                                 'default_title' => !empty($blog['title']) ? ($blog['title'] . ' - ClubGo Blog') : 'Blog Article Title - ClubGo Blog',
                                 'default_desc'  => !empty($blog['excerpt']) ? $blog['excerpt'] : 'Nightlife guides, party tips & club spotlights on ClubGo.',
                             ];

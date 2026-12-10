@@ -92,6 +92,18 @@ if (!function_exists('cg_is_legacy_php_request')) {
     }
 }
 
+if (!function_exists('cg_is_legacy_path_prefix')) {
+    function cg_is_legacy_path_prefix($prefix) {
+        if (!in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD'], true)) {
+            return false;
+        }
+        $reqPath = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        $base = cg_base_path();
+        $cleanPrefix = trim((string)$prefix, '/');
+        return (bool)preg_match('#^' . preg_quote($base, '#') . preg_quote($cleanPrefix, '#') . '(?:/|$)#i', $reqPath);
+    }
+}
+
 if (!function_exists('cg_redirect_301')) {
     function cg_redirect_301($relativePath = '') {
         header('HTTP/1.1 301 Moved Permanently');
@@ -263,7 +275,7 @@ if (!function_exists('cg_blog_url')) {
         } elseif ($slug === '' && is_string($blog)) {
             $slug = cg_slugify($blog, 'post');
         }
-        return 'blog/' . rawurlencode($slug);
+        return 'news/' . rawurlencode($slug);
     }
 }
 
@@ -271,7 +283,7 @@ if (!function_exists('cg_blogs_url')) {
     function cg_blogs_url($catSlug = '', $searchQ = '') {
         $catSlug = trim((string)$catSlug);
         $searchQ = trim((string)$searchQ);
-        $path = $catSlug !== '' ? ('blog/category/' . rawurlencode($catSlug)) : 'blog';
+        $path = $catSlug !== '' ? ('news/category/' . rawurlencode($catSlug)) : 'news';
         if ($searchQ !== '') {
             return $path . '?' . http_build_query(['q' => $searchQ]);
         }

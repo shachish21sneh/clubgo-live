@@ -29,7 +29,7 @@ $globalPages = [
     'events' => ['events', 'daily', '0.9'],
     'offers' => ['offers', 'daily', '0.9'],
     'venues' => ['venues', 'daily', '0.9'],
-    'blog'   => ['blog', 'daily', '0.8'],
+    'blog'   => ['news', 'daily', '0.8'],
 ];
 foreach ($globalPages as $key => $cfg) {
     $seo = cg_load_page_seo($event, $key);

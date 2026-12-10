@@ -30,7 +30,7 @@ $urlMap = [
     'events' => 'https://www.clubgo.in/v2/events',
     'offers' => 'https://www.clubgo.in/v2/offers',
     'venues' => 'https://www.clubgo.in/v2/venues',
-    'blog'   => 'https://www.clubgo.in/v2/blog',
+    'blog'   => 'https://www.clubgo.in/v2/news',
 ];
 
 // Quick SEO coverage stats

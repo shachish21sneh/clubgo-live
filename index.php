@@ -185,7 +185,7 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
                         <a href="events/today" class="cg-shortcut-pill">Tonight</a>
                         <a href="events/weekend" class="cg-shortcut-pill">This Weekend</a>
                         <a href="venues" class="cg-shortcut-pill">Top Clubs</a>
-                        <a href="blog" class="cg-shortcut-pill">Nightlife Guides</a>
+                        <a href="news" class="cg-shortcut-pill">Nightlife Guides</a>
                     </div>
 
                     <!-- Platform Proof Metrics -->
@@ -509,7 +509,7 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
                     <span class="section-tag">ClubGo Journal</span>
                     <h2 class="section-title">Nightlife Guides &amp; Party Tips</h2>
                 </div>
-                <a href="blog" class="section-link">
+                <a href="news" class="section-link">
                     <span>Read All Articles</span>
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>

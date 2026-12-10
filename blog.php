@@ -22,8 +22,8 @@ if ($selectedCat === '') {
     $catSlug = '';
 }
 
-// 301 SEO Redirect from legacy blog.php -> /v2/blog
-if (cg_is_legacy_php_request('blog.php')) {
+// 301 SEO Redirect from legacy blog.php or /blog -> /v2/news
+if (cg_is_legacy_php_request('blog.php') || cg_is_legacy_path_prefix('blog')) {
     cg_redirect_301(cg_blogs_url($catSlug, $searchQ));
 }
 
@@ -182,7 +182,7 @@ if ($pRes) {
             <div style="text-align:center; padding:64px 20px; background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border);">
                 <h3 style="font-size:20px; margin-bottom:8px;">No articles found</h3>
                 <p style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Try clearing your search filter or browse all ClubGo nightlife stories.</p>
-                <a href="blog" class="btn btn-primary btn-pill">View All Articles</a>
+                <a href="news" class="btn btn-primary btn-pill">View All Articles</a>
             </div>
             <?php endif; ?>
 

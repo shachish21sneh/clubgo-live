@@ -21,8 +21,13 @@ if ($reqSlug !== '') {
 }
 
 if (!$post) {
-    header('Location: ' . cg_base_path() . 'blog');
+    header('Location: ' . cg_base_path() . 'news');
     exit;
+}
+
+// 301 SEO Redirect from legacy blog_detail.php or /blog/<slug> -> /v2/news/<slug>
+if (cg_is_legacy_php_request('blog_detail.php') || cg_is_legacy_path_prefix('blog')) {
+    cg_redirect_301(cg_blog_url($post));
 }
 
 $blogId = (int)$post['id'];
@@ -100,7 +105,7 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
         <nav class="cg-blog-crumb" aria-label="Breadcrumb">
             <a href="./">Home</a>
             <span>/</span>
-            <a href="blog">Blog</a>
+            <a href="news">News</a>
             <span>/</span>
             <a href="<?php echo htmlspecialchars(cg_blogs_url(cg_slugify($post['category']))); ?>"><?php echo htmlspecialchars($post['category']); ?></a>
         </nav>
@@ -192,7 +197,7 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
                     <span class="section-tag">Keep Reading</span>
                     <h2 class="section-title">More from ClubGo Journal</h2>
                 </div>
-                <a href="blog" class="section-link">
+                <a href="news" class="section-link">
                     <span>All Articles</span>
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>

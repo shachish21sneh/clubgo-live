@@ -130,7 +130,7 @@ $i = $offset;
                                 </select>
                             </div>
 
-                            <a href="blog" target="_blank" class="btn btn-outline-primary btn-sm adm-filter-apply">
+                            <a href="news" target="_blank" class="btn btn-outline-primary btn-sm adm-filter-apply">
                                 <i class="fas fa-external-link-alt"></i> Open Public Blog
                             </a>
                         </div>

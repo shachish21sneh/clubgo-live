@@ -71,7 +71,7 @@ if (isset($event) && $event instanceof mysqli) {
                         <li><a href="events" class="footer-link">All Upcoming Events</a></li>
                         <li><a href="venues" class="footer-link">Popular Clubs &amp; Lounges</a></li>
                         <li><a href="offers" class="footer-link">Free Guestlist Passes</a></li>
-                        <li><a href="blog" class="footer-link">Nightlife Blog &amp; Guides</a></li>
+                        <li><a href="news" class="footer-link">Nightlife News &amp; Guides</a></li>
                         <li><a href="wallet" class="footer-link">Refer &amp; Earn Rewards</a></li>
                         <li><a href="page/contact-us" class="footer-link">Contact &amp; Support</a></li>
                     </ul>
