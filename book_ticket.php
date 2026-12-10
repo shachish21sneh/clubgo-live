@@ -105,6 +105,7 @@ if ($tQuery) {
             'ticket_mdesc' => trim((string)($row['description_male'] ?? '')),
         ];
     }
+    $ticketList = cg_sort_ticket_rows_by_time($ticketList, 'ticket_stime', $ev['stime'] ?? '', 'typeid');
 }
 
 // Fetch Active Coupons (auto-expire past coupons like eapi/e_couponlist.php)
@@ -548,6 +549,7 @@ const CURRENCY = <?php echo json_encode($currency); ?>;
 const EVENT_ID = <?php echo (int)$eid; ?>;
 const EVENT_SDATE = <?php echo json_encode($ev['sdate']); ?>;
 const EVENT_EDATE = <?php echo json_encode($ev['edate'] ?: $ev['sdate']); ?>;
+const EVENT_STIME = <?php echo json_encode($ev['stime'] ?? ''); ?>;
 const USER_WALLET = <?php echo (float)$userWallet; ?>;
 const IS_LOGGED_IN = <?php echo $loggedInUser ? 'true' : 'false'; ?>;
 const TICKET_LIST = <?php echo json_encode($ticketList, JSON_UNESCAPED_UNICODE); ?>;
@@ -609,15 +611,69 @@ function formatDateChip(d) {
     return `${day} ${MONTHS_SHORT[d.getMonth()]}, ${DAYS_FULL[d.getDay()]}`;
 }
 
-function formatTime12(time24) {
-    if (!time24) return '';
-    const parts = time24.split(':');
-    let h = parseInt(parts[0], 10) || 0;
-    const m = String(parseInt(parts[1], 10) || 0).padStart(2, '0');
-    const period = h >= 12 ? 'PM' : 'AM';
-    h = h % 12;
-    if (h === 0) h = 12;
-    return `${h}:${m} ${period}`;
+function parseTimeToSeconds(timeStr) {
+    const raw = String(timeStr || '').trim();
+    if (!raw) return null;
+
+    // Supports both 12-hour ("11:59 AM", "2:00 PM", "6 PM") and 24-hour ("23:59:00", "02:00", "14:30")
+    const m = raw.match(/^(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?\s*([AaPp][Mm])?$/);
+    if (!m) return null;
+
+    let h = parseInt(m[1], 10);
+    const min = m[2] !== undefined ? parseInt(m[2], 10) : 0;
+    const sec = m[3] !== undefined ? parseInt(m[3], 10) : 0;
+    const ampm = m[4] ? m[4].toUpperCase() : '';
+
+    if (ampm) {
+        if (h < 1 || h > 12 || min > 59 || sec > 59) return null;
+        if (ampm === 'AM') {
+            h = (h === 12) ? 0 : h;
+        } else {
+            h = (h === 12) ? 12 : (h + 12);
+        }
+    } else {
+        if (h > 23 || min > 59 || sec > 59) return null;
+    }
+
+    return (h * 3600) + (min * 60) + sec;
+}
+
+function isOvernightSchedule(timesList, eventStartTime) {
+    const evSecs = parseTimeToSeconds(eventStartTime);
+    if (evSecs !== null && evSecs >= 18 * 3600) return true;
+    return (timesList || []).some(t => {
+        const s = parseTimeToSeconds(t);
+        return s !== null && s >= 18 * 3600;
+    });
+}
+
+function getChronologicalSortKey(timeStr, overnight) {
+    const secs = parseTimeToSeconds(timeStr);
+    if (secs === null) return Number.MAX_SAFE_INTEGER;
+    // For overnight/nightlife schedules, 00:00–05:59 follow after 11:59 PM
+    return (overnight && secs < 6 * 3600) ? (secs + 24 * 3600) : secs;
+}
+
+function sortTimesChronologically(timesList, eventStartTime) {
+    const list = Array.from(timesList || []);
+    const overnight = isOvernightSchedule(list, eventStartTime);
+    return list.sort((a, b) => {
+        const ka = getChronologicalSortKey(a, overnight);
+        const kb = getChronologicalSortKey(b, overnight);
+        if (ka !== kb) return ka - kb;
+        return String(a).localeCompare(String(b));
+    });
+}
+
+function formatTime12(timeRaw) {
+    const secs = parseTimeToSeconds(timeRaw);
+    if (secs === null) return String(timeRaw || '');
+    const h24 = Math.floor(secs / 3600) % 24;
+    const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+    const period = h24 >= 12 ? 'PM' : 'AM';
+    let h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    return `${h12}:${m} ${period}`;
 }
 
 function parseRatio(ratioStr) {
@@ -648,17 +704,8 @@ function initDatesAndTimes() {
         }
     }
 
-    // Group tickets by ticket_stime (mirrors groupTicketsByTime in ticket.dart)
-    timeGroupedTickets = {};
-    uniqueTimes = [];
-    TICKET_LIST.forEach(t => {
-        const tm = t.ticket_stime || '00:00:00';
-        if (!timeGroupedTickets[tm]) {
-            timeGroupedTickets[tm] = [];
-            uniqueTimes.push(tm);
-        }
-        timeGroupedTickets[tm].push(t);
-    });
+    // Group tickets by ticket_stime and sort chronologically (mirrors groupTicketsByTime in ticket.dart)
+    rebuildSortedTimesForDate('');
 
     // Auto-select today if present, else first non-past date
     const today = new Date();
@@ -679,6 +726,8 @@ function initDatesAndTimes() {
 
     renderDates();
     if (selectedDateStr) {
+        // Apply independent chronological sorting for the selected date
+        rebuildSortedTimesForDate(selectedDateStr);
         // Auto-select first available non-past time slot
         const firstValidTime = findFirstAvailableTime(selectedDateStr);
         if (firstValidTime) {
@@ -693,6 +742,24 @@ function initDatesAndTimes() {
     }
 }
 
+function rebuildSortedTimesForDate(dateYmd) {
+    timeGroupedTickets = {};
+    const rawTimes = [];
+    TICKET_LIST.forEach(t => {
+        // If individual tickets carry a specific date, scope them to the selected date
+        if (dateYmd && t.ticket_date && String(t.ticket_date).split(' ')[0] !== dateYmd) {
+            return;
+        }
+        const tm = t.ticket_stime || '00:00:00';
+        if (!timeGroupedTickets[tm]) {
+            timeGroupedTickets[tm] = [];
+            rawTimes.push(tm);
+        }
+        timeGroupedTickets[tm].push(t);
+    });
+    uniqueTimes = sortTimesChronologically(rawTimes, EVENT_STIME);
+}
+
 function isTimePastForDate(dateYmd, timeStr) {
     const today = new Date();
     const sel = parseYMD(dateYmd);
@@ -700,12 +767,16 @@ function isTimePastForDate(dateYmd, timeStr) {
     const isToday = (sel.getFullYear() === today.getFullYear() && sel.getMonth() === today.getMonth() && sel.getDate() === today.getDate());
     if (!isToday) return false;
 
-    const parts = timeStr.split(':');
-    const hour = parseInt(parts[0], 10) || 0;
-    const minute = parseInt(parts[1], 10) || 0;
+    const secs = parseTimeToSeconds(timeStr);
+    if (secs === null) return false;
 
-    // Exact mobile app logic (ticket.dart lines 736-748): AM times (0-11) shift to next day
-    const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (hour < 12 ? 1 : 0), hour, minute, 0);
+    const hour = Math.floor(secs / 3600);
+    const minute = Math.floor((secs % 3600) / 60);
+    const overnight = isOvernightSchedule(uniqueTimes, EVENT_STIME);
+
+    // Post-midnight slots (00:00–05:59) in overnight schedules roll over to next morning
+    const dayOffset = (overnight && hour < 6) ? 1 : 0;
+    const checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, hour, minute, 0);
     return checkDate < today;
 }
 
@@ -737,6 +808,7 @@ function renderDates() {
 
 function onSelectDate(ymd) {
     selectedDateStr = ymd;
+    rebuildSortedTimesForDate(ymd);
     selectedTimeStr = findFirstAvailableTime(ymd);
     selectedTicket = null;
     resetCounters();

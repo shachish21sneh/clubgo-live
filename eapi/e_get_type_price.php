@@ -72,6 +72,7 @@ while($ev = $eventlist->fetch_assoc())
 
 		$ticket[] = $tick;
 	}
+	$ticket = cg_sort_ticket_rows_by_time($ticket, 'ticket_stime', $ev['stime'] ?? '', 'typeid');
 	$nav['ticketlist'] = $ticket;
 	$nav['event_disclaimer'] = $ev['disclaimer'];
 	$nav['event_tax'] = $set['tax'];

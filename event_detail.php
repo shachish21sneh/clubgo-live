@@ -180,6 +180,7 @@ if ($tQuery) {
             if ($minPrice === 0 || $lowest < $minPrice) $minPrice = $lowest;
         }
     }
+    $ticketTypes = cg_sort_ticket_rows_by_time($ticketTypes, 'start_time', $ev['stime'] ?? '', 'id');
 }
 
 // Sponsor
