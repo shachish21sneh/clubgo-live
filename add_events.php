@@ -213,31 +213,45 @@ $priorityVal = $isEdit
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Place Name <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" name="pname"
+                                            <input type="text" class="form-control" name="pname" id="eventPlaceName"
                                                 value="<?php echo htmlspecialchars($data['place_name'] ?? '', ENT_QUOTES); ?>"
                                                 placeholder="Enter Place Name" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-3 col-sm-6">
+                                    <div class="col-md-2 col-sm-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Latitude <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" name="latitude"
-                                                value="<?php echo htmlspecialchars($data['latitude'] ?? '0.0', ENT_QUOTES); ?>"
-                                                placeholder="28.5494" required>
+                                            <input type="text" class="form-control" name="latitude" id="eventLatitude"
+                                                value="<?php echo htmlspecialchars($data['latitude'] ?? '', ENT_QUOTES); ?>"
+                                                placeholder="e.g. 28.5494" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-3 col-sm-6">
+                                    <div class="col-md-2 col-sm-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Longitude <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" name="longtitude"
-                                                value="<?php echo htmlspecialchars($data['longtitude'] ?? '0.0', ENT_QUOTES); ?>"
-                                                placeholder="77.2515" required>
+                                            <input type="text" class="form-control" name="longtitude" id="eventLongitude"
+                                                value="<?php echo htmlspecialchars($data['longtitude'] ?? '', ENT_QUOTES); ?>"
+                                                placeholder="e.g. 77.2515" required>
                                         </div>
+                                    </div>
+                                    <div class="col-md-2 col-sm-12 d-flex align-items-end">
+                                        <div class="form-group mb-3 w-100">
+                                            <button type="button" id="fetchAddressBtn" class="btn btn-outline-primary w-100" style="height:40px; border-radius:8px; font-weight:600; white-space:nowrap;">
+                                                <i class="fa fa-map-pin me-1"></i> Fetch Address
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-12" id="geocodeFeedbackWrap" style="display:none; margin-top:-8px;">
+                                        <div id="geocodeStatusBox" class="alert py-2 px-3 mb-2" style="font-size:12.5px; border-radius:8px;"></div>
+                                        <div id="geocodeBreakdownBox" class="border rounded p-2 bg-light mb-2" style="display:none; font-size:12px;"></div>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-group mb-3">
-                                            <label class="form-label">Full Address <span class="text-danger">*</span></label>
-                                            <textarea class="form-control" rows="2" name="address" placeholder="Enter complete venue address" required><?php echo htmlspecialchars($data['address'] ?? ''); ?></textarea>
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
+                                                <label class="form-label mb-0">Full Address <span class="text-danger">*</span></label>
+                                                <small class="text-muted">Auto-filled from Latitude &amp; Longitude (you can edit manually anytime)</small>
+                                            </div>
+                                            <textarea class="form-control" rows="2" name="address" id="eventAddress" placeholder="Enter Latitude & Longitude to auto-fetch complete venue address, or type manually" required><?php echo htmlspecialchars($data['address'] ?? ''); ?></textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -563,17 +577,228 @@ $priorityVal = $isEdit
 <?php include 'include/footer.php'; ?>
 <script>
     $(document).ready(function () {
+        var $placeInput = $("#eventPlaceName");
+        var $latInput = $("#eventLatitude");
+        var $lngInput = $("#eventLongitude");
+        var $addrInput = $("#eventAddress");
+        var $fetchBtn = $("#fetchAddressBtn");
+        var $feedbackWrap = $("#geocodeFeedbackWrap");
+        var $statusBox = $("#geocodeStatusBox");
+        var $breakdownBox = $("#geocodeBreakdownBox");
+
+        var geocodeTimer = null;
+        var activeController = null;
+        var lastFetchedKey = "";
+        var placeAutoFilled = false;
+
+        $placeInput.on("input", function () {
+            placeAutoFilled = false;
+        });
+
         $("#venueDropdown").change(function () {
             var selectedOption = $(this).find(":selected");
             var placeName = selectedOption.data("place-name") || "";
             var address = selectedOption.data("address") || placeName;
             if (selectedOption.val()) {
-                $("input[name='pname']").val(placeName).prop("readonly", false);
-                $("textarea[name='address']").val(address).prop("readonly", false);
+                $placeInput.val(placeName).prop("readonly", false);
+                $addrInput.val(address).prop("readonly", false);
+                placeAutoFilled = false;
             } else {
-                $("input[name='pname']").val("").prop("readonly", false);
-                $("textarea[name='address']").val("").prop("readonly", false);
+                $placeInput.val("").prop("readonly", false);
+                $addrInput.val("").prop("readonly", false);
+                placeAutoFilled = false;
             }
+        });
+
+        function showGeoStatus(type, html) {
+            var clsMap = {
+                loading: "alert-info",
+                success: "alert-success",
+                warning: "alert-warning",
+                error: "alert-danger"
+            };
+            $feedbackWrap.show();
+            $statusBox.removeClass("alert-info alert-success alert-warning alert-danger")
+                .addClass(clsMap[type] || "alert-info")
+                .html(html);
+        }
+
+        function renderGeoBreakdown(addr) {
+            var fields = [
+                { label: "Venue / Building", val: addr.venue_name },
+                { label: "Street Address", val: addr.street_address },
+                { label: "Area / Locality", val: addr.area },
+                { label: "City", val: addr.city },
+                { label: "State", val: addr.state },
+                { label: "Country", val: addr.country },
+                { label: "Postal Code", val: addr.postal_code }
+            ];
+            var html = '<div class="row g-2">';
+            var any = false;
+            fields.forEach(function (f) {
+                if (f.val && String(f.val).trim() !== "") {
+                    any = true;
+                    html += '<div class="col-md-4 col-sm-6">'
+                        + '<span class="text-muted">' + escapeHtml(f.label) + ':</span> '
+                        + '<strong>' + escapeHtml(f.val) + '</strong>'
+                        + '</div>';
+                }
+            });
+            html += '</div>';
+
+            if (addr.venue_name && $placeInput.val().trim() !== "" && $placeInput.val().trim() !== addr.venue_name) {
+                html += '<div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">'
+                    + '<span class="text-muted">Detected Venue/Building: <strong>' + escapeHtml(addr.venue_name) + '</strong></span>'
+                    + '<button type="button" class="btn btn-outline-secondary btn-xs" id="applyDetectedPlaceBtn">Use as Place Name</button>'
+                    + '</div>';
+            }
+
+            if (any) {
+                $breakdownBox.html(html).show();
+                $("#applyDetectedPlaceBtn").off("click").on("click", function () {
+                    $placeInput.val(addr.venue_name);
+                    placeAutoFilled = true;
+                    $(this).closest("div").remove();
+                });
+            } else {
+                $breakdownBox.hide().empty();
+            }
+        }
+
+        function maybeSplitLatLngPair($source) {
+            var val = ($source.val() || "").trim();
+            var m = val.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+            if (m) {
+                $latInput.val(m[1]);
+                $lngInput.val(m[2]);
+                return true;
+            }
+            return false;
+        }
+
+        function fetchAddressFromCoords(forceRefresh) {
+            var latStr = ($latInput.val() || "").trim();
+            var lngStr = ($lngInput.val() || "").trim();
+
+            if (latStr === "" || lngStr === "") {
+                if (forceRefresh) {
+                    $breakdownBox.hide().empty();
+                    showGeoStatus("error", '<i class="fa fa-exclamation-circle me-1"></i>Please enter both Latitude and Longitude to fetch the address.');
+                }
+                return;
+            }
+
+            var latNum = Number(latStr);
+            var lngNum = Number(lngStr);
+            if (!Number.isFinite(latNum) || !Number.isFinite(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+                $breakdownBox.hide().empty();
+                showGeoStatus("error", '<i class="fa fa-exclamation-circle me-1"></i>Invalid coordinates. Latitude must be between -90 and 90, and Longitude between -180 and 180.');
+                return;
+            }
+
+            if (Math.abs(latNum) < 0.00001 && Math.abs(lngNum) < 0.00001) {
+                if (forceRefresh) {
+                    $breakdownBox.hide().empty();
+                    showGeoStatus("error", '<i class="fa fa-exclamation-circle me-1"></i>Please enter real venue coordinates instead of 0.0, 0.0.');
+                }
+                return;
+            }
+
+            var coordKey = latNum.toFixed(6) + "," + lngNum.toFixed(6);
+            if (!forceRefresh && coordKey === lastFetchedKey) {
+                return;
+            }
+
+            if (activeController && typeof activeController.abort === "function") {
+                activeController.abort();
+            }
+            activeController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+
+            $fetchBtn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin me-1"></i> Fetching...');
+            showGeoStatus("loading", '<i class="fa fa-spinner fa-spin me-1"></i>Resolving complete venue address for <strong>' + escapeHtml(latStr + ', ' + lngStr) + '</strong>...');
+
+            var url = "include/geocode_proxy.php?lat=" + encodeURIComponent(latStr) + "&lng=" + encodeURIComponent(lngStr);
+            fetch(url, {
+                method: "GET",
+                credentials: "same-origin",
+                signal: activeController ? activeController.signal : undefined
+            })
+            .then(function (resp) { return resp.json(); })
+            .then(function (data) {
+                $fetchBtn.prop("disabled", false).html('<i class="fa fa-map-pin me-1"></i> Fetch Address');
+
+                if (!data || !data.ok || !data.address) {
+                    $breakdownBox.hide().empty();
+                    showGeoStatus("error", '<i class="fa fa-exclamation-triangle me-1"></i>' + escapeHtml((data && data.message) || "Unable to resolve address for these coordinates. You can edit the address manually."));
+                    return;
+                }
+
+                lastFetchedKey = coordKey;
+                var addr = data.address;
+                if (addr.formatted_address) {
+                    $addrInput.val(addr.formatted_address);
+                }
+
+                // Auto-fill Place Name if empty or previously auto-filled
+                var suggestedPlace = addr.venue_name || addr.area || addr.city || "";
+                if (suggestedPlace && ($placeInput.val().trim() === "" || placeAutoFilled)) {
+                    $placeInput.val(suggestedPlace);
+                    placeAutoFilled = true;
+                }
+
+                var providerBadge = data.provider === "google"
+                    ? '<span class="badge bg-success ms-1">Google Maps</span>'
+                    : (data.provider === "openstreetmap"
+                        ? '<span class="badge bg-secondary ms-1">OpenStreetMap</span>'
+                        : '<span class="badge bg-secondary ms-1">Location Service</span>');
+
+                showGeoStatus("success", '<i class="fa fa-check-circle me-1"></i>Address fetched automatically ' + providerBadge + ' — you may refine it manually below.');
+                renderGeoBreakdown(addr);
+            })
+            .catch(function (err) {
+                if (err && err.name === "AbortError") return;
+                $fetchBtn.prop("disabled", false).html('<i class="fa fa-map-pin me-1"></i> Fetch Address');
+                $breakdownBox.hide().empty();
+                showGeoStatus("error", '<i class="fa fa-exclamation-triangle me-1"></i>Could not connect to the geocoding service. Please retry or enter the address manually.');
+            });
+        }
+
+        function scheduleGeocode() {
+            clearTimeout(geocodeTimer);
+            geocodeTimer = setTimeout(function () {
+                fetchAddressFromCoords(false);
+            }, 650);
+        }
+
+        $latInput.on("input", function () {
+            if (maybeSplitLatLngPair($latInput)) {
+                fetchAddressFromCoords(true);
+                return;
+            }
+            scheduleGeocode();
+        });
+
+        $lngInput.on("input", function () {
+            if (maybeSplitLatLngPair($lngInput)) {
+                fetchAddressFromCoords(true);
+                return;
+            }
+            scheduleGeocode();
+        });
+
+        $latInput.on("change blur", function () {
+            clearTimeout(geocodeTimer);
+            fetchAddressFromCoords(false);
+        });
+
+        $lngInput.on("change blur", function () {
+            clearTimeout(geocodeTimer);
+            fetchAddressFromCoords(false);
+        });
+
+        $fetchBtn.on("click", function () {
+            clearTimeout(geocodeTimer);
+            fetchAddressFromCoords(true);
         });
     });
 </script>

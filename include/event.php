@@ -661,6 +661,7 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Faq Delete Successfully!!", "message" => "Faq section!", "action" => "list_faq.php");
 		}
 	} else if ($_POST['type'] == 'edit_setting') {
+		cg_ensure_maps_key_column($event);
 		$webname = mysqli_real_escape_string($event, $_POST['webname'] ?? '');
 		$timezone = mysqli_real_escape_string($event, $_POST['timezone'] ?? '');
 		$currency = mysqli_real_escape_string($event, $_POST['currency'] ?? '');
@@ -673,6 +674,7 @@ if (isset($_POST['type'])) {
 
 		$scredit = mysqli_real_escape_string($event, $_POST['scredit'] ?? '0');
 		$rcredit = mysqli_real_escape_string($event, $_POST['rcredit'] ?? '0');
+		$google_maps_api_key = mysqli_real_escape_string($event, trim((string)($_POST['google_maps_api_key'] ?? '')));
 
 
 		$target_dir = dirname(dirname(__FILE__)) . "/images/website/";
@@ -685,7 +687,7 @@ if (isset($_POST['type'])) {
 
 			move_uploaded_file($_FILES["weblogo"]["tmp_name"], $target_file);
 			$table = "tbl_setting";
-			$field = array('timezone' => $timezone, 'weblogo' => $url, 'webname' => $webname, 'currency' => $currency, 'one_key' => $one_key, 'one_hash' => $one_hash, 'scredit' => $scredit, 'rcredit' => $rcredit);
+			$field = array('timezone' => $timezone, 'weblogo' => $url, 'webname' => $webname, 'currency' => $currency, 'one_key' => $one_key, 'one_hash' => $one_hash, 'scredit' => $scredit, 'rcredit' => $rcredit, 'google_maps_api_key' => $google_maps_api_key);
 			$where = "where id=" . $id . "";
 			$h = new Eventmania();
 			$check = $h->eventupdateData($field, $table, $where);
@@ -695,12 +697,12 @@ if (isset($_POST['type'])) {
 			}
 		} else {
 			$table = "tbl_setting";
-			$field = array('timezone' => $timezone, 'webname' => $webname, 'currency' => $currency, 'one_key' => $one_key, 'one_hash' => $one_hash, 'scredit' => $scredit, 'rcredit' => $rcredit);
+			$field = array('timezone' => $timezone, 'webname' => $webname, 'currency' => $currency, 'one_key' => $one_key, 'one_hash' => $one_hash, 'scredit' => $scredit, 'rcredit' => $rcredit, 'google_maps_api_key' => $google_maps_api_key);
 			$where = "where id=" . $id . "";
 			$h = new Eventmania();
 			$check = $h->eventupdateData($field, $table, $where);
 			if ($check == 1) {
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Setting Update Successfully!!", "message" => "Offer section!", "action" => "setting.php");
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Setting Update Successfully!!", "message" => "Setting section!", "action" => "setting.php");
 			}
 		}
 	} else if ($_POST['type'] == 'edit_profile') {

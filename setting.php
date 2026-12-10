@@ -1,6 +1,8 @@
 <?php 
 include 'include/top.php';
 include 'include/sidebar.php';
+cg_ensure_maps_key_column($event);
+$set = $event->query("SELECT * FROM `tbl_setting` LIMIT 1")->fetch_assoc();
 ?>
         <div class="content-body">
             <!-- row -->
@@ -98,6 +100,15 @@ include 'include/sidebar.php';
                                             <label><span class="text-danger">*</span> Refer Credit</label>
                                             <input type="text" class="form-control numberonly" placeholder="Enter Refer Credit"  value="<?php echo $set['rcredit'];?>" name="rcredit" required="">
                                         </div>
+
+										<div class="form-group col-12 mt-3">
+											<h5 class="h5_set"><i class="fa fa-map-marker"></i> Google Maps &amp; Geocoding API</h5>
+										</div>
+										<div class="form-group col-12">
+											<label>Google Maps Geocoding API Key <small class="text-muted">(Used to auto-fetch venue address from Latitude &amp; Longitude)</small></label>
+											<input type="text" class="form-control" placeholder="Enter Google Maps Geocoding API Key" value="<?php echo htmlspecialchars($set['google_maps_api_key'] ?? '', ENT_QUOTES); ?>" name="google_maps_api_key">
+											<small class="text-muted">Stored securely on server. Falls back to OpenStreetMap if key is empty or Google Billing is pending.</small>
+										</div>
 										
 										
 	
