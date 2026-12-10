@@ -343,10 +343,42 @@ if (!function_exists('cg_compose_formatted_address')) {
     }
 }
 
+if (!function_exists('cg_suggested_place_name')) {
+    /**
+     * Pick the cleanest concise Place Name from structured address components.
+     */
+    function cg_suggested_place_name(array $addr) {
+        $venue  = trim((string)($addr['venue_name'] ?? ''));
+        $street = trim((string)($addr['street_address'] ?? ''));
+        $area   = trim((string)($addr['area'] ?? ''));
+        $city   = trim((string)($addr['city'] ?? ''));
+
+        if ($venue !== '') {
+            if ($area !== '' && stripos($venue, $area) === false) {
+                return $venue . ', ' . $area;
+            }
+            return $venue;
+        }
+        if ($area !== '' && $city !== '' && strcasecmp($area, $city) !== 0) {
+            return $area . ', ' . $city;
+        }
+        if ($street !== '' && $city !== '' && strcasecmp($street, $city) !== 0) {
+            return $street . ', ' . $city;
+        }
+        if ($area !== '') {
+            return $area;
+        }
+        if ($street !== '') {
+            return $street;
+        }
+        return $city;
+    }
+}
+
 if (!function_exists('cg_reverse_geocode')) {
     /**
      * Reverse geocode (lat, lng) using Google Maps Geocoding API first,
-     * falling back cleanly to OpenStreetMap Nominatim if Google returns REQUEST_DENIED/billing pending.
+     * falling back cleanly to OpenStreetMap Nominatim & BigDataCloud if Google returns REQUEST_DENIED/billing pending.
      */
     function cg_reverse_geocode($latRaw, $lngRaw, $conn = null, array $set = []) {
         $latStr = trim((string)$latRaw);
@@ -394,6 +426,7 @@ if (!function_exists('cg_reverse_geocode')) {
                 if ($status === 'OK' && !empty($gResp['data']['results'])) {
                     $parsed = cg_parse_google_geocode_results($gResp['data']['results']);
                     if ($parsed !== null) {
+                        $parsed['place_name'] = cg_suggested_place_name($parsed);
                         return [
                             'ok'       => true,
                             'provider' => 'google',
@@ -428,6 +461,7 @@ if (!function_exists('cg_reverse_geocode')) {
         if ($nResp['ok'] && !empty($nResp['data'])) {
             $parsed = cg_parse_nominatim_result($nResp['data']);
             if ($parsed !== null) {
+                $parsed['place_name'] = cg_suggested_place_name($parsed);
                 return [
                     'ok'            => true,
                     'provider'      => 'openstreetmap',
@@ -449,6 +483,7 @@ if (!function_exists('cg_reverse_geocode')) {
         if ($bResp['ok'] && !empty($bResp['data'])) {
             $parsed = cg_parse_bigdatacloud_result($bResp['data']);
             if ($parsed !== null) {
+                $parsed['place_name'] = cg_suggested_place_name($parsed);
                 return [
                     'ok'            => true,
                     'provider'      => 'bigdatacloud',
@@ -464,6 +499,138 @@ if (!function_exists('cg_reverse_geocode')) {
             'ok'      => false,
             'code'    => 404,
             'message' => 'Unable to resolve an address for the entered coordinates. Please check the latitude/longitude or enter the address manually.',
+        ];
+    }
+}
+
+if (!function_exists('cg_search_places')) {
+    /**
+     * Forward place search (query -> matching places with lat, lng & structured address).
+     * Uses Google Maps Geocoding API primary + OpenStreetMap Nominatim search fallback.
+     */
+    function cg_search_places($queryRaw, $conn = null, array $set = []) {
+        $query = trim(preg_replace('/\s+/', ' ', (string)$queryRaw));
+        if (mb_strlen($query) < 2) {
+            return [
+                'ok'      => false,
+                'code'    => 400,
+                'message' => 'Please enter at least 2 characters to search for a place.',
+            ];
+        }
+
+        $googleNotice = '';
+        $apiKey = cg_get_google_maps_api_key($conn, $set);
+
+        // 1. Primary: Google Maps Geocoding API (forward search)
+        if ($apiKey !== '') {
+            $gUrl = 'https://maps.googleapis.com/maps/api/geocode/json?address='
+                . rawurlencode($query)
+                . '&region=in&language=en&key=' . rawurlencode($apiKey);
+
+            $gResp = cg_http_get_json($gUrl, ['Accept: application/json'], 8);
+            if ($gResp['ok'] && !empty($gResp['data'])) {
+                $status = (string)($gResp['data']['status'] ?? '');
+                if ($status === 'OK' && !empty($gResp['data']['results'])) {
+                    $places = [];
+                    foreach (array_slice($gResp['data']['results'], 0, 5) as $item) {
+                        $loc = $item['geometry']['location'] ?? null;
+                        if (!is_array($loc) || !isset($loc['lat'], $loc['lng'])) {
+                            continue;
+                        }
+                        $parsed = cg_parse_google_geocode_results([$item]);
+                        if ($parsed === null) {
+                            continue;
+                        }
+                        $parsed['place_name'] = cg_suggested_place_name($parsed);
+                        $places[] = [
+                            'lat'        => round((float)$loc['lat'], 7),
+                            'lng'        => round((float)$loc['lng'], 7),
+                            'place_name' => $parsed['place_name'],
+                            'address'    => $parsed,
+                        ];
+                    }
+                    if (!empty($places)) {
+                        return [
+                            'ok'       => true,
+                            'provider' => 'google',
+                            'query'    => $query,
+                            'places'   => $places,
+                        ];
+                    }
+                } elseif ($status === 'ZERO_RESULTS') {
+                    // Fall through to Nominatim just in case OSM knows the venue
+                } else {
+                    $googleNotice = trim((string)($gResp['data']['error_message'] ?? $status));
+                }
+            }
+        }
+
+        // 2. Automatic Fallback: OpenStreetMap Nominatim Search (with smart query simplification fallback)
+        $nomQueries = [$query];
+        if (strpos($query, ',') !== false) {
+            $commaParts = array_values(array_filter(array_map('trim', explode(',', $query)), function ($p) {
+                return $p !== '';
+            }));
+            if (count($commaParts) >= 2) {
+                $nomQueries[] = implode(', ', array_slice($commaParts, 1));
+                $nomQueries[] = $commaParts[1];
+            }
+        } else {
+            $words = preg_split('/\s+/', $query);
+            if (is_array($words) && count($words) >= 4) {
+                $nomQueries[] = $words[0] . ' ' . $words[1] . ' ' . $words[count($words) - 1];
+                $nomQueries[] = $words[0] . ' ' . $words[1];
+            }
+        }
+        $nomQueries = array_values(array_unique($nomQueries));
+
+        foreach ($nomQueries as $qIdx => $nomQ) {
+            if ($qIdx > 0) {
+                usleep(250000);
+            }
+            $nUrl = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=en&q='
+                . rawurlencode($nomQ);
+
+            $nResp = cg_http_get_json($nUrl, [
+                'Accept: application/json',
+                'User-Agent: ClubGoAdmin/2.0 (clubgo.dev@gmail.com)',
+            ], 8);
+
+            if ($nResp['ok'] && !empty($nResp['data']) && is_array($nResp['data'])) {
+                $places = [];
+                foreach ($nResp['data'] as $item) {
+                    if (!is_array($item) || !isset($item['lat'], $item['lon'])) {
+                        continue;
+                    }
+                    $parsed = cg_parse_nominatim_result($item);
+                    if ($parsed === null) {
+                        continue;
+                    }
+                    $parsed['place_name'] = cg_suggested_place_name($parsed);
+                    $places[] = [
+                        'lat'        => round((float)$item['lat'], 7),
+                        'lng'        => round((float)$item['lon'], 7),
+                        'place_name' => $parsed['place_name'],
+                        'address'    => $parsed,
+                    ];
+                }
+                if (!empty($places)) {
+                    return [
+                        'ok'            => true,
+                        'provider'      => 'openstreetmap',
+                        'google_notice' => $googleNotice,
+                        'query'         => $query,
+                        'matched_query' => $nomQ,
+                        'places'        => $places,
+                    ];
+                }
+            }
+        }
+
+        return [
+            'ok'      => false,
+            'code'    => 404,
+            'message' => 'No matching places found for "' . $query . '". Try adding the city/area or enter Latitude & Longitude directly.',
         ];
     }
 }
