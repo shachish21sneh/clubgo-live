@@ -15,6 +15,7 @@ if ($loc_id <= 0) {
 }
 
 // 1. Fetch Venue Record
+cg_ensure_venue_menu_column($event);
 $stmt = $event->prepare("SELECT v.*, c.name AS cityName FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id = ? AND v.loc_status = 'A' LIMIT 1");
 $stmt->bind_param("i", $loc_id);
 $stmt->execute();
@@ -188,6 +189,10 @@ if ($mrows) {
     }
 }
 $row['menu'] = $me;
+$menuFileInfo = cg_venue_menu_info($row['menu_file'] ?? '');
+$row['menu_file'] = $menuFileInfo['path'];
+$row['menu_file_url'] = $menuFileInfo['absolute_url'];
+$row['menu_file_type'] = $menuFileInfo['file_type'];
 
 echo json_encode([
     "ResponseCode" => "200",

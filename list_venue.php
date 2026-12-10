@@ -1,6 +1,7 @@
 <?php 
 include 'include/top.php';
 include 'include/sidebar.php';
+cg_ensure_venue_menu_column($event);
 
 // Page size handling
 $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
@@ -217,7 +218,7 @@ $cityTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=
                                 <tbody>
                                     <?php 
                                     // Lean column selection sorted by Priority ASC (1 at top, 2 second...)
-                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.priority, tbl_veneu.loc_title, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
+                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.priority, tbl_veneu.loc_title, tbl_veneu.menu_file, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
                                                   LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id 
                                                   $search_condition 
                                                   ORDER BY CASE WHEN tbl_veneu.priority > 0 THEN 0 ELSE 1 END ASC, tbl_veneu.priority ASC, tbl_veneu.loc_updated_on DESC, tbl_veneu.loc_id DESC 
@@ -240,6 +241,14 @@ $cityTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=
                                         </td>
                                         <td class="adm-col-title">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['loc_title']); ?>"><?php echo htmlspecialchars($row['loc_title']); ?></div>
+                                            <?php
+                                            $vMenu = cg_venue_menu_info($row['menu_file'] ?? '');
+                                            if ($vMenu['exists']):
+                                            ?>
+                                            <a href="<?php echo htmlspecialchars($vMenu['url']); ?>" target="_blank" rel="noopener noreferrer" class="badge <?php echo $vMenu['is_pdf'] ? 'bg-danger' : 'bg-info'; ?> mt-1" style="font-size:10px; text-decoration:none;" title="View uploaded menu">
+                                                <i class="fa <?php echo $vMenu['is_pdf'] ? 'fa-file-pdf-o' : 'fa-file-image-o'; ?> me-1"></i><?php echo $vMenu['is_pdf'] ? 'PDF Menu' : 'Menu'; ?>
+                                            </a>
+                                            <?php endif; ?>
                                         </td>
                                         <td style="max-width: 240px;">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($cleanDesc); ?>">

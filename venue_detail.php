@@ -1,6 +1,7 @@
 <?php
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
+cg_ensure_venue_menu_column($event);
 
 $reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
 $vid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -141,6 +142,9 @@ if ($vgRes) {
         if (!empty($vg['img']) && !in_array($vg['img'], $venueGallery)) $venueGallery[] = $vg['img'];
     }
 }
+
+// Uploaded Official Venue Menu File (PDF or Image from tbl_veneu.menu_file)
+$venueMenuFile = cg_venue_menu_info($venue['menu_file'] ?? '');
 
 // Fetch Venue Menu Images grouped by menu_category (mirrors VenueDetail.dart & e_venue_data.php)
 $groupedVenueMenu = [];
@@ -298,10 +302,59 @@ if (!empty($venue['loc_similer_venue'])) {
                     <?php endif; ?>
                 </div>
 
-                <!-- Venue Menu Section (mirrors VenueDetail.dart Menu + Menu_View.dart) -->
-                <?php if (!empty($groupedVenueMenu)): ?>
+                <!-- Venue Menu Section (Uploaded Official Menu File + Categorized Menu Gallery) -->
+                <?php if (!empty($venueMenuFile['exists']) || !empty($groupedVenueMenu)): ?>
                 <div class="detail-info-card">
                     <h3 style="font-size:18px; font-weight:800; margin-bottom:16px;">Menu</h3>
+
+                    <?php if (!empty($venueMenuFile['exists'])): ?>
+                    <div class="cg-venue-menu-doc" style="<?php echo !empty($groupedVenueMenu) ? 'margin-bottom:20px;' : ''; ?>">
+                        <?php if ($venueMenuFile['is_pdf']): ?>
+                            <div class="cg-venue-menu-doc-left">
+                                <div class="cg-venue-menu-pdf-badge">
+                                    <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                    <span>PDF</span>
+                                </div>
+                                <div style="min-width:0;">
+                                    <div style="font-weight:800; font-size:15px; color:var(--text-main);">Official Venue Menu</div>
+                                    <div style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:280px;">
+                                        <?php echo htmlspecialchars($venueMenuFile['filename']); ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="cg-venue-menu-doc-actions">
+                                <button type="button" class="btn btn-primary btn-sm btn-pill"
+                                    onclick='openVenueMenuPdf(<?php echo json_encode($venueMenuFile["url"]); ?>, <?php echo json_encode(($venue["loc_title"] ?? "Venue") . " - Menu"); ?>)'>
+                                    Preview Menu
+                                </button>
+                                <a href="<?php echo htmlspecialchars($venueMenuFile['url']); ?>" download="<?php echo htmlspecialchars($venueMenuFile['filename']); ?>" class="btn btn-secondary btn-sm btn-pill">
+                                    Download PDF
+                                </a>
+                            </div>
+                        <?php else: ?>
+                            <div class="cg-venue-menu-doc-left">
+                                <img src="<?php echo htmlspecialchars($venueMenuFile['url']); ?>"
+                                    alt="<?php echo htmlspecialchars($venue['loc_title'] . ' Menu'); ?>"
+                                    class="cg-venue-menu-thumb"
+                                    onclick="openVenueLightbox(this.src)">
+                                <div style="min-width:0;">
+                                    <div style="font-weight:800; font-size:15px; color:var(--text-main);">Official Venue Menu</div>
+                                    <div style="font-size:12px; color:var(--text-muted);">Tap preview to zoom or download full menu image.</div>
+                                </div>
+                            </div>
+                            <div class="cg-venue-menu-doc-actions">
+                                <button type="button" class="btn btn-primary btn-sm btn-pill"
+                                    onclick='openVenueLightbox(<?php echo json_encode($venueMenuFile["url"]); ?>)'>
+                                    View Menu
+                                </button>
+                                <a href="<?php echo htmlspecialchars($venueMenuFile['url']); ?>" download="<?php echo htmlspecialchars($venueMenuFile['filename']); ?>" class="btn btn-secondary btn-sm btn-pill">
+                                    Download
+                                </a>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
+
                     <?php foreach ($groupedVenueMenu as $mCat => $mImgs): ?>
                     <div style="margin-bottom:18px;">
                         <div style="font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--primary); margin-bottom:10px;"><?php echo htmlspecialchars($mCat); ?></div>
@@ -582,6 +635,25 @@ if (!empty($venue['loc_similer_venue'])) {
     </div>
 </div>
 
+<!-- PDF Menu Preview Modal -->
+<div class="modal-backdrop" id="venueMenuPdfModal">
+    <div class="modal-box" style="max-width:860px; width:94vw;">
+        <div class="modal-header">
+            <div class="modal-title" id="venueMenuPdfTitle">Venue Menu</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('venueMenuPdfModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" style="padding:14px;">
+            <iframe id="venueMenuPdfFrame" src="" title="Venue Menu PDF" style="width:100%; height:70vh; border:1px solid var(--border); border-radius:var(--radius-sm); background:#fff;"></iframe>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px; flex-wrap:wrap;">
+                <a id="venueMenuPdfNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm btn-pill">Open in New Tab</a>
+                <a id="venueMenuPdfDownload" href="#" download class="btn btn-primary btn-sm btn-pill">Download PDF</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 function openVenueLightbox(src) {
     const img = document.getElementById('venueLightboxImg');
@@ -589,6 +661,19 @@ function openVenueLightbox(src) {
         img.src = src;
         openModal('venueLightboxModal');
     }
+}
+
+function openVenueMenuPdf(url, title) {
+    if (!url) return;
+    const titleEl = document.getElementById('venueMenuPdfTitle');
+    const frameEl = document.getElementById('venueMenuPdfFrame');
+    const tabEl = document.getElementById('venueMenuPdfNewTab');
+    const dlEl = document.getElementById('venueMenuPdfDownload');
+    if (titleEl) titleEl.innerText = title || 'Venue Menu';
+    if (frameEl) frameEl.src = url;
+    if (tabEl) tabEl.href = url;
+    if (dlEl) dlEl.href = url;
+    openModal('venueMenuPdfModal');
 }
 
 function openVenueRsvpModal(title, num, link) {

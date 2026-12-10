@@ -1,6 +1,7 @@
 <?php
 include 'include/top.php';
 include 'include/sidebar.php';
+cg_ensure_venue_menu_column($event);
 ?>
 <div class="content-body">
     <!-- row -->
@@ -17,7 +18,8 @@ include 'include/sidebar.php';
             <div class="col-xl-12 col-lg-12">
                 <?php
                 if (isset($_GET['id'])) {
-                    $venue = $event->query("select * from tbl_veneu where loc_id=" . $_GET['id'] . "")->fetch_assoc();
+                    $venue = $event->query("select * from tbl_veneu where loc_id=" . (int)$_GET['id'] . "")->fetch_assoc();
+                    $existingMenu = cg_venue_menu_info($venue['menu_file'] ?? '');
                 ?>
 
                     <div class="card">
@@ -316,15 +318,65 @@ include 'include/sidebar.php';
                                     </div>
                                 </div>
 
-                                <!-- Row 6: Image Upload -->
+                                <!-- Row 6: Image Upload & Menu Upload -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label>Image</label>
                                             <input type="file" name="v_img" class="form-control">
                                             <?php if (!empty($venue['loc_image'])) { ?>
-                                                <img src="<?= $venue['loc_image']; ?>" alt="Venue Image" class="img-thumbnail mt-2" width="100">
+                                                <img src="<?= htmlspecialchars($venue['loc_image']); ?>" alt="Venue Image" class="img-thumbnail mt-2" width="100">
                                             <?php } ?>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group mb-3">
+                                            <label>Upload Menu <small class="text-muted">(PDF, JPG, JPEG, PNG • Max 10 MB)</small></label>
+                                            <input type="file" name="venue_menu_file" id="venueMenuFileInput" class="form-control"
+                                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+                                            <input type="hidden" name="remove_menu_file" id="removeMenuFileFlag" value="0">
+                                            <small class="text-muted d-block mt-1">Upload a new menu file to add or replace the existing menu.</small>
+
+                                            <?php if (!empty($existingMenu['exists'])): ?>
+                                            <div id="existingVenueMenuCard" class="border rounded p-2 mt-2 bg-light d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                                <div class="d-flex align-items-center gap-2" style="min-width:0; flex:1;">
+                                                    <?php if ($existingMenu['is_pdf']): ?>
+                                                        <div class="d-flex align-items-center justify-content-center rounded bg-danger text-white flex-shrink-0" style="width:46px; height:46px; font-weight:700; font-size:12px;">
+                                                            <i class="fa fa-file-pdf-o me-1"></i>PDF
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <img src="<?= htmlspecialchars($existingMenu['url']); ?>" alt="Uploaded Menu" class="rounded border flex-shrink-0"
+                                                            style="width:46px; height:46px; object-fit:cover; cursor:pointer;"
+                                                            onclick='openAdminMenuPreview(<?= json_encode($existingMenu["url"]); ?>, false, <?= json_encode($existingMenu["filename"]); ?>)'>
+                                                    <?php endif; ?>
+                                                    <div style="min-width:0;">
+                                                        <div class="fw-bold text-truncate" style="max-width:220px; font-size:13px;" title="<?= htmlspecialchars($existingMenu['filename']); ?>">
+                                                            <?= htmlspecialchars($existingMenu['filename']); ?>
+                                                        </div>
+                                                        <span class="badge <?= $existingMenu['is_pdf'] ? 'bg-danger' : 'bg-info'; ?>" style="font-size:10px;">
+                                                            <?= strtoupper(htmlspecialchars($existingMenu['ext'])); ?> Menu
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                                    <button type="button" class="btn btn-outline-info btn-xs"
+                                                        onclick='openAdminMenuPreview(<?= json_encode($existingMenu["url"]); ?>, <?= $existingMenu["is_pdf"] ? "true" : "false"; ?>, <?= json_encode($existingMenu["filename"]); ?>)'>
+                                                        <i class="fa fa-eye"></i> Preview
+                                                    </button>
+                                                    <a href="<?= htmlspecialchars($existingMenu['url']); ?>" download="<?= htmlspecialchars($existingMenu['filename']); ?>" class="btn btn-outline-success btn-xs">
+                                                        <i class="fa fa-download"></i> Download
+                                                    </a>
+                                                    <button type="button" class="btn btn-outline-primary btn-xs" onclick="document.getElementById('venueMenuFileInput').click()">
+                                                        <i class="fa fa-refresh"></i> Replace
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-danger btn-xs" id="deleteVenueMenuBtn" onclick="deleteExistingVenueMenu(<?= (int)$venue['loc_id']; ?>)">
+                                                        <i class="fa fa-trash"></i> Delete
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <?php endif; ?>
+
+                                            <div id="selectedMenuPreviewBox" class="border rounded p-2 mt-2 bg-white" style="display:none;"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -669,7 +721,7 @@ include 'include/sidebar.php';
                             </div>
                         </div>
 
-                        <!-- Row 7 -->
+                        <!-- Row 7: Image & Upload Menu -->
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
@@ -677,7 +729,15 @@ include 'include/sidebar.php';
                                     <input type="file" name="v_img" class="form-control" required>
                                 </div>
                             </div>
-
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Upload Menu <small class="text-muted">(PDF, JPG, JPEG, PNG • Max 10 MB)</small></label>
+                                    <input type="file" name="venue_menu_file" id="venueMenuFileInput" class="form-control"
+                                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+                                    <small class="text-muted d-block mt-1">Optional official venue menu document or image.</small>
+                                    <div id="selectedMenuPreviewBox" class="border rounded p-2 mt-2 bg-white" style="display:none;"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- SEO & Social Meta (Add Venue) -->
@@ -721,6 +781,27 @@ include 'include/sidebar.php';
 
 <?php include 'include/footer.php'; ?>
 
+<!-- Admin Venue Menu Preview Modal -->
+<div class="modal fade" id="adminVenueMenuModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="adminVenueMenuModalTitle">Menu Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center" id="adminVenueMenuModalBody" style="max-height:75vh; overflow:auto;"></div>
+            <div class="modal-footer">
+                <a href="#" id="adminVenueMenuOpenTab" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">
+                    <i class="fa fa-external-link"></i> Open in New Tab
+                </a>
+                <a href="#" id="adminVenueMenuDownload" download class="btn btn-success btn-sm">
+                    <i class="fa fa-download"></i> Download
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 </body>
 
@@ -729,6 +810,192 @@ include 'include/sidebar.php';
         const el = document.getElementById('inputs-' + day);
         el.style.display = checkbox.checked ? 'block' : 'none';
     }
+
+    (function () {
+        var MAX_MENU_BYTES = 10 * 1024 * 1024; // 10 MB
+        var ALLOWED_EXTS = ['pdf', 'jpg', 'jpeg', 'png'];
+        var currentPreviewObjUrl = null;
+
+        function validateSelectedMenuFile(file) {
+            if (!file) return { valid: true };
+            var name = file.name || '';
+            var ext = name.indexOf('.') !== -1 ? name.split('.').pop().toLowerCase() : '';
+            if (ALLOWED_EXTS.indexOf(ext) === -1) {
+                return { valid: false, message: 'Unsupported menu format. Please upload a PDF, JPG, JPEG, or PNG file.' };
+            }
+            if (file.size > MAX_MENU_BYTES) {
+                return { valid: false, message: 'Menu file exceeds the 10 MB limit. Please choose a smaller file.' };
+            }
+            return { valid: true, ext: ext };
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function escHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function (m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+
+        window.openAdminMenuPreview = function (url, isPdf, filename) {
+            var titleEl = document.getElementById('adminVenueMenuModalTitle');
+            var bodyEl = document.getElementById('adminVenueMenuModalBody');
+            var openTabEl = document.getElementById('adminVenueMenuOpenTab');
+            var dlEl = document.getElementById('adminVenueMenuDownload');
+
+            titleEl.textContent = filename || 'Venue Menu Preview';
+            openTabEl.href = url;
+            dlEl.href = url;
+            dlEl.setAttribute('download', filename || 'venue-menu');
+
+            if (isPdf) {
+                bodyEl.innerHTML = '<iframe src="' + escHtml(url) + '" style="width:100%; height:65vh; border:1px solid #dee2e6; border-radius:6px;" title="PDF Menu Preview"></iframe>';
+            } else {
+                bodyEl.innerHTML = '<img src="' + escHtml(url) + '" alt="Menu Preview" style="max-width:100%; max-height:68vh; border-radius:6px; object-fit:contain;">';
+            }
+
+            var modalEl = document.getElementById('adminVenueMenuModal');
+            if (window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else if (window.$ && $.fn && $.fn.modal) {
+                $(modalEl).modal('show');
+            } else {
+                window.open(url, '_blank');
+            }
+        };
+
+        window.clearSelectedMenuInput = function () {
+            var input = document.getElementById('venueMenuFileInput');
+            var box = document.getElementById('selectedMenuPreviewBox');
+            if (input) input.value = '';
+            if (box) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+            }
+            if (currentPreviewObjUrl) {
+                URL.revokeObjectURL(currentPreviewObjUrl);
+                currentPreviewObjUrl = null;
+            }
+        };
+
+        window.deleteExistingVenueMenu = function (venueId) {
+            if (!venueId) return;
+            if (!confirm('Are you sure you want to permanently delete the uploaded menu file for this venue?')) {
+                return;
+            }
+            var btn = document.getElementById('deleteVenueMenuBtn');
+            if (btn) btn.disabled = true;
+
+            $.ajax({
+                type: 'POST',
+                url: 'include/event.php',
+                data: { type: 'delete_venue_menu', venue_id: venueId },
+                success: function (data) {
+                    var res = (typeof data === 'object' && data !== null) ? data : (function () { try { return JSON.parse(data); } catch (e) { return null; } })();
+                    if (res && res.Result === 'true') {
+                        var card = document.getElementById('existingVenueMenuCard');
+                        if (card) card.remove();
+                        var rmFlag = document.getElementById('removeMenuFileFlag');
+                        if (rmFlag) rmFlag.value = '0';
+                        if (window.notifyAdmin) {
+                            window.notifyAdmin('success', res.title || 'Menu Deleted', res.message || 'Venue menu removed.');
+                        }
+                    } else {
+                        if (btn) btn.disabled = false;
+                        if (window.notifyAdmin) {
+                            window.notifyAdmin('error', (res && res.title) || 'Error', (res && res.message) || 'Could not delete venue menu.');
+                        }
+                    }
+                },
+                error: function () {
+                    if (btn) btn.disabled = false;
+                    if (window.notifyAdmin) {
+                        window.notifyAdmin('error', 'Request Failed', 'Could not delete venue menu. Please try again.');
+                    }
+                }
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', function () {
+            var input = document.getElementById('venueMenuFileInput');
+            var box = document.getElementById('selectedMenuPreviewBox');
+            if (!input || !box) return;
+
+            input.addEventListener('change', function () {
+                if (currentPreviewObjUrl) {
+                    URL.revokeObjectURL(currentPreviewObjUrl);
+                    currentPreviewObjUrl = null;
+                }
+                var file = input.files && input.files[0];
+                if (!file) {
+                    box.style.display = 'none';
+                    box.innerHTML = '';
+                    return;
+                }
+
+                var check = validateSelectedMenuFile(file);
+                if (!check.valid) {
+                    input.value = '';
+                    box.style.display = 'block';
+                    box.innerHTML = '<div class="text-danger small fw-bold"><i class="fa fa-exclamation-triangle me-1"></i>' + escHtml(check.message) + '</div>';
+                    if (window.notifyAdmin) {
+                        window.notifyAdmin('error', 'Invalid Menu File', check.message);
+                    }
+                    return;
+                }
+
+                var rmFlag = document.getElementById('removeMenuFileFlag');
+                if (rmFlag) rmFlag.value = '0';
+
+                var isPdf = check.ext === 'pdf';
+                currentPreviewObjUrl = URL.createObjectURL(file);
+                var thumbHtml = isPdf
+                    ? '<div class="d-flex align-items-center justify-content-center rounded bg-danger text-white flex-shrink-0" style="width:42px; height:42px; font-weight:700; font-size:11px;">PDF</div>'
+                    : '<img src="' + escHtml(currentPreviewObjUrl) + '" alt="Selected Menu" class="rounded border flex-shrink-0" style="width:42px; height:42px; object-fit:cover;">';
+
+                box.style.display = 'block';
+                box.innerHTML = ''
+                    + '<div class="d-flex align-items-center justify-content-between flex-wrap gap-2">'
+                    + '  <div class="d-flex align-items-center gap-2" style="min-width:0; flex:1;">'
+                    +      thumbHtml
+                    + '    <div style="min-width:0;">'
+                    + '      <div class="fw-bold text-truncate" style="max-width:220px; font-size:12.5px;">' + escHtml(file.name) + '</div>'
+                    + '      <div class="small text-success">Ready to upload • ' + escHtml(check.ext.toUpperCase()) + ' • ' + escHtml(formatFileSize(file.size)) + '</div>'
+                    + '    </div>'
+                    + '  </div>'
+                    + '  <div class="d-flex gap-1">'
+                    + '    <button type="button" class="btn btn-outline-info btn-xs" id="previewSelectedMenuBtn"><i class="fa fa-eye"></i> Preview</button>'
+                    + '    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="clearSelectedMenuInput()"><i class="fa fa-times"></i> Clear</button>'
+                    + '  </div>'
+                    + '</div>';
+
+                var pvBtn = document.getElementById('previewSelectedMenuBtn');
+                if (pvBtn) {
+                    pvBtn.addEventListener('click', function () {
+                        openAdminMenuPreview(currentPreviewObjUrl, isPdf, file.name);
+                    });
+                }
+            });
+
+            window.beforeAdminFormSubmit = function ($form) {
+                var menuIn = $form.find('#venueMenuFileInput')[0];
+                if (menuIn && menuIn.files && menuIn.files[0]) {
+                    var res = validateSelectedMenuFile(menuIn.files[0]);
+                    if (!res.valid) {
+                        if (window.notifyAdmin) {
+                            window.notifyAdmin('error', 'Invalid Menu File', res.message);
+                        }
+                        return false;
+                    }
+                }
+                return true;
+            };
+        });
+    })();
 </script>
 
 </html>

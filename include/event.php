@@ -305,13 +305,41 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Event Deleted Successfully!!", "message" => "Event section!", "action" => "list_events.php");
 		}
 	} else if ($_POST['type'] == 'venue_delete') {
+		cg_ensure_venue_menu_column($event);
 		$id = (int)$_POST['id'];
+		$oldRow = $event->query("SELECT menu_file FROM tbl_veneu WHERE loc_id=$id LIMIT 1")->fetch_assoc();
 		$table = "tbl_veneu";
 		$where = "where loc_id=" . $id . "";
 		$h = new Eventmania();
 		$check = $h->eventDeleteData($where, $table);
 		if ($check == 1) {
+			if (!empty($oldRow['menu_file'])) {
+				cg_delete_venue_menu_file($oldRow['menu_file']);
+			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Deleted Successfully!!", "message" => "Venue section!", "action" => "list_venue.php");
+		}
+	} else if ($_POST['type'] == 'delete_venue_menu') {
+		cg_ensure_venue_menu_column($event);
+		$venueId = (int)($_POST['venue_id'] ?? 0);
+		if ($venueId <= 0) {
+			$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Venue", "message" => "Invalid venue ID.");
+		} else {
+			$existingRow = $event->query("SELECT menu_file FROM tbl_veneu WHERE loc_id=$venueId LIMIT 1")->fetch_assoc();
+			if (!$existingRow) {
+				$returnArr = array("ResponseCode" => "404", "Result" => "false", "title" => "Not Found", "message" => "Venue not found.");
+			} else {
+				$oldMenuPath = (string)($existingRow['menu_file'] ?? '');
+				$h = new Eventmania();
+				$updated = $h->eventupdateData(array('menu_file' => ''), 'tbl_veneu', 'WHERE loc_id=' . $venueId);
+				if ($updated == 1) {
+					if ($oldMenuPath !== '') {
+						cg_delete_venue_menu_file($oldMenuPath);
+					}
+					$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Menu Deleted!", "message" => "Uploaded venue menu file has been removed.");
+				} else {
+					$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Could not remove venue menu file.");
+				}
+			}
 		}
 	} else if ($_POST['type'] == 'add_fcat') {
 		$okey = $_POST['status'];
@@ -1638,6 +1666,7 @@ if (isset($_POST['type'])) {
 	} else if ($_POST['type'] == 'add_venue') {
 		try {
 		ensureUtf8mb4Schema($event);
+		cg_ensure_venue_menu_column($event);
 		$ctitle = $event->real_escape_string($_POST['title'] ?? '');
 		$vdesc = $event->real_escape_string($_POST['vdesc'] ?? '');
 
@@ -1699,6 +1728,23 @@ if (isset($_POST['type'])) {
 			$image = "";
 		}
 
+		// Handling secure menu upload (PDF, JPG, JPEG, PNG <= 10 MB)
+		$menuFilePath = "";
+		if (!empty($_FILES['venue_menu_file']['name'])) {
+			$menuUpload = cg_handle_venue_menu_upload($_FILES['venue_menu_file']);
+			if (!$menuUpload['ok']) {
+				$returnArr = array(
+					"ResponseCode" => "400",
+					"Result" => "false",
+					"title" => "Invalid Menu File",
+					"message" => $menuUpload['message'] ?? "Invalid menu file uploaded."
+				);
+				echo json_encode($returnArr);
+				exit;
+			}
+			$menuFilePath = $event->real_escape_string($menuUpload['path']);
+		}
+
 		$table = "tbl_veneu";
 		$vSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$ctitle);
 		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', $vSlugSeed, 0);
@@ -1728,6 +1774,7 @@ if (isset($_POST['type'])) {
 			"loc_status",
 			"is_featured",
 			"loc_image",
+			"menu_file",
 			"loc_days_json"
 		), array_keys($seoEsc));
 		$data_values = array_merge(array(
@@ -1752,6 +1799,7 @@ if (isset($_POST['type'])) {
 			"$status",
 			"$featuredorder",
 			"$image",
+			"$menuFilePath",
 			"$loc_days_json"
 		), array_values($seoEsc));
 
@@ -1761,6 +1809,9 @@ if (isset($_POST['type'])) {
 		if ($check == 1) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Added Successfully!", "message" => "Venue section!", "action" => "list_venue.php");
 		} else {
+			if ($menuFilePath !== '') {
+				cg_delete_venue_menu_file($menuFilePath);
+			}
 			$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Failed to add venue.", "action" => "list_venue.php");
 		}
 		} catch (Exception $e) {
@@ -1769,6 +1820,7 @@ if (isset($_POST['type'])) {
 	} else if ($_POST['type'] == 'edit_venue') {
 		try {
 		ensureUtf8mb4Schema($event);
+		cg_ensure_venue_menu_column($event);
 		$id = (int)($_POST['venue_id'] ?? 0);
 
 		$ctitle = $event->real_escape_string($_POST['title'] ?? '');
@@ -1866,13 +1918,45 @@ if (isset($_POST['type'])) {
 			$fields["loc_image"] = $image;
 		}
 
+		// Handle secure venue menu upload / replace / delete
+		$existingVenueRow = $event->query("SELECT menu_file FROM tbl_veneu WHERE loc_id=$id LIMIT 1")->fetch_assoc();
+		$oldMenuFile = (string)($existingVenueRow['menu_file'] ?? '');
+		$newMenuFile = '';
+		$shouldDeleteOldMenu = false;
+
+		if (!empty($_FILES['venue_menu_file']['name'])) {
+			$menuUpload = cg_handle_venue_menu_upload($_FILES['venue_menu_file']);
+			if (!$menuUpload['ok']) {
+				$returnArr = array(
+					"ResponseCode" => "400",
+					"Result" => "false",
+					"title" => "Invalid Menu File",
+					"message" => $menuUpload['message'] ?? "Invalid menu file uploaded."
+				);
+				echo json_encode($returnArr);
+				exit;
+			}
+			$newMenuFile = $menuUpload['path'];
+			$fields["menu_file"] = $event->real_escape_string($newMenuFile);
+			$shouldDeleteOldMenu = ($oldMenuFile !== '' && $oldMenuFile !== $newMenuFile);
+		} else if (!empty($_POST['remove_menu_file']) && (string)$_POST['remove_menu_file'] === '1') {
+			$fields["menu_file"] = '';
+			$shouldDeleteOldMenu = ($oldMenuFile !== '');
+		}
+
 		$where = "WHERE loc_id=" . $id;
 		$h = new Eventmania();
 		$check = $h->eventupdateData($fields, $table, $where);
 
 		if ($check == 1) {
+			if ($shouldDeleteOldMenu) {
+				cg_delete_venue_menu_file($oldMenuFile);
+			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Updated Successfully!", "message" => "Venue section!", "action" => "list_venue.php");
 		} else {
+			if ($newMenuFile !== '') {
+				cg_delete_venue_menu_file($newMenuFile);
+			}
 			$returnArr = array("ResponseCode" => "500", "Result" => "false", "title" => "Error!", "message" => "Failed to update venue.", "action" => "list_venue.php");
 		}
 		} catch (Exception $e) {

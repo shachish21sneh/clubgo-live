@@ -37,6 +37,7 @@ require_once __DIR__ . '/seo_helpers.php';
 require_once __DIR__ . '/time_helpers.php';
 require_once __DIR__ . '/price_helpers.php';
 require_once __DIR__ . '/ratio_helpers.php';
+require_once __DIR__ . '/venue_menu_helpers.php';
 
 if (!defined('IMAGE_SERVER_URL')) {
     define('IMAGE_SERVER_URL', 'https://www.clubgo.in/v2/');
