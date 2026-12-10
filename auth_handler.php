@@ -452,14 +452,15 @@ if ($action === 'book_ticket') {
         exit;
     }
 
+    cg_ensure_ratio_columns($event);
     $tp = $event->query("SELECT * FROM tbl_type_price WHERE id=$typeid AND eid=$eid LIMIT 1")->fetch_assoc();
     if (!$tp) {
         echo json_encode(['status' => 'error', 'message' => 'Selected ticket type not found.']);
         exit;
     }
 
-    // Validate Couple:Male Stag Ratio dynamically from admin-configured tier ratio
-    $ratioCheck = cg_validate_guest_ratio($tp['couple_ratio'] ?? '', $guestsCouple, $guestsMale);
+    // Validate Couple:Male Stag Ratio dynamically (including min & max stag qty)
+    $ratioCheck = cg_validate_guest_ratio($tp, $guestsCouple, $guestsMale);
     if (!$ratioCheck['valid']) {
         echo json_encode([
             'status' => 'error',
@@ -467,6 +468,8 @@ if ($action === 'book_ticket') {
             'ratio_title' => $ratioCheck['title'],
             'ratio_scenario' => $ratioCheck['scenario'],
             'couple_ratio' => $ratioCheck['ratio']['raw'],
+            'couple_ratio_display' => $ratioCheck['ratio']['display_ratio'],
+            'min_males_required' => $ratioCheck['min_males'],
             'max_males_allowed' => $ratioCheck['max_males'],
             'message' => $ratioCheck['message']
         ]);

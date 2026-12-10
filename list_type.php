@@ -1,6 +1,7 @@
 <?php 
 include 'include/top.php';
 include 'include/sidebar.php';
+cg_ensure_ratio_columns($event);
 
 // Server-side pagination & search (cuts page size from 401 KB -> ~22 KB)
 $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
@@ -27,7 +28,7 @@ if ($search === '') {
 }
 $total_pages = ($total_records > 0) ? (int)ceil($total_records / $records_per_page) : 0;
 
-$main_query = "SELECT tp.id, tp.name, tp.price, tp.discount_price, tp.couple_price, tp.discount_couple_price, tp.female_price, tp.discount_female_price, tp.male_price, tp.discount_male_price, tp.entry_type, tp.tlimit, tp.status, e.title AS event_title
+$main_query = "SELECT tp.id, tp.name, tp.price, tp.discount_price, tp.couple_price, tp.discount_couple_price, tp.female_price, tp.discount_female_price, tp.male_price, tp.discount_male_price, tp.entry_type, tp.couple_ratio, tp.min_stag_qty, tp.max_stag_qty, tp.tlimit, tp.status, e.title AS event_title
                FROM tbl_type_price tp
                LEFT JOIN tbl_event e ON tp.eid = e.id
                $search_condition
@@ -108,6 +109,7 @@ $city = $event->query($main_query);
                                                 <th>Event</th>
                                                 <th>Ticket</th>
                                                 <th class="adm-nowrap">Price</th>
+                                                <th class="adm-nowrap">Ratio</th>
                                                 <th class="adm-nowrap">Limit</th>
                                                 <th class="adm-col-tight">Status</th>
                                                 <th class="adm-col-tight">Action</th>
@@ -137,6 +139,17 @@ $city = $event->query($main_query);
                                                         <strong><?php echo htmlspecialchars(cg_format_money($tierMin['effective'], $curr)); ?></strong>
                                                     <?php endif; ?>
                                                 </td>
+												<td class="adm-nowrap">
+                                                    <?php
+                                                    $rInfo = cg_parse_couple_ratio($row);
+                                                    if ($rInfo['enabled']):
+                                                        $tip = $rInfo['couple_ratio'] . ' Couple : ' . cg_ratio_stag_range_text($rInfo);
+                                                    ?>
+                                                        <span class="badge bg-light text-dark border" title="<?php echo htmlspecialchars($tip); ?>"><?php echo htmlspecialchars($rInfo['display_ratio']); ?></span>
+                                                    <?php else: ?>
+                                                        <span class="text-muted">—</span>
+                                                    <?php endif; ?>
+                                                </td>
 												<td class="adm-nowrap"><?php echo (int)$row['tlimit']; ?></td>
 												<td class="adm-col-tight">
 												<?php if ($row['status'] == 1) { ?>
@@ -154,7 +167,7 @@ $city = $event->query($main_query);
                                             </tr>
 										<?php }
                                         } else {
-                                            echo '<tr><td colspan="7" class="text-center py-4">No ticket types found.</td></tr>';
+                                            echo '<tr><td colspan="8" class="text-center py-4">No ticket types found.</td></tr>';
                                         } ?>
                                         </tbody>
                                     </table>

@@ -1003,6 +1003,10 @@ if (isset($_POST['type'])) {
 		$ticket_description_m = $event->real_escape_string($_POST['ticket_description_m'] ?? '');
 
 		// Other Fields
+		cg_ensure_ratio_columns($event);
+		$ratio_couples_raw = $_POST['ratio_couples'] ?? '';
+		$min_stag_raw = $_POST['min_stag_qty'] ?? '';
+		$max_stag_raw = $_POST['max_stag_qty'] ?? '';
 		$couple_ratio = $event->real_escape_string($_POST['couple_ratio'] ?? '');
 		$tstarttime = $event->real_escape_string($_POST['t_start_time'] ?? '');
 		$tendtime = $event->real_escape_string($_POST['t_end_time'] ?? '');
@@ -1026,7 +1030,7 @@ if (isset($_POST['type'])) {
 
 		}
 
-		// Validate discount prices and couple ratio format before saving
+		// Validate discount prices and MANDATORY couple/stag ratio (for both Single & Couple pricing)
 		$discountErr = null;
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
@@ -1035,9 +1039,18 @@ if (isset($_POST['type'])) {
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
 		}
-		$ratioErr = cg_validate_couple_ratio_format($couple_ratio);
+		$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
+		$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
+		$eidMissing = empty($_POST['eid']);
 
-		if ($discountErr !== null || $ratioErr !== null) {
+		if ($eidMissing) {
+			$returnArr = array(
+				"ResponseCode" => "400",
+				"Result" => "false",
+				"title" => "Event Required",
+				"message" => "Please select at least one event.",
+			);
+		} else if ($discountErr !== null || $ratioErr !== null) {
 			$returnArr = array(
 				"ResponseCode" => "400",
 				"Result" => "false",
@@ -1045,10 +1058,9 @@ if (isset($_POST['type'])) {
 				"message" => $discountErr ?? $ratioErr,
 			);
 		} else {
-			$parsedRatio = cg_parse_couple_ratio($couple_ratio);
-			if ($parsedRatio['enabled']) {
-				$couple_ratio = $parsedRatio['raw'];
-			}
+			$couple_ratio = $event->real_escape_string($ratioValidation['couple_ratio']);
+			$min_stag_qty = (int)$ratioValidation['min_stag_qty'];
+			$max_stag_qty = (int)$ratioValidation['max_stag_qty'];
 			// Normalize zero discount values to empty string
 			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
 			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
@@ -1063,6 +1075,8 @@ if (isset($_POST['type'])) {
 			"price",
 			"tlimit",
 			"couple_ratio",
+			"min_stag_qty",
+			"max_stag_qty",
 			"entry_type",
 			"name",
 			"details",
@@ -1095,6 +1109,8 @@ if (isset($_POST['type'])) {
 				"$price",
 				"$tlimit",
 				"$couple_ratio",
+				"$min_stag_qty",
+				"$max_stag_qty",
 				"$entrytype",
 				"$name",
 				"$detail",
@@ -1175,6 +1191,10 @@ if (isset($_POST['type'])) {
 		$ticket_description_m = $event->real_escape_string($_POST['ticket_description_m'] ?? '');
 
 		// Other Fields
+		cg_ensure_ratio_columns($event);
+		$ratio_couples_raw = $_POST['ratio_couples'] ?? '';
+		$min_stag_raw = $_POST['min_stag_qty'] ?? '';
+		$max_stag_raw = $_POST['max_stag_qty'] ?? '';
 		$couple_ratio = $event->real_escape_string($_POST['couple_ratio'] ?? '');
 		$tstarttime = $event->real_escape_string($_POST['t_start_time'] ?? '');
 		$tendtime = $event->real_escape_string($_POST['t_end_time'] ?? '');
@@ -1197,7 +1217,7 @@ if (isset($_POST['type'])) {
 			$ticket_description_m = '';
 		}
 
-		// Validate discount prices and couple ratio format before saving
+		// Validate discount prices and MANDATORY couple/stag ratio (for both Single & Couple pricing)
 		$discountErr = null;
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
@@ -1206,7 +1226,8 @@ if (isset($_POST['type'])) {
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
 		}
-		$ratioErr = cg_validate_couple_ratio_format($couple_ratio);
+		$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
+		$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
 
 		if ($discountErr !== null || $ratioErr !== null) {
 			$returnArr = array(
@@ -1216,10 +1237,9 @@ if (isset($_POST['type'])) {
 				"message" => $discountErr ?? $ratioErr,
 			);
 		} else {
-			$parsedRatio = cg_parse_couple_ratio($couple_ratio);
-			if ($parsedRatio['enabled']) {
-				$couple_ratio = $parsedRatio['raw'];
-			}
+			$couple_ratio = $event->real_escape_string($ratioValidation['couple_ratio']);
+			$min_stag_qty = (int)$ratioValidation['min_stag_qty'];
+			$max_stag_qty = (int)$ratioValidation['max_stag_qty'];
 			if (cg_parse_price($discount_price) <= 0) $discount_price = '';
 			if (cg_parse_price($discount_price_c) <= 0) $discount_price_c = '';
 			if (cg_parse_price($discount_price_f) <= 0) $discount_price_f = '';
@@ -1233,6 +1253,8 @@ if (isset($_POST['type'])) {
 			'price' => $price,
 			'tlimit' => $tlimit,
 			'couple_ratio' => $couple_ratio,
+			'min_stag_qty' => $min_stag_qty,
+			'max_stag_qty' => $max_stag_qty,
 			'entry_type' => $entrytype,
 			'name' => $name,
 			'details' => $detail,

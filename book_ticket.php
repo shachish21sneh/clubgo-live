@@ -77,12 +77,13 @@ if (!empty($ev['cid'])) {
 }
 
 // Fetch Ticket Types (exact structure matching eapi/e_get_type_price.php + shared pricing & ratio engine)
+cg_ensure_ratio_columns($event);
 $ticketList = [];
 $tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 if ($tQuery) {
     while ($row = $tQuery->fetch_assoc()) {
         $tier = cg_resolve_ticket_tier_pricing($row);
-        $ratioInfo = cg_parse_couple_ratio($row['couple_ratio'] ?? '');
+        $ratioInfo = cg_parse_couple_ratio($row);
         $ticketList[] = [
             'typeid' => (int)$row['id'],
             'ticket_type' => $row['type'] ?? '',
@@ -97,8 +98,11 @@ if ($tQuery) {
             'ticket_limit' => max(0, (int)($row['tlimit'] ?? 0) - (int)($row['ticket_book'] ?? 0)),
             'tlimit' => (int)($row['tlimit'] ?? 0),
             'couple_ratio' => $ratioInfo['enabled'] ? $ratioInfo['raw'] : '',
+            'couple_ratio_display' => $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '',
             'couple_ratio_couples' => $ratioInfo['couple_ratio'],
-            'couple_ratio_males' => $ratioInfo['male_ratio'],
+            'couple_ratio_males' => $ratioInfo['max_stag_qty'],
+            'min_stag_qty' => $ratioInfo['min_stag_qty'],
+            'max_stag_qty' => $ratioInfo['max_stag_qty'],
             'ratio_enabled' => $ratioInfo['enabled'],
             'entry_type' => $tier['entry_type'],
             'ticket_singlename' => $row['single_name'] ?? '',
@@ -623,8 +627,10 @@ let calc = {
     females: 0,
     ratioEnabled: false,
     coupleRatio: 0,
+    minStagQty: 0,
     maleRatio: 0,
-    ratioRaw: ''
+    ratioRaw: '',
+    displayRatio: ''
 };
 
 // Coupon & Pricing State
@@ -774,24 +780,53 @@ function formatTime12(timeRaw) {
 
 function parseRatio(ticketOrStr) {
     if (ticketOrStr && typeof ticketOrStr === 'object') {
-        if (ticketOrStr.ratio_enabled && Number(ticketOrStr.couple_ratio_couples) > 0 && Number(ticketOrStr.couple_ratio_males) >= 0) {
+        if (ticketOrStr.ratio_enabled && Number(ticketOrStr.couple_ratio_couples) > 0) {
             const cr = parseInt(ticketOrStr.couple_ratio_couples, 10);
-            const mr = parseInt(ticketOrStr.couple_ratio_males, 10);
-            return { enabled: true, cr, mr, raw: `${cr}:${mr}` };
+            const maxQ = parseInt(
+                ticketOrStr.max_stag_qty !== undefined && ticketOrStr.max_stag_qty !== null
+                    ? ticketOrStr.max_stag_qty
+                    : ticketOrStr.couple_ratio_males,
+                10
+            );
+            let minQ = parseInt(ticketOrStr.min_stag_qty || 0, 10);
+            if (!Number.isFinite(minQ) || minQ < 0) minQ = 0;
+            if (Number.isFinite(maxQ) && maxQ >= 0) {
+                if (minQ > maxQ) minQ = maxQ;
+                const display = (minQ > 0 && minQ < maxQ) ? `${cr}:${minQ}-${maxQ}` : `${cr}:${maxQ}`;
+                return { enabled: true, cr, minQ, mr: maxQ, raw: `${cr}:${maxQ}`, display };
+            }
         }
         return parseRatio(ticketOrStr.couple_ratio || '');
     }
     const raw = String(ticketOrStr || '').trim();
-    const m = raw.match(/^(\d+)\s*:\s*(\d+)$/);
+    let m = raw.match(/^(\d+)\s*:\s*(\d+)\s*-\s*(\d+)$/);
+    if (m) {
+        const cr = parseInt(m[1], 10);
+        let minQ = parseInt(m[2], 10);
+        const mr = parseInt(m[3], 10);
+        if (cr > 0 && minQ >= 0 && mr >= 0) {
+            if (minQ > mr) minQ = mr;
+            const display = (minQ > 0 && minQ < mr) ? `${cr}:${minQ}-${mr}` : `${cr}:${mr}`;
+            return { enabled: true, cr, minQ, mr, raw: `${cr}:${mr}`, display };
+        }
+    }
+    m = raw.match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) {
-        return { enabled: false, cr: 0, mr: 0, raw: '' };
+        return { enabled: false, cr: 0, minQ: 0, mr: 0, raw: '', display: '' };
     }
     const cr = parseInt(m[1], 10);
     const mr = parseInt(m[2], 10);
     if (cr <= 0 || mr < 0) {
-        return { enabled: false, cr: 0, mr: 0, raw: '' };
+        return { enabled: false, cr: 0, minQ: 0, mr: 0, raw: '', display: '' };
     }
-    return { enabled: true, cr, mr, raw: `${cr}:${mr}` };
+    return { enabled: true, cr, minQ: 0, mr, raw: `${cr}:${mr}`, display: `${cr}:${mr}` };
+}
+
+function formatStagRangeText(minQ, maxQ) {
+    if (maxQ <= 0) return 'no male stags';
+    if (minQ > 0 && minQ < maxQ) return `${minQ} to ${maxQ} male stags`;
+    if (minQ > 0 && minQ === maxQ) return `exactly ${maxQ} ${maxQ === 1 ? 'male stag' : 'male stags'}`;
+    return `up to ${maxQ} ${maxQ === 1 ? 'male stag' : 'male stags'}`;
 }
 
 function getMaxAllowedMales(couplesCount, ratioState) {
@@ -811,26 +846,30 @@ function validateRatioSelection(couplesCount, malesCount, ratioState, isAddingAt
     const couples = Math.max(0, parseInt(couplesCount, 10) || 0);
     const males = Math.max(0, parseInt(malesCount, 10) || 0);
     if (!ratioState || !ratioState.ratioEnabled || ratioState.coupleRatio <= 0) {
-        return { valid: true, scenario: 'ok', maxMales: Infinity, title: '', message: '' };
+        return { valid: true, scenario: 'ok', minMales: 0, maxMales: Infinity, title: '', message: '' };
     }
     const cr = ratioState.coupleRatio;
+    const minQ = Math.max(0, parseInt(ratioState.minStagQty, 10) || 0);
     const mr = ratioState.maleRatio;
-    const raw = `${cr}:${mr}`;
+    const display = ratioState.displayRatio || `${cr}:${mr}`;
     const maxMales = getMaxAllowedMales(couples, ratioState);
-    if (males <= maxMales) {
-        return { valid: true, scenario: 'ok', maxMales, title: '', message: '' };
+
+    // Couple-only or female-only booking (0 male stags) is always permitted
+    if (males === 0) {
+        return { valid: true, scenario: 'ok', minMales: minQ, maxMales, title: '', message: '' };
     }
 
     const cWord = cr === 1 ? 'couple' : 'couples';
-    const mWord = mr === 1 ? 'male stag' : 'male stags';
+    const rangeText = formatStagRangeText(minQ, mr);
 
     if (mr === 0) {
         return {
             valid: false,
             scenario: 'no_stags',
+            minMales: 0,
             maxMales: 0,
             title: 'Male Stag Entry Not Permitted',
-            message: `Male stag entry is not permitted for this ticket tier (configured ratio: ${raw}). Please book as a Couple or Female pass, as per the event entry policy.`
+            message: `Male stag entry is not permitted for this ticket tier (configured ratio: ${cr}:0). Please book as a Couple or Female pass, as per the event entry policy.`
         };
     }
 
@@ -838,26 +877,47 @@ function validateRatioSelection(couplesCount, malesCount, ratioState, isAddingAt
         return {
             valid: false,
             scenario: 'no_couple',
+            minMales: minQ,
             maxMales: 0,
             title: 'Couple Required for Male Stag Entry',
-            message: `Male stag entry is allowed only with the required couple ratio (${raw}). You must have at least ${cr} ${cWord} with up to ${mr} ${mWord}, as per the event entry policy.`
+            message: `Male stag entry is allowed only with the required couple ratio (${display}). You must have at least ${cr} ${cWord} with ${rangeText}, as per the event entry policy.`
         };
     }
 
-    const selCWord = couples === 1 ? 'couple' : 'couples';
-    const selMWord = males === 1 ? 'male stag' : 'male stags';
-    const maxMWord = maxMales === 1 ? 'male stag is' : 'male stags are';
-    const lead = isAddingAttempt
-        ? `Adding ${males} ${selMWord} exceeds the permitted entry ratio (${raw}).`
-        : `Your selection of ${males} ${selMWord} exceeds the permitted entry ratio (${raw}).`;
+    if (males > maxMales) {
+        const selCWord = couples === 1 ? 'couple' : 'couples';
+        const selMWord = males === 1 ? 'male stag' : 'male stags';
+        const maxMWord = maxMales === 1 ? 'male stag is' : 'male stags are';
+        const lead = isAddingAttempt
+            ? `Adding ${males} ${selMWord} exceeds the permitted entry ratio (${display}).`
+            : `Your selection of ${males} ${selMWord} exceeds the permitted entry ratio (${display}).`;
 
-    return {
-        valid: false,
-        scenario: 'ratio_exceeded',
-        maxMales,
-        title: 'Entry Ratio Limit Exceeded',
-        message: `${lead} With ${couples} ${selCWord} selected, a maximum of ${maxMales} ${maxMWord} allowed as per the event entry policy. Please add more couples or adjust your male stag quantity to proceed.`
-    };
+        return {
+            valid: false,
+            scenario: 'ratio_exceeded',
+            minMales: minQ,
+            maxMales,
+            title: 'Entry Ratio Limit Exceeded',
+            message: `${lead} With ${couples} ${selCWord} selected, a maximum of ${maxMales} ${maxMWord} allowed as per the event entry policy. Please add more couples or adjust your male stag quantity to proceed.`
+        };
+    }
+
+    // Enforce minimum stag qty on checkout / final check (allow stepping +1 up toward minQ)
+    if (!isAddingAttempt && minQ > 0 && males < minQ) {
+        const selCWord = couples === 1 ? 'couple' : 'couples';
+        const selMWord = males === 1 ? 'male stag' : 'male stags';
+        const minMWord = minQ === 1 ? 'male stag is' : 'male stags are';
+        return {
+            valid: false,
+            scenario: 'below_min',
+            minMales: minQ,
+            maxMales,
+            title: 'Minimum Male Stag Requirement Not Met',
+            message: `Your selection of ${males} ${selMWord} is below the configured minimum (${display}). At least ${minQ} ${minMWord} required (up to ${maxMales} allowed for ${couples} ${selCWord}) when booking male stags. Please add more male stags or set male stags to 0.`
+        };
+    }
+
+    return { valid: true, scenario: 'ok', minMales: minQ, maxMales, title: '', message: '' };
 }
 
 function openRatioPolicyModal(check, serverOverrideMsg = '') {
@@ -868,16 +928,17 @@ function openRatioPolicyModal(check, serverOverrideMsg = '') {
     const addCoupleBtn = document.getElementById('ratioModalAddCoupleBtn');
 
     const cr = calc.coupleRatio;
+    const minQ = calc.minStagQty;
     const mr = calc.maleRatio;
+    const display = calc.displayRatio || `${cr}:${mr}`;
     const cWord = cr === 1 ? 'Couple' : 'Couples';
-    const mWord = mr === 1 ? 'Male Stag' : 'Male Stags';
 
     titleEl.innerText = (check && check.title) ? check.title : 'Entry Ratio Policy';
     if (calc.ratioEnabled) {
         badgeEl.style.display = 'inline-flex';
         badgeEl.innerText = mr === 0
             ? `Event Policy • Ratio ${cr}:0 (No Male Stags)`
-            : `Event Policy • ${cr} ${cWord} : up to ${mr} ${mWord} (${cr}:${mr})`;
+            : `Event Policy • ${cr} ${cWord} : ${formatStagRangeText(minQ, mr)} (${display})`;
     } else {
         badgeEl.style.display = 'none';
     }
@@ -886,13 +947,18 @@ function openRatioPolicyModal(check, serverOverrideMsg = '') {
 
     const currentMax = getMaxAllowedMales(calc.couples, calc);
     const maxLabel = Number.isFinite(currentMax) ? `${currentMax}` : 'Unlimited';
+    const minRowHtml = (minQ > 0)
+        ? `<div class="cg-ratio-stat-row"><span>Min Male Stags (when adding stags)</span><strong>${minQ}</strong></div>`
+        : '';
     statsEl.innerHTML = `
         <div class="cg-ratio-stat-row"><span>Selected Couples</span><strong>${calc.couples}</strong></div>
         <div class="cg-ratio-stat-row"><span>Selected Male Stags</span><strong>${calc.males}</strong></div>
-        <div class="cg-ratio-stat-row"><span>Allowed Male Stags (for ${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'})</span><strong>${maxLabel}</strong></div>
+        ${minRowHtml}
+        <div class="cg-ratio-stat-row"><span>Max Allowed Male Stags (for ${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'})</span><strong>${maxLabel}</strong></div>
     `;
 
-    addCoupleBtn.style.display = (calc.ratioEnabled && mr > 0) ? 'inline-flex' : 'none';
+    const showAddCouple = calc.ratioEnabled && mr > 0 && (!check || check.scenario !== 'below_min');
+    addCoupleBtn.style.display = showAddCouple ? 'inline-flex' : 'none';
     openModal('ratioPolicyModal');
 }
 
@@ -914,32 +980,38 @@ function updateRatioHintUI() {
     }
 
     const cr = calc.coupleRatio;
+    const minQ = calc.minStagQty;
     const mr = calc.maleRatio;
+    const display = calc.displayRatio || `${cr}:${mr}`;
     const cWord = cr === 1 ? 'Couple' : 'Couples';
-    const mWord = mr === 1 ? 'Male Stag' : 'Male Stags';
     const maxMales = getMaxAllowedMales(calc.couples, calc);
     const currentCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
 
     if (badgeEl) {
         badgeEl.style.display = 'inline-flex';
-        badgeEl.innerText = `Couple : Male Ratio ${cr}:${mr}`;
+        badgeEl.innerText = `Couple : Male Ratio ${display}`;
     }
 
     if (!currentCheck.valid) {
-        hintEl.className = 'cg-ratio-hint cg-ratio-hint-error';
+        hintEl.className = currentCheck.scenario === 'below_min'
+            ? 'cg-ratio-hint cg-ratio-hint-warn'
+            : 'cg-ratio-hint cg-ratio-hint-error';
         hintEl.innerText = currentCheck.message;
     } else if (mr === 0) {
         hintEl.className = 'cg-ratio-hint';
         hintEl.innerText = `Entry policy (${cr}:0): Male stag entries are not permitted for this tier. Adding 1 Male + 1 Female pairs them into 1 Couple.`;
     } else if (calc.couples < cr) {
         hintEl.className = 'cg-ratio-hint';
-        hintEl.innerText = `Entry policy (${cr}:${mr}): Select at least ${cr} ${cWord} to allow up to ${mr} ${mWord}. Adding 1 Male + 1 Female automatically pairs them into 1 Couple.`;
+        hintEl.innerText = `Entry policy (${display}): Select at least ${cr} ${cWord} to allow ${formatStagRangeText(minQ, mr)}. Adding 1 Male + 1 Female automatically pairs them into 1 Couple.`;
     } else if (calc.males >= maxMales) {
         hintEl.className = 'cg-ratio-hint cg-ratio-hint-warn';
-        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — maximum Male Stags reached (${calc.males}/${maxMales} used for ${cr}:${mr} policy). Add another Couple to unlock more Male Stags.`;
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — maximum Male Stags reached (${calc.males}/${maxMales} used for ${display} policy). Add another Couple to unlock more Male Stags.`;
+    } else if (minQ > 0) {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — Male Stags allowed: ${minQ} to ${maxMales} (${calc.males}/${maxMales} used, policy ${display}).`;
     } else {
         hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
-        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add up to ${maxMales} ${maxMales === 1 ? 'Male Stag' : 'Male Stags'} (${calc.males}/${maxMales} used, policy ${cr}:${mr}).`;
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add up to ${maxMales} ${maxMales === 1 ? 'Male Stag' : 'Male Stags'} (${calc.males}/${maxMales} used, policy ${display}).`;
     }
 }
 
@@ -1135,7 +1207,7 @@ function renderTickets() {
                     ${t.ticket_details ? `<div class="cg-ticket-pill-sub">${escapeHtml(t.ticket_details)}</div>` : ''}
                     <div class="cg-ticket-pill-meta">
                         <span>${formatTime12(t.ticket_stime)}${endLbl}</span>
-                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : (t.ratio_enabled && t.couple_ratio ? `<span>Ratio ${escapeHtml(t.couple_ratio)}</span>` : '')}
+                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : (t.ratio_enabled && (t.couple_ratio_display || t.couple_ratio) ? `<span>Ratio ${escapeHtml(t.couple_ratio_display || t.couple_ratio)}</span>` : '')}
                     </div>
                 </button>`;
     }).join('');
@@ -1157,8 +1229,10 @@ function selectTicketTier(ticket) {
         females: 0,
         ratioEnabled: parsedRatio.enabled,
         coupleRatio: parsedRatio.cr,
+        minStagQty: parsedRatio.minQ,
         maleRatio: parsedRatio.mr,
-        ratioRaw: parsedRatio.raw
+        ratioRaw: parsedRatio.raw,
+        displayRatio: parsedRatio.display
     };
 
     // Remove coupon on ticket switch

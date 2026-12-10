@@ -44,12 +44,13 @@ while($ev = $eventlist->fetch_assoc())
 	$nav['category']=$titles;
 	$tick = array();
 	$ticket = array();
+	cg_ensure_ratio_columns($event);
 	$eidInt = (int)$eid;
 	$getprice = $event->query("select * from tbl_type_price where eid=".$eidInt."");
 	while($row = $getprice->fetch_assoc())
 	{
 		$tier = cg_resolve_ticket_tier_pricing($row);
-		$ratioInfo = cg_parse_couple_ratio($row['couple_ratio'] ?? '');
+		$ratioInfo = cg_parse_couple_ratio($row);
 
 		$tick = array();
 		$tick['typeid'] = $row['id'];
@@ -63,8 +64,11 @@ while($ev = $eventlist->fetch_assoc())
 		$tick['ticket_stime'] = $row['start_time'];
 		$tick['ticket_limit'] = $row['tlimit'] - $row['ticket_book'];
 		$tick['couple_ratio'] = $ratioInfo['enabled'] ? $ratioInfo['raw'] : trim((string)($row['couple_ratio'] ?? ''));
+		$tick['couple_ratio_display'] = $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '';
 		$tick['couple_ratio_couples'] = $ratioInfo['couple_ratio'];
-		$tick['couple_ratio_males'] = $ratioInfo['male_ratio'];
+		$tick['couple_ratio_males'] = $ratioInfo['max_stag_qty'];
+		$tick['min_stag_qty'] = $ratioInfo['min_stag_qty'];
+		$tick['max_stag_qty'] = $ratioInfo['max_stag_qty'];
 		$tick['ratio_enabled'] = $ratioInfo['enabled'];
 		$tick['entry_type'] = $row['entry_type'];
 		$tick['ticket_singlename'] = $row['single_name'];

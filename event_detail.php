@@ -166,6 +166,7 @@ if (!empty($ev['headline_json'])) {
 }
 
 // Fetch Ticket Types & Total Going
+cg_ensure_ratio_columns($event);
 $ticketTypes = [];
 $tQuery = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 $minPriceInfo = null;
@@ -512,8 +513,8 @@ if (!empty($ev['similer_event'])) {
                                 <?php foreach ($ticketTypes as $tt): 
                                     $tierPricing = cg_resolve_ticket_tier_pricing($tt);
                                     $isSingle = ($tierPricing['entry_type'] === 'single');
-                                    $ratioInfo = cg_parse_couple_ratio($tt['couple_ratio'] ?? '');
-                                    $ratio = $ratioInfo['enabled'] ? $ratioInfo['raw'] : '';
+                                    $ratioInfo = cg_parse_couple_ratio($tt);
+                                    $ratio = $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '';
                                     $sTimeLbl = !empty($tt['start_time']) ? date('g:i A', strtotime($tt['start_time'])) : '';
                                     $eTimeLbl = !empty($tt['end_time']) ? date('g:i A', strtotime($tt['end_time'])) : '';
                                 ?>

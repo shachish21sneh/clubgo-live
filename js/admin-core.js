@@ -220,6 +220,11 @@
         e.stopImmediatePropagation();
 
         var $form = $(this);
+        if (typeof window.beforeAdminFormSubmit === 'function') {
+            if (window.beforeAdminFormSubmit($form) === false) {
+                return false;
+            }
+        }
         var $submitBtns = $form.find(':input[type="submit"]');
         $submitBtns.prop('disabled', true);
 

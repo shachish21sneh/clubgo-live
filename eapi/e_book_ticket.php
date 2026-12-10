@@ -36,6 +36,7 @@ if($p_method_id === '' or $transaction_id === '' or $typeid <= 0 or $uid <= 0 or
 }
 else 
 {
+	cg_ensure_ratio_columns($event);
 	$vp = $event->query("select * from tbl_user where id=".$uid."")->fetch_assoc();
 	$book = $event->query("select * from tbl_type_price where eid=".$eid." and id=".$typeid."")->fetch_assoc();
 
@@ -49,8 +50,8 @@ else
 		exit;
 	}
 
-	// Enforce dynamic Couple:Male Stag Ratio on server so frontend bypass is impossible
-	$ratioCheck = cg_validate_guest_ratio($book['couple_ratio'] ?? '', $guests_couple, $guests_male);
+	// Enforce dynamic Couple:Male Stag Ratio (including min & max stag qty) on server
+	$ratioCheck = cg_validate_guest_ratio($book, $guests_couple, $guests_male);
 	if (!$ratioCheck['valid']) {
 		$returnArr = array(
 			"ResponseCode" => "400",
@@ -60,6 +61,8 @@ else
 			"ratio_title" => $ratioCheck['title'],
 			"ratio_scenario" => $ratioCheck['scenario'],
 			"couple_ratio" => $ratioCheck['ratio']['raw'],
+			"couple_ratio_display" => $ratioCheck['ratio']['display_ratio'],
+			"min_males_required" => $ratioCheck['min_males'],
 			"max_males_allowed" => $ratioCheck['max_males']
 		);
 		echo json_encode($returnArr);
