@@ -261,17 +261,29 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
                     </div>
 
                     <!-- Card Footer -->
+                    <?php
+                        $evMinInfo = $ev['min_price_info'] ?? null;
+                        $evHasFreeTier = ($evMinInfo !== null && !empty($evMinInfo['is_free']));
+                        $evFreeDetail = $evHasFreeTier ? trim((string)($evMinInfo['free_detail'] ?? '')) : '';
+                        $evHasPaidToo = ($evHasFreeTier && !empty($evMinInfo['min_paid']) && $evMinInfo['min_paid']['effective'] > 0);
+                        $evPriceLabel = $isEvRsvp
+                            ? 'Guestlist'
+                            : (($ev['min_price'] > 0 || $evHasPaidToo) ? 'Starts from' : 'Entry');
+                    ?>
                     <div class="event-card-footer cg-pro-card-foot">
                         <div class="event-price-box">
-                            <span class="price-label"><?php echo $isEvRsvp ? 'Guestlist' : (($ev['min_price'] > 0) ? 'Starts from' : 'Entry'); ?></span>
+                            <span class="price-label"><?php echo $evPriceLabel; ?></span>
                             <span class="price-amount">
                                 <?php $cardCurr = $set['currency'] ?? '₹'; ?>
                                 <?php if ($isEvRsvp): ?>
                                     <span class="cg-price-free">Free RSVP</span>
-                                <?php elseif (!empty($ev['min_price_info']) && $ev['min_price_info']['effective'] > 0): ?>
-                                    <?php echo cg_render_price_html($ev['min_price_info'], $cardCurr, 'Free Entry', true); ?>
+                                <?php elseif (!empty($evMinInfo) && $evMinInfo['effective'] > 0): ?>
+                                    <?php echo cg_render_price_html($evMinInfo, $cardCurr, 'Free Entry', true); ?>
                                 <?php else: ?>
                                     <span class="cg-price-free">Free Entry</span>
+                                    <?php if ($evFreeDetail !== ''): ?>
+                                        <span class="cg-price-free-detail"><?php echo htmlspecialchars($evFreeDetail); ?></span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </span>
                         </div>

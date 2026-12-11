@@ -129,8 +129,19 @@ $city = $event->query($main_query);
 												<td class="adm-col-title"><div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['event_title'] ?? ''); ?>"><?php echo htmlspecialchars($row['event_title'] ?? ''); ?></div></td>
 												<td><strong><?php echo htmlspecialchars($row['name'] ?? ''); ?></strong></td>
 												<td class="adm-nowrap">
-                                                    <?php if ($tierMin === null): ?>
-                                                        <span class="badge bg-light text-dark">Free</span>
+                                                    <?php if ($tierMin === null || !empty($tierMin['is_free']) || $tierMin['effective'] <= 0): ?>
+                                                        <span class="badge bg-success-subtle text-success border border-success-subtle"><?php echo htmlspecialchars(!empty($tierMin['free_label']) ? $tierMin['free_label'] : 'Free'); ?></span>
+                                                        <?php if (!empty($tierMin['min_paid']) && $tierMin['min_paid']['effective'] > 0): ?>
+                                                            <div class="small text-muted mt-1">
+                                                                Paid:
+                                                                <?php if (!empty($tierMin['min_paid']['has_discount'])): ?>
+                                                                    <del class="me-1"><?php echo htmlspecialchars(cg_format_money($tierMin['min_paid']['original'], $curr)); ?></del>
+                                                                    <strong class="text-success"><?php echo htmlspecialchars(cg_format_money($tierMin['min_paid']['effective'], $curr)); ?></strong>
+                                                                <?php else: ?>
+                                                                    <strong><?php echo htmlspecialchars(cg_format_money($tierMin['min_paid']['effective'], $curr)); ?></strong>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        <?php endif; ?>
                                                     <?php elseif ($tierMin['has_discount']): ?>
                                                         <del class="text-muted me-1"><?php echo htmlspecialchars(cg_format_money($tierMin['original'], $curr)); ?></del>
                                                         <strong class="text-success"><?php echo htmlspecialchars(cg_format_money($tierMin['effective'], $curr)); ?></strong>

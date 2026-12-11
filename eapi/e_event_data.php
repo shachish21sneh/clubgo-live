@@ -39,12 +39,20 @@ if (!empty($ev['cover_img'])) $cover_img[] = $ev['cover_img'];
 $checkCovers = $event->query("SELECT img FROM tbl_cover WHERE eid=$eid AND status=1");
 if ($checkCovers) while ($co = $checkCovers->fetch_assoc()) $cover_img[] = $co['img'];
 
-// 4. Ticket price & bookings (discount-aware starting price across all active tiers)
+// 4. Ticket price & bookings (ascending price order: Free/0 first, then lowest discounted/paid price)
 $priceRows = [];
-$tpRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid");
+$tpRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid AND status=1");
 if ($tpRes) {
     while ($tpRow = $tpRes->fetch_assoc()) {
         $priceRows[] = $tpRow;
+    }
+}
+if (empty($priceRows)) {
+    $tpFallbackRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid");
+    if ($tpFallbackRes) {
+        while ($tpRow = $tpFallbackRes->fetch_assoc()) {
+            $priceRows[] = $tpRow;
+        }
     }
 }
 $minPriceInfo = cg_event_min_display_price($priceRows);
@@ -52,6 +60,9 @@ $ticketPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['effective']) :
 $ticketOriginalPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['original']) : '0';
 $ticketHasDiscount = $minPriceInfo ? $minPriceInfo['has_discount'] : false;
 $ticketPercentOff = $minPriceInfo ? $minPriceInfo['percent_off'] : 0;
+$ticketIsFree = $minPriceInfo ? !empty($minPriceInfo['is_free']) : true;
+$ticketFreeLabel = $minPriceInfo ? (string)($minPriceInfo['free_label'] ?? '') : 'Free Entry';
+$ticketFreeDetail = $minPriceInfo ? (string)($minPriceInfo['free_detail'] ?? '') : '';
 
 $ticketSum = $event->query("SELECT SUM(ticket_book) AS books FROM tbl_type_price WHERE eid=$eid")->fetch_assoc();
 $totalMembers = (string)($ticketSum['books'] ?? 0);
@@ -98,6 +109,9 @@ $v = [[
     'ticket_original_price' => $ticketOriginalPrice,
     'ticket_has_discount' => $ticketHasDiscount,
     'ticket_percent_off'  => $ticketPercentOff,
+    'ticket_is_free'      => $ticketIsFree,
+    'ticket_free_label'   => $ticketFreeLabel,
+    'ticket_free_detail'  => $ticketFreeDetail,
     'IS_BOOKMARK'         => $isBookmark,
     'category'            => $titles,
     'member_list'         => $members,

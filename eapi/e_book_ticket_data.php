@@ -39,16 +39,26 @@ else
 	$nav['event_longtitude'] = $eventlist['longtitude'];
 	$nav['event_about'] = $eventlist['description'];
 	$tpRows = array();
-	$tpRes = $event->query("select entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price from tbl_type_price where eid=".(int)$tdata['eid']."");
+	$tpRes = $event->query("select entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price from tbl_type_price where eid=".(int)$tdata['eid']." and status=1");
 	if ($tpRes) {
 		while ($tpR = $tpRes->fetch_assoc()) {
 			$tpRows[] = $tpR;
+		}
+	}
+	if (empty($tpRows)) {
+		$tpFallback = $event->query("select entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price from tbl_type_price where eid=".(int)$tdata['eid']."");
+		if ($tpFallback) {
+			while ($tpR = $tpFallback->fetch_assoc()) {
+				$tpRows[] = $tpR;
+			}
 		}
 	}
 	$minP = cg_event_min_display_price($tpRows);
 	$nav['ticket_price'] = $minP ? cg_api_price_string($minP['effective']) : '0';
 	$nav['ticket_original_price'] = $minP ? cg_api_price_string($minP['original']) : '0';
 	$nav['ticket_has_discount'] = $minP ? $minP['has_discount'] : false;
+	$nav['ticket_is_free'] = $minP ? !empty($minP['is_free']) : true;
+	$nav['ticket_free_label'] = $minP ? (string)($minP['free_label'] ?? '') : 'Free Entry';
 	$nav['IS_BOOKMARK'] = $event->query("select * from tbl_fav where uid=".$uid." and eid=".$eventlist['id']."")->num_rows;
 	
 

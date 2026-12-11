@@ -610,12 +610,21 @@ if (!empty($ev['similer_event'])) {
 
                     <?php else: ?>
                         <!-- Standard Ticket Booking Mode -->
+                        <?php
+                            $detailHasFree = ($minPriceInfo !== null && !empty($minPriceInfo['is_free']));
+                            $detailFreeDetail = $detailHasFree ? trim((string)($minPriceInfo['free_detail'] ?? '')) : '';
+                        ?>
                         <div class="cg-sidebar-price-row">
                             <div style="min-width:0;">
                                 <span class="price-label">Ticket Starting From</span>
                                 <div class="price-amount" style="font-size:24px; color:var(--primary);">
                                     <?php if ($minPriceInfo && $minPriceInfo['effective'] > 0): ?>
                                         <?php echo cg_render_price_html($minPriceInfo, $currency, 'Free Guestlist', true); ?>
+                                    <?php elseif ($detailHasFree): ?>
+                                        <span style="color:var(--success);">Free Entry</span>
+                                        <?php if ($detailFreeDetail !== ''): ?>
+                                            <span class="cg-price-free-detail" style="font-size:12px;">Free for <?php echo htmlspecialchars($detailFreeDetail); ?></span>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span style="color:var(--success);">Free Guestlist</span>
                                     <?php endif; ?>
@@ -631,6 +640,7 @@ if (!empty($ev['similer_event'])) {
                             <?php if (!empty($ticketTypes)): ?>
                                 <?php foreach ($ticketTypes as $tt): 
                                     $tierPricing = cg_resolve_ticket_tier_pricing($tt);
+                                    $tierMinInfo = cg_tier_min_display_price($tt);
                                     $isSingle = ($tierPricing['entry_type'] === 'single');
                                     $ratioInfo = cg_parse_couple_ratio($tt);
                                     $ratio = $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '';
@@ -655,21 +665,23 @@ if (!empty($ev['similer_event'])) {
                                                     <span style="color:var(--success);">Free</span>
                                                 <?php endif; ?>
                                             <?php else: ?>
-                                                <?php if ($tierPricing['couple']['effective'] > 0): ?>
-                                                    <?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free Couple', true); ?>
+                                                <?php if (!empty($tierMinInfo['is_free'])): ?>
+                                                    <span style="color:var(--success);"><?php echo htmlspecialchars($tierMinInfo['free_label'] ?: 'Free Entry'); ?></span>
+                                                <?php elseif ($tierMinInfo && $tierMinInfo['effective'] > 0): ?>
+                                                    <?php echo cg_render_price_html($tierMinInfo, $currency, 'Free Entry', true); ?>
                                                 <?php else: ?>
-                                                    <span style="color:var(--success);">Free Couple</span>
+                                                    <span style="color:var(--success);">Free Entry</span>
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
                                     </div>
                                     <?php if (!$isSingle): ?>
                                     <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
-                                        <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, $currency . '0', true); ?></strong></span>
+                                        <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free', true); ?></strong></span>
                                         <span>•</span>
-                                        <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, $currency . '0', true); ?></strong></span>
+                                        <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, 'Free', true); ?></strong></span>
                                         <span>•</span>
-                                        <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, $currency . '0', true); ?></strong></span>
+                                        <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, 'Free', true); ?></strong></span>
                                     </div>
                                     <?php endif; ?>
                                     <?php if (!empty($tt['details'])): ?>

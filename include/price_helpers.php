@@ -148,57 +148,276 @@ if (!function_exists('cg_resolve_ticket_tier_pricing')) {
     }
 }
 
+if (!function_exists('cg_is_price_slot_present')) {
+    /**
+     * Check whether a raw price field was explicitly populated (including "0" for free entry).
+     */
+    function cg_is_price_slot_present($raw) {
+        if ($raw === null || $raw === false) {
+            return false;
+        }
+        return trim((string)$raw) !== '';
+    }
+}
+
+if (!function_exists('cg_build_free_slot_labels')) {
+    /**
+     * Build consistent human-readable free-entry labels from a list of free slot names
+     * (e.g., ['Couple', 'Female'] -> label: 'Free Couple & Female', detail: 'Couple & Female').
+     *
+     * @param array<int,string> $freeSlots
+     * @return array{slots:array<int,string>,label:string,detail:string}
+     */
+    function cg_build_free_slot_labels(array $freeSlots) {
+        $ordered = [];
+        $hasEntry = false;
+        foreach (['Couple', 'Female', 'Male', 'Entry'] as $canonical) {
+            if (in_array($canonical, $freeSlots, true)) {
+                if ($canonical === 'Entry') {
+                    $hasEntry = true;
+                } else {
+                    $ordered[] = $canonical;
+                }
+            }
+        }
+
+        if ($hasEntry || count($ordered) >= 3) {
+            return [
+                'slots'  => $hasEntry ? ['Entry'] : $ordered,
+                'label'  => 'Free Entry',
+                'detail' => '',
+            ];
+        }
+
+        if (count($ordered) === 2) {
+            $detail = $ordered[0] . ' & ' . $ordered[1];
+            return [
+                'slots'  => $ordered,
+                'label'  => 'Free ' . $detail,
+                'detail' => $detail,
+            ];
+        }
+
+        if (count($ordered) === 1) {
+            $detail = $ordered[0];
+            return [
+                'slots'  => $ordered,
+                'label'  => 'Free ' . $detail,
+                'detail' => $detail,
+            ];
+        }
+
+        return [
+            'slots'  => [],
+            'label'  => '',
+            'detail' => '',
+        ];
+    }
+}
+
 if (!function_exists('cg_tier_min_display_price')) {
     /**
-     * Return the lowest positive effective unit-price array for a `tbl_type_price` row,
-     * or null if all applicable slots are free (0).
+     * Return the lowest effective unit-price array for a `tbl_type_price` row in ascending
+     * price order (0 / Free comes BEFORE any paid price), preserving discount & free details.
      */
     function cg_tier_min_display_price(array $row) {
         $tier = cg_resolve_ticket_tier_pricing($row);
-        $candidates = ($tier['entry_type'] === 'single')
-            ? [$tier['single']]
-            : [$tier['couple'], $tier['female'], $tier['male']];
 
-        // Fallback if single slot was 0 but couple slots had values (or vice versa)
-        $best = null;
-        foreach ($candidates as $slot) {
+        if ($tier['entry_type'] === 'single') {
+            $slot = $tier['single'];
             if ($slot['effective'] <= 0) {
-                continue;
+                return [
+                    'original'     => 0.0,
+                    'discount'     => 0.0,
+                    'effective'    => 0.0,
+                    'has_discount' => false,
+                    'savings'      => 0.0,
+                    'percent_off'  => 0,
+                    'is_free'      => true,
+                    'free_slots'   => ['Entry'],
+                    'free_label'   => 'Free Entry',
+                    'free_detail'  => '',
+                    'min_paid'     => null,
+                ];
             }
-            if ($best === null
-                || $slot['effective'] < $best['effective']
-                || ($slot['effective'] == $best['effective'] && $slot['has_discount'] && !$best['has_discount'])
-            ) {
-                $best = $slot;
+            return array_merge($slot, [
+                'is_free'     => false,
+                'free_slots'  => [],
+                'free_label'  => '',
+                'free_detail' => '',
+                'min_paid'    => $slot,
+            ]);
+        }
+
+        $slotMap = [
+            'Couple' => ['raw' => $row['couple_price'] ?? null, 'unit' => $tier['couple']],
+            'Female' => ['raw' => $row['female_price'] ?? null, 'unit' => $tier['female']],
+            'Male'   => ['raw' => $row['male_price'] ?? null,   'unit' => $tier['male']],
+        ];
+
+        $anyPresent = false;
+        foreach ($slotMap as $info) {
+            if (cg_is_price_slot_present($info['raw'])) {
+                $anyPresent = true;
+                break;
             }
         }
-        return $best;
+
+        if (!$anyPresent) {
+            return [
+                'original'     => 0.0,
+                'discount'     => 0.0,
+                'effective'    => 0.0,
+                'has_discount' => false,
+                'savings'      => 0.0,
+                'percent_off'  => 0,
+                'is_free'      => true,
+                'free_slots'   => ['Entry'],
+                'free_label'   => 'Free Entry',
+                'free_detail'  => '',
+                'min_paid'     => null,
+            ];
+        }
+
+        $freeSlots = [];
+        $bestPaid = null;
+        foreach ($slotMap as $slotName => $info) {
+            if (!cg_is_price_slot_present($info['raw'])) {
+                continue;
+            }
+            $slot = $info['unit'];
+            if ($slot['effective'] <= 0) {
+                $freeSlots[] = $slotName;
+                continue;
+            }
+            if ($bestPaid === null
+                || $slot['effective'] < $bestPaid['effective']
+                || ($slot['effective'] == $bestPaid['effective'] && $slot['has_discount'] && !$bestPaid['has_discount'])
+            ) {
+                $bestPaid = $slot;
+            }
+        }
+
+        if (!empty($freeSlots)) {
+            $lbl = cg_build_free_slot_labels($freeSlots);
+            return [
+                'original'     => 0.0,
+                'discount'     => 0.0,
+                'effective'    => 0.0,
+                'has_discount' => false,
+                'savings'      => 0.0,
+                'percent_off'  => 0,
+                'is_free'      => true,
+                'free_slots'   => $lbl['slots'],
+                'free_label'   => $lbl['label'],
+                'free_detail'  => $lbl['detail'],
+                'min_paid'     => $bestPaid,
+            ];
+        }
+
+        if ($bestPaid !== null) {
+            return array_merge($bestPaid, [
+                'is_free'     => false,
+                'free_slots'  => [],
+                'free_label'  => '',
+                'free_detail' => '',
+                'min_paid'    => $bestPaid,
+            ]);
+        }
+
+        return [
+            'original'     => 0.0,
+            'discount'     => 0.0,
+            'effective'    => 0.0,
+            'has_discount' => false,
+            'savings'      => 0.0,
+            'percent_off'  => 0,
+            'is_free'      => true,
+            'free_slots'   => ['Entry'],
+            'free_label'   => 'Free Entry',
+            'free_detail'  => '',
+            'min_paid'     => null,
+        ];
     }
 }
 
 if (!function_exists('cg_event_min_display_price')) {
     /**
-     * Given an array of `tbl_type_price` rows for an event, return the lowest positive
-     * effective unit-price array (preserving original price & discount info), or null if Free.
+     * Given an array of `tbl_type_price` rows for an event, return the lowest effective
+     * unit-price array in ascending price order (Free / 0 first, then lowest paid price
+     * preserving original price & discount info), or null if no ticket rows exist.
      */
     function cg_event_min_display_price(array $rows) {
-        $best = null;
+        $allFreeSlots = [];
+        $bestPaid = null;
+        $hasValidRow = false;
+
         foreach ($rows as $row) {
             if (!is_array($row)) {
                 continue;
             }
+            $hasValidRow = true;
             $tierMin = cg_tier_min_display_price($row);
             if ($tierMin === null) {
                 continue;
             }
-            if ($best === null
-                || $tierMin['effective'] < $best['effective']
-                || ($tierMin['effective'] == $best['effective'] && $tierMin['has_discount'] && !$best['has_discount'])
-            ) {
-                $best = $tierMin;
+            if (!empty($tierMin['is_free']) && !empty($tierMin['free_slots'])) {
+                foreach ($tierMin['free_slots'] as $fs) {
+                    if (!in_array($fs, $allFreeSlots, true)) {
+                        $allFreeSlots[] = $fs;
+                    }
+                }
+            }
+            $paidCandidate = !empty($tierMin['min_paid']) ? $tierMin['min_paid'] : (($tierMin['effective'] > 0) ? $tierMin : null);
+            if ($paidCandidate !== null && $paidCandidate['effective'] > 0) {
+                if ($bestPaid === null
+                    || $paidCandidate['effective'] < $bestPaid['effective']
+                    || ($paidCandidate['effective'] == $bestPaid['effective'] && !empty($paidCandidate['has_discount']) && empty($bestPaid['has_discount']))
+                ) {
+                    $bestPaid = [
+                        'original'     => (float)$paidCandidate['original'],
+                        'discount'     => (float)$paidCandidate['discount'],
+                        'effective'    => (float)$paidCandidate['effective'],
+                        'has_discount' => !empty($paidCandidate['has_discount']),
+                        'savings'      => (float)($paidCandidate['savings'] ?? 0.0),
+                        'percent_off'  => (int)($paidCandidate['percent_off'] ?? 0),
+                    ];
+                }
             }
         }
-        return $best;
+
+        if (!$hasValidRow) {
+            return null;
+        }
+
+        if (!empty($allFreeSlots)) {
+            $lbl = cg_build_free_slot_labels($allFreeSlots);
+            return [
+                'original'     => 0.0,
+                'discount'     => 0.0,
+                'effective'    => 0.0,
+                'has_discount' => false,
+                'savings'      => 0.0,
+                'percent_off'  => 0,
+                'is_free'      => true,
+                'free_slots'   => $lbl['slots'],
+                'free_label'   => $lbl['label'],
+                'free_detail'  => $lbl['detail'],
+                'min_paid'     => $bestPaid,
+            ];
+        }
+
+        if ($bestPaid !== null) {
+            return array_merge($bestPaid, [
+                'is_free'     => false,
+                'free_slots'  => [],
+                'free_label'  => '',
+                'free_detail' => '',
+                'min_paid'    => $bestPaid,
+            ]);
+        }
+
+        return null;
     }
 }
 

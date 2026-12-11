@@ -79,6 +79,31 @@ if (!function_exists('cg_time_sort_key')) {
     }
 }
 
+if (!function_exists('cg_row_min_effective_price')) {
+    function cg_row_min_effective_price(array $row) {
+        if (isset($row['couple_price']) || isset($row['female_price']) || isset($row['male_price']) || isset($row['price'])) {
+            if (function_exists('cg_tier_min_display_price')) {
+                $minInfo = cg_tier_min_display_price($row);
+                return $minInfo ? (float)$minInfo['effective'] : 0.0;
+            }
+        }
+        $et = strtolower(trim((string)($row['entry_type'] ?? 'single')));
+        if ($et === 'couple') {
+            $vals = [];
+            foreach (['ticket_ceffective_price', 'ticket_feffective_price', 'ticket_meffective_price'] as $k) {
+                if (array_key_exists($k, $row)) {
+                    $vals[] = max(0.0, (float)$row[$k]);
+                }
+            }
+            return !empty($vals) ? min($vals) : 0.0;
+        }
+        if (array_key_exists('ticket_effective_price', $row)) {
+            return max(0.0, (float)$row['ticket_effective_price']);
+        }
+        return 0.0;
+    }
+}
+
 if (!function_exists('cg_sort_ticket_rows_by_time')) {
     function cg_sort_ticket_rows_by_time(array $rows, $timeKey = 'start_time', $eventStartTime = '', $idKey = 'id') {
         if (count($rows) <= 1) {
@@ -98,6 +123,11 @@ if (!function_exists('cg_sort_ticket_rows_by_time')) {
             $kb = cg_time_sort_key($b[$timeKey] ?? '', $isOvernight);
             if ($ka !== $kb) {
                 return $ka <=> $kb;
+            }
+            $pa = cg_row_min_effective_price($a);
+            $pb = cg_row_min_effective_price($b);
+            if ($pa !== $pb) {
+                return $pa <=> $pb;
             }
             $ida = isset($a[$idKey]) ? (int)$a[$idKey] : 0;
             $idb = isset($b[$idKey]) ? (int)$b[$idKey] : 0;
