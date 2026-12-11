@@ -364,12 +364,6 @@ if (isset($_POST['type'])) {
 					$oldImg = (string)($r['img'] ?? '');
 					$deleted = (bool)$event->query("DELETE FROM tbl_menu WHERE id=$itemId");
 				}
-			} elseif ($entityType === 'venue_dress' && $itemId > 0) {
-				$r = $event->query("SELECT img FROM tbl_venue_dress_code WHERE id=$itemId LIMIT 1")->fetch_assoc();
-				if ($r) {
-					$oldImg = (string)($r['img'] ?? '');
-					$deleted = (bool)$event->query("DELETE FROM tbl_venue_dress_code WHERE id=$itemId");
-				}
 			} elseif ($entityType === 'event_dress') {
 				if ($itemId > 0) {
 					$r = $event->query("SELECT eid, img FROM tbl_event_dress_code WHERE id=$itemId LIMIT 1")->fetch_assoc();
@@ -1913,12 +1907,6 @@ if (isset($_POST['type'])) {
 				echo json_encode($returnArr);
 				exit;
 			}
-			$venDressUp = cg_process_categorized_album_uploads($event, 'venue_dress', $newVenueId, 'dress_album', $_POST, $_FILES);
-			if (!$venDressUp['ok']) {
-				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $venDressUp['message'] ?? "Invalid dress code photo.");
-				echo json_encode($returnArr);
-				exit;
-			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Added Successfully!", "message" => "Venue section!", "action" => "list_venue.php");
 		} else {
 			if ($menuFilePath !== '') {
@@ -2067,12 +2055,6 @@ if (isset($_POST['type'])) {
 			$venMenuUp = cg_process_categorized_album_uploads($event, 'venue_menu', $id, 'menu_album', $_POST, $_FILES);
 			if (!$venMenuUp['ok']) {
 				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $venMenuUp['message'] ?? "Invalid menu photo.");
-				echo json_encode($returnArr);
-				exit;
-			}
-			$venDressUp = cg_process_categorized_album_uploads($event, 'venue_dress', $id, 'dress_album', $_POST, $_FILES);
-			if (!$venDressUp['ok']) {
-				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $venDressUp['message'] ?? "Invalid dress code photo.");
 				echo json_encode($returnArr);
 				exit;
 			}

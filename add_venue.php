@@ -23,7 +23,6 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                     $venue = $event->query("select * from tbl_veneu where loc_id=" . (int)$_GET['id'] . "")->fetch_assoc();
                     $existingMenu = cg_venue_menu_info($venue['menu_file'] ?? '');
                     $existingVenueMenuAlbums = cg_fetch_venue_menu_albums($event, (int)$venue['loc_id'], false)['albums'];
-                    $existingVenueDressAlbums = cg_fetch_venue_dress_albums($event, (int)$venue['loc_id'], false)['albums'];
                 ?>
 
                     <div class="card">
@@ -403,24 +402,6 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                 include 'include/album_uploader_widget.php';
                                 ?>
 
-                                <!-- Categorized Multi-Photo Venue Dress Code Albums (Men, Women, etc.) -->
-                                <?php
-                                $albumWidgetConfig = [
-                                    'widget_id'       => 'editVenueDressAlbums',
-                                    'field_prefix'    => 'dress_album',
-                                    'entity_type'     => 'venue_dress',
-                                    'entity_id'       => (int)$venue['loc_id'],
-                                    'title'           => 'Dress Code Photos by Category (Men, Women, etc.)',
-                                    'subtitle'        => 'Optional: Upload multiple dress code reference photos for Men, Women, or Couple guidelines.',
-                                    'icon'            => 'fa-users',
-                                    'default_cats'    => ['Men', 'Women'],
-                                    'quick_cats'      => ['Men', 'Women', 'Couple', 'Smart Casual'],
-                                    'existing_albums' => $existingVenueDressAlbums,
-                                    'item_unit'       => 'photo',
-                                ];
-                                include 'include/album_uploader_widget.php';
-                                ?>
-
                                 <!-- SEO & Social Meta (Edit Venue) -->
                                 <?php
                                 $seoRow = $venue ?? [];
@@ -794,24 +775,6 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                             'quick_cats'      => $menuCatPresets,
                             'existing_albums' => [],
                             'item_unit'       => 'page',
-                        ];
-                        include 'include/album_uploader_widget.php';
-                        ?>
-
-                        <!-- Categorized Multi-Photo Venue Dress Code Albums (Men, Women, etc.) -->
-                        <?php
-                        $albumWidgetConfig = [
-                            'widget_id'       => 'addVenueDressAlbums',
-                            'field_prefix'    => 'dress_album',
-                            'entity_type'     => 'venue_dress',
-                            'entity_id'       => 0,
-                            'title'           => 'Dress Code Photos by Category (Men, Women, etc.)',
-                            'subtitle'        => 'Optional: Upload multiple dress code reference photos for Men, Women, or Couple guidelines.',
-                            'icon'            => 'fa-users',
-                            'default_cats'    => ['Men', 'Women'],
-                            'quick_cats'      => ['Men', 'Women', 'Couple', 'Smart Casual'],
-                            'existing_albums' => [],
-                            'item_unit'       => 'photo',
                         ];
                         include 'include/album_uploader_widget.php';
                         ?>

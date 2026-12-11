@@ -173,7 +173,7 @@ $gal = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid = $loc_id AND 
 if ($gal) while ($row1 = $gal->fetch_assoc()) $g[] = $row1['img'];
 $row['gallery'] = $g;
 
-// 6. Venue Menu (Flat backward-compatible list + Grouped Category Albums) & Venue Dress Code Albums
+// 6. Venue Menu (Flat backward-compatible list + Grouped Category Albums)
 $venueMenuData = cg_fetch_venue_menu_albums($event, $loc_id, true);
 $me = [];
 foreach ($venueMenuData['flat'] as $row2) {
@@ -197,23 +197,6 @@ $menuFileInfo = cg_venue_menu_info($row['menu_file'] ?? '');
 $row['menu_file'] = $menuFileInfo['path'];
 $row['menu_file_url'] = $menuFileInfo['absolute_url'];
 $row['menu_file_type'] = $menuFileInfo['file_type'];
-
-$venueDressData = cg_fetch_venue_dress_albums($event, $loc_id, true);
-$row['dress_code'] = array_map(function ($d) {
-    return [
-        'dress_id'    => $d['dress_id'],
-        'dress_img'   => $d['dress_img'],
-        'dress_title' => $d['dress_title'],
-    ];
-}, $venueDressData['flat']);
-$row['dress_code_albums'] = array_map(function ($alb) {
-    return [
-        'category'  => $alb['category'],
-        'count'     => (int)$alb['count'],
-        'cover_img' => $alb['cover_img'],
-        'images'    => $alb['images'],
-    ];
-}, $venueDressData['albums']);
 
 echo json_encode([
     "ResponseCode" => "200",

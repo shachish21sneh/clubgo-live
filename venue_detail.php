@@ -146,9 +146,8 @@ if ($vgRes) {
 // Uploaded Official Venue Menu File (PDF or Image from tbl_veneu.menu_file)
 $venueMenuFile = cg_venue_menu_info($venue['menu_file'] ?? '');
 
-// Fetch Venue Menu Albums (Food, Bar, Drinks, etc.) & Dress Code Albums (Men, Women, etc.)
+// Fetch Venue Menu Albums (Food, Bar, Drinks, etc.)
 $venueMenuAlbums = cg_fetch_venue_menu_albums($event, $vid, true)['albums'];
-$venueDressAlbums = cg_fetch_venue_dress_albums($event, $vid, true)['albums'];
 
 $venueMenuViewerPayload = array_map(function ($alb) {
     return [
@@ -156,13 +155,6 @@ $venueMenuViewerPayload = array_map(function ($alb) {
         'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
     ];
 }, $venueMenuAlbums);
-
-$venueDressViewerPayload = array_map(function ($alb) {
-    return [
-        'category' => $alb['category'],
-        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
-    ];
-}, $venueDressAlbums);
 
 // Parse 7-Day Opening Hours Schedule (mirrors _buildOpeningHoursSection in VenueDetail.dart)
 $scheduleMap = [];
@@ -381,30 +373,6 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php endforeach; ?>
                     </div>
                     <?php endif; ?>
-                </div>
-                <?php endif; ?>
-
-                <!-- Venue Dress Code Section (Men, Women, etc.) -->
-                <?php if (!empty($venueDressAlbums)): ?>
-                <div class="detail-info-card">
-                    <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Dress Code</h3>
-                    <div class="cg-album-grid">
-                        <?php foreach ($venueDressAlbums as $dIdx => $alb):
-                            $cnt = (int)$alb['count'];
-                            $coverUrl = get_image_url($alb['cover_img']);
-                        ?>
-                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgVenueDressAlbums, <?php echo $dIdx; ?>, 0, 'Dress Code', 'photo')">
-                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
-                                <div class="cg-album-cover-wrap">
-                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
-                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
-                                </div>
-                            </div>
-                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
-                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
-                        </button>
-                        <?php endforeach; ?>
-                    </div>
                 </div>
                 <?php endif; ?>
 
@@ -697,7 +665,6 @@ if (!empty($venue['loc_similer_venue'])) {
 <?php require_once 'includes/album_viewer_modal.php'; ?>
 <script>
 window.__cgVenueMenuAlbums = <?php echo json_encode($venueMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-window.__cgVenueDressAlbums = <?php echo json_encode($venueDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 function openVenueLightbox(src) {
     const img = document.getElementById('venueLightboxImg');
     if (img && src) {
