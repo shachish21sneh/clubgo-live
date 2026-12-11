@@ -366,22 +366,22 @@ if (!empty($ev['similer_event'])) {
                 <?php endif; ?>
 
                 <!-- Quick Section Jump Bar -->
-                <div class="detail-info-card" style="padding: 12px 18px;">
+                <div class="detail-info-card" id="evSectionNav" style="padding: 12px 18px;">
                     <div class="tabs-nav" style="margin-bottom:0; border-bottom:none;">
-                        <a href="#secAbout" class="tab-btn active" style="text-decoration:none;">About Event</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn active" data-jump="secAbout" onclick="jumpToEventSection('secAbout', this)">About Event</button>
                         <?php if ($hasPhotosSection): ?>
-                        <a href="#secPhotos" class="tab-btn" style="text-decoration:none;">Photos &amp; Venue</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secPhotos" onclick="jumpToEventSection('secPhotos', this)">Photos &amp; Venue</button>
                         <?php endif; ?>
                         <?php if ($hasMenuSection): ?>
-                        <a href="#secMenu" class="tab-btn" style="text-decoration:none;">Menu</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secMenu" onclick="jumpToEventSection('secMenu', this)">Menu</button>
                         <?php endif; ?>
                         <?php if ($hasDressSection): ?>
-                        <a href="#secDress" class="tab-btn" style="text-decoration:none;">Dress Code</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secDress" onclick="jumpToEventSection('secDress', this)">Dress Code</button>
                         <?php endif; ?>
                         <?php if ($hasFloorSection): ?>
-                        <a href="#secFloor" class="tab-btn" style="text-decoration:none;">Floor Plan</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secFloor" onclick="jumpToEventSection('secFloor', this)">Floor Plan</button>
                         <?php endif; ?>
-                        <a href="#secTerms" class="tab-btn" style="text-decoration:none;">Terms &amp; Conditions</a>
+                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secTerms" onclick="jumpToEventSection('secTerms', this)">Terms &amp; Conditions</button>
                     </div>
                 </div>
 
@@ -785,6 +785,61 @@ window.__cgEventPhotoAlbums = <?php echo json_encode($eventPhotoAlbumsViewerPayl
 window.__cgEventMenuAlbums = <?php echo json_encode($eventMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventDressAlbums = <?php echo json_encode($eventDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventFloorAlbums = <?php echo json_encode($eventFloorViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+
+function jumpToEventSection(sectionId, btnEl) {
+    const nav = document.getElementById('evSectionNav');
+    if (nav) {
+        nav.querySelectorAll('.cg-sec-jump-btn').forEach(function (b) { b.classList.remove('active'); });
+    }
+    if (btnEl) {
+        btnEl.classList.add('active');
+    }
+    const target = document.getElementById(sectionId);
+    if (target) {
+        const headerOffset = 92;
+        const topPos = target.getBoundingClientRect().top + window.pageYOffset - headerOffset;
+        window.scrollTo({ top: Math.max(0, topPos), behavior: 'smooth' });
+        target.style.transition = 'box-shadow 0.35s ease, border-color 0.35s ease';
+        const prevBorder = target.style.borderColor;
+        const prevShadow = target.style.boxShadow;
+        target.style.borderColor = 'var(--primary)';
+        target.style.boxShadow = '0 0 0 3px rgba(233, 30, 99, 0.14)';
+        setTimeout(function () {
+            target.style.borderColor = prevBorder;
+            target.style.boxShadow = prevShadow;
+        }, 900);
+    }
+}
+
+(function initEventSectionScrollSpy() {
+    const nav = document.getElementById('evSectionNav');
+    if (!nav) return;
+    const btns = Array.prototype.slice.call(nav.querySelectorAll('.cg-sec-jump-btn[data-jump]'));
+    if (!btns.length) return;
+    const sections = btns.map(function (b) {
+        return { btn: b, el: document.getElementById(b.getAttribute('data-jump')) };
+    }).filter(function (s) { return !!s.el; });
+
+    let ticking = false;
+    window.addEventListener('scroll', function () {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+            const scrollY = window.pageYOffset + 130;
+            let current = sections[0];
+            for (let i = 0; i < sections.length; i++) {
+                if (sections[i].el.offsetTop <= scrollY) {
+                    current = sections[i];
+                }
+            }
+            if (current) {
+                btns.forEach(function (b) { b.classList.remove('active'); });
+                current.btn.classList.add('active');
+            }
+            ticking = false;
+        });
+    }, { passive: true });
+})();
 
 function selectHeroThumb(src, idx) {
     const main = document.getElementById('mainDetailImg');
