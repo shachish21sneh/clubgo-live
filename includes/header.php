@@ -114,7 +114,6 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <a href="./" class="nav-link" data-nav="home">Home</a>
                     <a href="events" class="nav-link" data-nav="events">Events</a>
                     <a href="venues" class="nav-link" data-nav="venues">Clubs</a>
-                    <a href="offers" class="nav-link" data-nav="offers">Offers</a>
                     <a href="news" class="nav-link" data-nav="news">News</a>
                 </nav>
 
@@ -225,7 +224,6 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                 <a href="./" class="mobile-drawer-link" data-nav="home">Home</a>
                 <a href="events" class="mobile-drawer-link" data-nav="events">Upcoming Events</a>
                 <a href="venues" class="mobile-drawer-link" data-nav="venues">Clubs &amp; Lounges</a>
-                <a href="offers" class="mobile-drawer-link" data-nav="offers">Free Guestlist &amp; Offers</a>
                 <a href="news" class="mobile-drawer-link" data-nav="news">News</a>
             </nav>
 
