@@ -140,17 +140,25 @@ if ($galQuery) {
     }
 }
 
-// Fetch Event Menu Images grouped by category (mirrors eapi/e_event_data.php & Menu_View.dart)
-$groupedMenu = [];
-$menuQuery = $event->query("SELECT vm.id, vm.img, mc.title AS menu_category_title FROM tbl_menu vm JOIN menu_category mc ON vm.menu_cat_id = mc.id WHERE vm.eid = $eid AND vm.status = 1");
-if ($menuQuery) {
-    while ($mRow = $menuQuery->fetch_assoc()) {
-        $catName = $mRow['menu_category_title'] ?: 'Menu';
-        if (!isset($groupedMenu[$catName])) $groupedMenu[$catName] = [];
-        $groupedMenu[$catName][] = $mRow['img'];
-    }
-}
-$hasMenuSection = (!empty($groupedMenu) || !empty(trim((string)($ev['menu_description'] ?? ''))));
+// Fetch Event Menu Albums (Food, Bar, Drinks, etc.) & Dress Code Albums (Men, Women, etc.)
+$eventMenuAlbums = cg_fetch_event_menu_albums($event, $eid, true)['albums'];
+$eventDressAlbums = cg_fetch_event_dress_albums($event, $eid, (string)($ev['dress_img'] ?? ''), true)['albums'];
+$hasMenuSection = (!empty($eventMenuAlbums) || !empty(trim((string)($ev['menu_description'] ?? ''))));
+$hasDressSection = !empty($eventDressAlbums);
+
+$eventMenuViewerPayload = array_map(function ($alb) {
+    return [
+        'category' => $alb['category'],
+        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
+    ];
+}, $eventMenuAlbums);
+
+$eventDressViewerPayload = array_map(function ($alb) {
+    return [
+        'category' => $alb['category'],
+        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
+    ];
+}, $eventDressAlbums);
 
 // Parse Custom Headlines (mirrors HeadlineFAQStyle.dart)
 $customHeadlines = [];
@@ -354,7 +362,7 @@ if (!empty($ev['similer_event'])) {
                         <?php if ($hasMenuSection): ?>
                         <button type="button" class="tab-btn" data-tab="tabMenu">Menu</button>
                         <?php endif; ?>
-                        <?php if (!empty($ev['dress_img'])): ?>
+                        <?php if ($hasDressSection): ?>
                         <button type="button" class="tab-btn" data-tab="tabDress">Dress Code</button>
                         <?php endif; ?>
                         <?php if (!empty($ev['floor_img'])): ?>
@@ -370,20 +378,27 @@ if (!empty($ev['similer_event'])) {
                         </div>
                     </div>
 
-                    <!-- Tab: Menu (mirrors EventDetails.dart Menu & Menu Description) -->
+                    <!-- Tab: Menu (Zomato-style Stacked Category Albums + Menu Description) -->
                     <?php if ($hasMenuSection): ?>
                     <div class="tab-content" id="tabMenu">
-                        <?php if (!empty($groupedMenu)): ?>
-                            <?php foreach ($groupedMenu as $mCat => $mImgs): ?>
-                            <div style="margin-bottom:20px;">
-                                <h4 style="font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; color:var(--primary);"><?php echo htmlspecialchars($mCat); ?></h4>
-                                <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                                    <?php foreach ($mImgs as $mImg): ?>
-                                    <img src="<?php echo htmlspecialchars(get_image_url($mImg)); ?>" alt="<?php echo htmlspecialchars($mCat); ?>" style="width:120px; height:160px; object-fit:cover; border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--border);" onclick="openLightbox(this.src)">
-                                    <?php endforeach; ?>
+                        <?php if (!empty($eventMenuAlbums)): ?>
+                        <div class="cg-album-grid" style="<?php echo !empty(trim((string)($ev['menu_description'] ?? ''))) ? 'margin-bottom:20px;' : ''; ?>">
+                            <?php foreach ($eventMenuAlbums as $albIdx => $alb):
+                                $cnt = (int)$alb['count'];
+                                $coverUrl = get_image_url($alb['cover_img']);
+                            ?>
+                            <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventMenuAlbums, <?php echo $albIdx; ?>, 0, 'Event Menu', 'page')">
+                                <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                    <div class="cg-album-cover-wrap">
+                                        <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                        <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></span>
+                                    </div>
                                 </div>
-                            </div>
+                                <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                                <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></div>
+                            </button>
                             <?php endforeach; ?>
+                        </div>
                         <?php endif; ?>
 
                         <?php if (!empty(trim((string)($ev['menu_description'] ?? '')))): ?>
@@ -394,11 +409,27 @@ if (!empty($ev['similer_event'])) {
                     </div>
                     <?php endif; ?>
 
-                    <!-- Tab: Dress Code -->
-                    <?php if (!empty($ev['dress_img'])): ?>
+                    <!-- Tab: Dress Code (Zomato-style Stacked Albums for Men, Women, etc.) -->
+                    <?php if ($hasDressSection): ?>
                     <div class="tab-content" id="tabDress">
-                        <h4 style="margin-bottom:12px;">Venue Dress Code Guidelines</h4>
-                        <img src="<?php echo htmlspecialchars(get_image_url($ev['dress_img'])); ?>" alt="Dress Code" style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;" onclick="openLightbox(this.src)">
+                        <h4 style="margin-bottom:14px;">Venue Dress Code Guidelines</h4>
+                        <div class="cg-album-grid">
+                            <?php foreach ($eventDressAlbums as $dIdx => $alb):
+                                $cnt = (int)$alb['count'];
+                                $coverUrl = get_image_url($alb['cover_img']);
+                            ?>
+                            <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventDressAlbums, <?php echo $dIdx; ?>, 0, 'Dress Code', 'photo')">
+                                <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                    <div class="cg-album-cover-wrap">
+                                        <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                        <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
+                                    </div>
+                                </div>
+                                <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                                <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
+                            </button>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                     <?php endif; ?>
 
@@ -640,7 +671,10 @@ if (!empty($ev['similer_event'])) {
     </div>
 </div>
 
+<?php require_once 'includes/album_viewer_modal.php'; ?>
 <script>
+window.__cgEventMenuAlbums = <?php echo json_encode($eventMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+window.__cgEventDressAlbums = <?php echo json_encode($eventDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 function openLightbox(src) {
     const img = document.getElementById('lightboxImg');
     if (img && src) {

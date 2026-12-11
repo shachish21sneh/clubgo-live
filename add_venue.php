@@ -2,6 +2,8 @@
 include 'include/top.php';
 include 'include/sidebar.php';
 cg_ensure_venue_menu_column($event);
+cg_ensure_dress_code_tables($event);
+$menuCatPresets = cg_get_menu_category_presets($event);
 ?>
 <div class="content-body">
     <!-- row -->
@@ -20,6 +22,8 @@ cg_ensure_venue_menu_column($event);
                 if (isset($_GET['id'])) {
                     $venue = $event->query("select * from tbl_veneu where loc_id=" . (int)$_GET['id'] . "")->fetch_assoc();
                     $existingMenu = cg_venue_menu_info($venue['menu_file'] ?? '');
+                    $existingVenueMenuAlbums = cg_fetch_venue_menu_albums($event, (int)$venue['loc_id'], false)['albums'];
+                    $existingVenueDressAlbums = cg_fetch_venue_dress_albums($event, (int)$venue['loc_id'], false)['albums'];
                 ?>
 
                     <div class="card">
@@ -381,6 +385,42 @@ cg_ensure_venue_menu_column($event);
                                     </div>
                                 </div>
 
+                                <!-- Categorized Multi-Photo Venue Menu Albums (Food, Bar, Drinks, etc.) -->
+                                <?php
+                                $albumWidgetConfig = [
+                                    'widget_id'       => 'editVenueMenuAlbums',
+                                    'field_prefix'    => 'menu_album',
+                                    'entity_type'     => 'venue_menu',
+                                    'entity_id'       => (int)$venue['loc_id'],
+                                    'title'           => 'Menu Photos by Category (Food, Bar, Drinks, etc.)',
+                                    'subtitle'        => 'Upload multiple menu pages per category. Shown as stacked albums (e.g., Food · 15 pages, Bar · 9 pages) on Website & Mobile App.',
+                                    'icon'            => 'fa-cutlery',
+                                    'default_cats'    => ['Food', 'Bar', 'Drinks'],
+                                    'quick_cats'      => $menuCatPresets,
+                                    'existing_albums' => $existingVenueMenuAlbums,
+                                    'item_unit'       => 'page',
+                                ];
+                                include 'include/album_uploader_widget.php';
+                                ?>
+
+                                <!-- Categorized Multi-Photo Venue Dress Code Albums (Men, Women, etc.) -->
+                                <?php
+                                $albumWidgetConfig = [
+                                    'widget_id'       => 'editVenueDressAlbums',
+                                    'field_prefix'    => 'dress_album',
+                                    'entity_type'     => 'venue_dress',
+                                    'entity_id'       => (int)$venue['loc_id'],
+                                    'title'           => 'Dress Code Photos by Category (Men, Women, etc.)',
+                                    'subtitle'        => 'Optional: Upload multiple dress code reference photos for Men, Women, or Couple guidelines.',
+                                    'icon'            => 'fa-black-tie',
+                                    'default_cats'    => ['Men', 'Women'],
+                                    'quick_cats'      => ['Men', 'Women', 'Couple', 'Smart Casual'],
+                                    'existing_albums' => $existingVenueDressAlbums,
+                                    'item_unit'       => 'photo',
+                                ];
+                                include 'include/album_uploader_widget.php';
+                                ?>
+
                                 <!-- SEO & Social Meta (Edit Venue) -->
                                 <?php
                                 $seoRow = $venue ?? [];
@@ -739,6 +779,42 @@ cg_ensure_venue_menu_column($event);
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Categorized Multi-Photo Venue Menu Albums (Food, Bar, Drinks, etc.) -->
+                        <?php
+                        $albumWidgetConfig = [
+                            'widget_id'       => 'addVenueMenuAlbums',
+                            'field_prefix'    => 'menu_album',
+                            'entity_type'     => 'venue_menu',
+                            'entity_id'       => 0,
+                            'title'           => 'Menu Photos by Category (Food, Bar, Drinks, etc.)',
+                            'subtitle'        => 'Upload multiple menu pages per category. Shown as stacked albums (e.g., Food · 15 pages, Bar · 9 pages) on Website & Mobile App.',
+                            'icon'            => 'fa-cutlery',
+                            'default_cats'    => ['Food', 'Bar', 'Drinks'],
+                            'quick_cats'      => $menuCatPresets,
+                            'existing_albums' => [],
+                            'item_unit'       => 'page',
+                        ];
+                        include 'include/album_uploader_widget.php';
+                        ?>
+
+                        <!-- Categorized Multi-Photo Venue Dress Code Albums (Men, Women, etc.) -->
+                        <?php
+                        $albumWidgetConfig = [
+                            'widget_id'       => 'addVenueDressAlbums',
+                            'field_prefix'    => 'dress_album',
+                            'entity_type'     => 'venue_dress',
+                            'entity_id'       => 0,
+                            'title'           => 'Dress Code Photos by Category (Men, Women, etc.)',
+                            'subtitle'        => 'Optional: Upload multiple dress code reference photos for Men, Women, or Couple guidelines.',
+                            'icon'            => 'fa-black-tie',
+                            'default_cats'    => ['Men', 'Women'],
+                            'quick_cats'      => ['Men', 'Women', 'Couple', 'Smart Casual'],
+                            'existing_albums' => [],
+                            'item_unit'       => 'photo',
+                        ];
+                        include 'include/album_uploader_widget.php';
+                        ?>
 
                         <!-- SEO & Social Meta (Add Venue) -->
                         <?php

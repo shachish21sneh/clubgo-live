@@ -142,13 +142,14 @@ include 'include/sidebar.php';
 
 
                                         <div class="form-group mb-3">
-                                            <label>Menu Image</label>
+                                            <label>Menu Photos <small class="text-muted">(Select one or multiple JPG/PNG/WEBP photos at once)</small></label>
                                             <div class="input-group">
                                             <div class="form-file">
-                                                <input type="file" name="menu_img" class="form-file-input input-rounded form-control" required>
+                                                <input type="file" name="menu_img[]" id="multiEventMenuInput" accept=".jpg,.jpeg,.png,.webp,image/*" multiple class="form-file-input input-rounded form-control" required>
 												<input type="hidden" name="type" value="add_menu"/>
                                             </div>
                                         </div>
+                                        <div id="multiEventMenuPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
                                         </div>
 										
 										 <div class="form-group mb-3">
@@ -184,7 +185,23 @@ include 'include/sidebar.php';
 	</div>
     
    <?php include 'include/footer.php';?>
-   
+   <script>
+   (function(){
+       var inp = document.getElementById('multiEventMenuInput');
+       var box = document.getElementById('multiEventMenuPreview');
+       if (!inp || !box) return;
+       inp.addEventListener('change', function(){
+           box.innerHTML = '';
+           Array.prototype.slice.call(inp.files || []).forEach(function(f){
+               var url = URL.createObjectURL(f);
+               var img = document.createElement('img');
+               img.src = url;
+               img.style.cssText = 'width:70px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;';
+               box.appendChild(img);
+           });
+       });
+   })();
+   </script>
 </body>
 
 </html>

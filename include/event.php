@@ -341,6 +341,69 @@ if (isset($_POST['type'])) {
 				}
 			}
 		}
+	} else if ($_POST['type'] == 'delete_album_photo') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");
+		} else {
+			cg_ensure_dress_code_tables($event);
+			$entityType = trim((string)($_POST['entity_type'] ?? ''));
+			$itemId     = (int)($_POST['item_id'] ?? 0);
+			$entityId   = (int)($_POST['entity_id'] ?? 0);
+			$deleted    = false;
+			$oldImg     = '';
+
+			if ($entityType === 'venue_menu' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_venue_menu WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_venue_menu WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'event_menu' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_menu WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_menu WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'venue_dress' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_venue_dress_code WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_venue_dress_code WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'event_dress') {
+				if ($itemId > 0) {
+					$r = $event->query("SELECT eid, img FROM tbl_event_dress_code WHERE id=$itemId LIMIT 1")->fetch_assoc();
+					if ($r) {
+						$oldImg = (string)($r['img'] ?? '');
+						$evIdForSync = (int)($r['eid'] ?? $entityId);
+						$deleted = (bool)$event->query("DELETE FROM tbl_event_dress_code WHERE id=$itemId");
+						if ($deleted && $evIdForSync > 0) {
+							$evRow = $event->query("SELECT dress_img FROM tbl_event WHERE id=$evIdForSync LIMIT 1")->fetch_assoc();
+							if ($evRow && trim((string)($evRow['dress_img'] ?? '')) === trim($oldImg)) {
+								$nextRow = $event->query("SELECT img FROM tbl_event_dress_code WHERE eid=$evIdForSync AND status=1 ORDER BY sort_order ASC, id ASC LIMIT 1")->fetch_assoc();
+								$nextImg = $event->real_escape_string((string)($nextRow['img'] ?? ''));
+								$event->query("UPDATE tbl_event SET dress_img='$nextImg' WHERE id=$evIdForSync");
+							}
+						}
+					}
+				} elseif ($entityId > 0) {
+					$evRow = $event->query("SELECT dress_img FROM tbl_event WHERE id=$entityId LIMIT 1")->fetch_assoc();
+					if ($evRow && !empty($evRow['dress_img'])) {
+						$oldImg = (string)$evRow['dress_img'];
+						$deleted = (bool)$event->query("UPDATE tbl_event SET dress_img='' WHERE id=$entityId");
+					}
+				}
+			}
+
+			if ($deleted) {
+				if ($oldImg !== '') {
+					cg_delete_album_image_file($oldImg);
+				}
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Photo Deleted", "message" => "Album photo removed successfully.");
+			} else {
+				$returnArr = array("ResponseCode" => "404", "Result" => "false", "title" => "Not Found", "message" => "Album photo not found or already deleted.");
+			}
+		}
 	} else if ($_POST['type'] == 'add_fcat') {
 		$okey = $_POST['status'];
 		$title = $event->real_escape_string($_POST['title']);
@@ -802,9 +865,25 @@ if (isset($_POST['type'])) {
 		$data_values = array_merge(array("$cid", "$title", "$evSlug", "$priority", "$url", "$urls", "$sdate", "$stime", "$etime", "$address", "$status", "$event_status", "$description", "$disclaimer", "$latitude", "$longtitude", "$place_name", "$urld", "$urlf", "$price_status", "$non_booking", "$user_number", "$user_link", "$similar_events", "$loc_id", "$edate", $menudescription, $headline_json, $terms), array_values($seoEsc));
 
 		$h = new Eventmania();
-		$check = $h->eventinsertdata($field_values, $data_values, $table);
+		$newEventId = (int)$h->eventinsertdata_id($field_values, $data_values, $table);
 
-		if ($check == 1) {
+		if ($newEventId > 0) {
+			$evMenuUp = cg_process_categorized_album_uploads($event, 'event_menu', $newEventId, 'menu_album', $_POST, $_FILES);
+			if (!$evMenuUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $evMenuUp['message'] ?? "Invalid menu photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			$evDressUp = cg_process_categorized_album_uploads($event, 'event_dress', $newEventId, 'dress_album', $_POST, $_FILES);
+			if (!$evDressUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $evDressUp['message'] ?? "Invalid dress code photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			if ($urld === '' && !empty($evDressUp['first_path'])) {
+				$firstDressEsc = $event->real_escape_string($evDressUp['first_path']);
+				$event->query("UPDATE tbl_event SET dress_img='$firstDressEsc' WHERE id=$newEventId");
+			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Event Add Successfully!!", "message" => "Event section!", "action" => "list_events.php");
 		}
 	} catch (Exception $e) {
@@ -921,6 +1000,25 @@ if (isset($_POST['type'])) {
 		$check = $h->eventupdateData($field, $table, $where);
 
 		if ($check == 1) {
+			$evMenuUp = cg_process_categorized_album_uploads($event, 'event_menu', $id, 'menu_album', $_POST, $_FILES);
+			if (!$evMenuUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $evMenuUp['message'] ?? "Invalid menu photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			$evDressUp = cg_process_categorized_album_uploads($event, 'event_dress', $id, 'dress_album', $_POST, $_FILES);
+			if (!$evDressUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $evDressUp['message'] ?? "Invalid dress code photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			if (!empty($evDressUp['first_path'])) {
+				$curDressRow = $event->query("SELECT dress_img FROM tbl_event WHERE id=$id LIMIT 1")->fetch_assoc();
+				if (empty($curDressRow['dress_img'])) {
+					$firstDressEsc = $event->real_escape_string($evDressUp['first_path']);
+					$event->query("UPDATE tbl_event SET dress_img='$firstDressEsc' WHERE id=$id");
+				}
+			}
 			$returnArr = array(
 				"ResponseCode" => "200",
 				"Result" => "true",
@@ -1806,9 +1904,21 @@ if (isset($_POST['type'])) {
 		), array_values($seoEsc));
 
 		$h = new Eventmania();
-		$check = $h->eventinsertdata($field_values, $data_values, $table);
+		$newVenueId = (int)$h->eventinsertdata_id($field_values, $data_values, $table);
 
-		if ($check == 1) {
+		if ($newVenueId > 0) {
+			$venMenuUp = cg_process_categorized_album_uploads($event, 'venue_menu', $newVenueId, 'menu_album', $_POST, $_FILES);
+			if (!$venMenuUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $venMenuUp['message'] ?? "Invalid menu photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			$venDressUp = cg_process_categorized_album_uploads($event, 'venue_dress', $newVenueId, 'dress_album', $_POST, $_FILES);
+			if (!$venDressUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $venDressUp['message'] ?? "Invalid dress code photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Added Successfully!", "message" => "Venue section!", "action" => "list_venue.php");
 		} else {
 			if ($menuFilePath !== '') {
@@ -1954,6 +2064,18 @@ if (isset($_POST['type'])) {
 			if ($shouldDeleteOldMenu) {
 				cg_delete_venue_menu_file($oldMenuFile);
 			}
+			$venMenuUp = cg_process_categorized_album_uploads($event, 'venue_menu', $id, 'menu_album', $_POST, $_FILES);
+			if (!$venMenuUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $venMenuUp['message'] ?? "Invalid menu photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
+			$venDressUp = cg_process_categorized_album_uploads($event, 'venue_dress', $id, 'dress_album', $_POST, $_FILES);
+			if (!$venDressUp['ok']) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $venDressUp['message'] ?? "Invalid dress code photo.");
+				echo json_encode($returnArr);
+				exit;
+			}
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Venue Updated Successfully!", "message" => "Venue section!", "action" => "list_venue.php");
 		} else {
 			if ($newMenuFile !== '') {
@@ -1991,25 +2113,34 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Menu Category Update Successfully!!", "message" => "Menu Category section!", "action" => "list_menu_cat.php");
 		}
 	} else if ($_POST['type'] == 'add_menu') {
-		$okey = $_POST['status'];
-		$eid = $_POST['eid'];
-		$mid = $_POST['menu_cat_id'];
-		$target_dir = dirname(dirname(__FILE__)) . "/images/menu/";
-		$url = "images/menu/";
-		$temp = explode(".", $_FILES["menu_img"]["name"]);
-		$newfilename = round(microtime(true)) . '.' . end($temp);
-		$target_file = $target_dir . basename($newfilename);
-		$url = $url . basename($newfilename);
-
-		move_uploaded_file($_FILES["menu_img"]["tmp_name"], $target_file);
-		$table = "tbl_menu";
-		$field_values = array("img", "status", "eid", "menu_cat_id");
-		$data_values = array("$url", "$okey", "$eid", $mid);
-
-		$h = new Eventmania();
-		$check = $h->eventinsertdata($field_values, $data_values, $table);
-		if ($check == 1) {
-			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Menu Add Successfully!!", "message" => "Menu section!", "action" => "list_menu.php");
+		$okey = (int)($_POST['status'] ?? 1);
+		$eid = (int)($_POST['eid'] ?? 0);
+		$mid = (int)($_POST['menu_cat_id'] ?? 0);
+		$filesList = cg_normalize_files_array($_FILES['menu_img'] ?? []);
+		if (empty($filesList)) {
+			$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "No Photos Selected", "message" => "Please select at least one menu photo.");
+		} else {
+			$uploadedCount = 0;
+			$errMsg = '';
+			foreach ($filesList as $f) {
+				$up = cg_handle_album_image_upload($f, 'images/menu/', 'menu');
+				if (!$up['ok']) {
+					$errMsg = $up['message'] ?? 'Invalid menu image.';
+					break;
+				}
+				$stmt = $event->prepare("INSERT INTO tbl_menu (img, status, eid, menu_cat_id) VALUES (?, ?, ?, ?)");
+				if ($stmt) {
+					$stmt->bind_param('siii', $up['path'], $okey, $eid, $mid);
+					$stmt->execute();
+					$stmt->close();
+					$uploadedCount++;
+				}
+			}
+			if ($errMsg !== '' && $uploadedCount === 0) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Upload Failed", "message" => $errMsg);
+			} else {
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => $uploadedCount . " Menu Photo(s) Added!", "message" => "Menu section!", "action" => "list_menu.php");
+			}
 		}
 	} else if ($_POST['type'] == 'edit_menu') {
 		$okey = $_POST['status'];
@@ -2097,25 +2228,34 @@ if (isset($_POST['type'])) {
 			}
 		}
 	} else if ($_POST['type'] == 'add_venue_menu') {
-		$okey = $_POST['status'];
-		$vid = $_POST['vid'];
-		$mid = $_POST['menu_cat_id'];
-		$target_dir = dirname(dirname(__FILE__)) . "/images/menu/";
-		$url = "images/menu/";
-		$temp = explode(".", $_FILES["menu_img"]["name"]);
-		$newfilename = round(microtime(true)) . '.' . end($temp);
-		$target_file = $target_dir . basename($newfilename);
-		$url = $url . basename($newfilename);
-
-		move_uploaded_file($_FILES["menu_img"]["tmp_name"], $target_file);
-		$table = "tbl_venue_menu";
-		$field_values = array("img", "status", "vid", "menu_cat_id");
-		$data_values = array("$url", "$okey", "$vid", $mid);
-
-		$h = new Eventmania();
-		$check = $h->eventinsertdata($field_values, $data_values, $table);
-		if ($check == 1) {
-			$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Menu Add Successfully!!", "message" => "Menu section!", "action" => "list_venue_menu.php");
+		$okey = (int)($_POST['status'] ?? 1);
+		$vid = (int)($_POST['vid'] ?? 0);
+		$mid = (int)($_POST['menu_cat_id'] ?? 0);
+		$filesList = cg_normalize_files_array($_FILES['menu_img'] ?? []);
+		if (empty($filesList)) {
+			$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "No Photos Selected", "message" => "Please select at least one menu photo.");
+		} else {
+			$uploadedCount = 0;
+			$errMsg = '';
+			foreach ($filesList as $f) {
+				$up = cg_handle_album_image_upload($f, 'images/menu/', 'menu');
+				if (!$up['ok']) {
+					$errMsg = $up['message'] ?? 'Invalid menu image.';
+					break;
+				}
+				$stmt = $event->prepare("INSERT INTO tbl_venue_menu (img, status, vid, menu_cat_id) VALUES (?, ?, ?, ?)");
+				if ($stmt) {
+					$stmt->bind_param('siii', $up['path'], $okey, $vid, $mid);
+					$stmt->execute();
+					$stmt->close();
+					$uploadedCount++;
+				}
+			}
+			if ($errMsg !== '' && $uploadedCount === 0) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Upload Failed", "message" => $errMsg);
+			} else {
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => $uploadedCount . " Venue Menu Photo(s) Added!", "message" => "Menu section!", "action" => "list_venue_menu.php");
+			}
 		}
 	} else if ($_POST['type'] == 'edit_venue_menu') {
 		$okey = $_POST['status'];

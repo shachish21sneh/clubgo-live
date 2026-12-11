@@ -173,26 +173,47 @@ $gal = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid = $loc_id AND 
 if ($gal) while ($row1 = $gal->fetch_assoc()) $g[] = $row1['img'];
 $row['gallery'] = $g;
 
-// 6. Venue Menu
+// 6. Venue Menu (Flat backward-compatible list + Grouped Category Albums) & Venue Dress Code Albums
+$venueMenuData = cg_fetch_venue_menu_albums($event, $loc_id, true);
 $me = [];
-$mrows = $event->query("SELECT vm.id, vm.img, mc.title AS menu_category_title 
-                        FROM tbl_venue_menu vm 
-                        JOIN menu_category mc ON vm.menu_cat_id = mc.id 
-                        WHERE vm.vid = $loc_id AND vm.status = 1");
-if ($mrows) {
-    while ($row2 = $mrows->fetch_assoc()) {
-        $me[] = [
-            'menu_id'    => $row2['id'],
-            'menu_img'   => $row2['img'],
-            'menu_title' => $row2['menu_category_title']
-        ];
-    }
+foreach ($venueMenuData['flat'] as $row2) {
+    $me[] = [
+        'menu_id'    => $row2['menu_id'],
+        'menu_img'   => $row2['menu_img'],
+        'menu_title' => $row2['menu_title']
+    ];
 }
 $row['menu'] = $me;
+$row['menu_albums'] = array_map(function ($alb) {
+    return [
+        'category'  => $alb['category'],
+        'count'     => (int)$alb['count'],
+        'cover_img' => $alb['cover_img'],
+        'images'    => $alb['images'],
+    ];
+}, $venueMenuData['albums']);
+
 $menuFileInfo = cg_venue_menu_info($row['menu_file'] ?? '');
 $row['menu_file'] = $menuFileInfo['path'];
 $row['menu_file_url'] = $menuFileInfo['absolute_url'];
 $row['menu_file_type'] = $menuFileInfo['file_type'];
+
+$venueDressData = cg_fetch_venue_dress_albums($event, $loc_id, true);
+$row['dress_code'] = array_map(function ($d) {
+    return [
+        'dress_id'    => $d['dress_id'],
+        'dress_img'   => $d['dress_img'],
+        'dress_title' => $d['dress_title'],
+    ];
+}, $venueDressData['flat']);
+$row['dress_code_albums'] = array_map(function ($alb) {
+    return [
+        'category'  => $alb['category'],
+        'count'     => (int)$alb['count'],
+        'cover_img' => $alb['cover_img'],
+        'images'    => $alb['images'],
+    ];
+}, $venueDressData['albums']);
 
 echo json_encode([
     "ResponseCode" => "200",

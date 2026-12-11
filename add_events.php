@@ -41,6 +41,11 @@ $statusVal = $isEdit ? (int)($data['status'] ?? 1) : 1;
 $priorityVal = $isEdit
     ? max(1, (int)($data['priority'] ?? 1))
     : ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_event")->fetch_row()[0]);
+
+cg_ensure_dress_code_tables($event);
+$eventMenuPresets = cg_get_menu_category_presets($event);
+$existingEventMenuAlbums = $isEdit ? cg_fetch_event_menu_albums($event, $editId, false)['albums'] : [];
+$existingEventDressAlbums = $isEdit ? cg_fetch_event_dress_albums($event, $editId, (string)($data['dress_img'] ?? ''), false)['albums'] : [];
 ?>
 <div class="content-body">
     <div class="container-fluid">
@@ -304,12 +309,12 @@ $priorityVal = $isEdit
                                     </div>
                                     <div class="col-lg-3 col-sm-6">
                                         <div class="adm-upload-card">
-                                            <label class="form-label mb-0">Dress Code (Optional)</label>
+                                            <label class="form-label mb-0">Dress Code Cover (Optional)</label>
                                             <div class="adm-upload-preview" id="prev_dress_img">
                                                 <?php if (!empty($data['dress_img'])): ?>
                                                     <img src="<?php echo htmlspecialchars($data['dress_img']); ?>" alt="Dress Code">
                                                 <?php else: ?>
-                                                    <span class="adm-upload-empty">Optional image</span>
+                                                    <span class="adm-upload-empty">Optional single cover</span>
                                                 <?php endif; ?>
                                             </div>
                                             <input type="file" name="dress_img" accept="image/*" onchange="previewUpload(this, 'prev_dress_img')">
@@ -328,6 +333,46 @@ $priorityVal = $isEdit
                                             <input type="file" name="floor_img" accept="image/*" onchange="previewUpload(this, 'prev_floor_img')">
                                         </div>
                                     </div>
+                                </div>
+
+                                <!-- Categorized Multi-Photo Event Menu Albums (Food, Bar, Drinks, etc.) -->
+                                <div class="mt-3">
+                                <?php
+                                $albumWidgetConfig = [
+                                    'widget_id'       => 'eventMenuAlbums',
+                                    'field_prefix'    => 'menu_album',
+                                    'entity_type'     => 'event_menu',
+                                    'entity_id'       => $editId,
+                                    'title'           => 'Event Menu Photos (Food, Bar, Drinks, etc.)',
+                                    'subtitle'        => 'Upload multiple menu photos per category. Displayed as stacked albums on Website & Mobile App.',
+                                    'icon'            => 'fa-cutlery',
+                                    'default_cats'    => ['Food', 'Bar', 'Drinks'],
+                                    'quick_cats'      => $eventMenuPresets,
+                                    'existing_albums' => $existingEventMenuAlbums,
+                                    'item_unit'       => 'page',
+                                ];
+                                include 'include/album_uploader_widget.php';
+                                ?>
+                                </div>
+
+                                <!-- Categorized Multi-Photo Dress Code Albums (Men, Women, etc.) -->
+                                <div>
+                                <?php
+                                $albumWidgetConfig = [
+                                    'widget_id'       => 'eventDressAlbums',
+                                    'field_prefix'    => 'dress_album',
+                                    'entity_type'     => 'event_dress',
+                                    'entity_id'       => $editId,
+                                    'title'           => 'Dress Code Photos (Men, Women, etc.)',
+                                    'subtitle'        => 'Upload multiple dress code photos per category (e.g. Men, Women, Couple). Displayed on Website & Mobile App.',
+                                    'icon'            => 'fa-black-tie',
+                                    'default_cats'    => ['Men', 'Women'],
+                                    'quick_cats'      => ['Men', 'Women', 'Couple', 'Smart Casual'],
+                                    'existing_albums' => $existingEventDressAlbums,
+                                    'item_unit'       => 'photo',
+                                ];
+                                include 'include/album_uploader_widget.php';
+                                ?>
                                 </div>
                             </div>
 

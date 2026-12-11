@@ -99,6 +99,9 @@ if (!function_exists('cg_detect_file_mime')) {
         if (strncmp($head, "\x89PNG\r\n\x1A\n", 8) === 0) {
             return 'image/png';
         }
+        if (strlen($head) >= 12 && strncmp($head, 'RIFF', 4) === 0 && substr($head, 8, 4) === 'WEBP') {
+            return 'image/webp';
+        }
         return '';
     }
 }
@@ -259,6 +262,629 @@ if (!function_exists('cg_venue_menu_info')) {
             'is_pdf'       => $isPdf,
             'is_image'     => $isImg,
             'filename'     => basename((string)parse_url($cleanPath, PHP_URL_PATH)),
+        ];
+    }
+}
+
+/* =========================================================================
+ * Categorized Multi-Photo Albums (Menu: Food/Bar/Drinks & Dress Code: Men/Women)
+ * ========================================================================= */
+
+if (!function_exists('cg_ensure_dress_code_tables')) {
+    /**
+     * Idempotently create `tbl_event_dress_code` and `tbl_venue_dress_code`.
+     */
+    function cg_ensure_dress_code_tables($conn) {
+        static $checked = false;
+        if ($checked || !$conn || !($conn instanceof mysqli)) {
+            return;
+        }
+        $checked = true;
+        try {
+            @$conn->query("CREATE TABLE IF NOT EXISTS `tbl_event_dress_code` (
+                `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                `eid` INT(11) NOT NULL,
+                `category` VARCHAR(100) NOT NULL DEFAULT 'General',
+                `img` VARCHAR(500) NOT NULL,
+                `sort_order` INT(11) NOT NULL DEFAULT 0,
+                `status` TINYINT(1) NOT NULL DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_eid_status` (`eid`, `status`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            @$conn->query("CREATE TABLE IF NOT EXISTS `tbl_venue_dress_code` (
+                `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                `vid` INT(11) NOT NULL,
+                `category` VARCHAR(100) NOT NULL DEFAULT 'General',
+                `img` VARCHAR(500) NOT NULL,
+                `sort_order` INT(11) NOT NULL DEFAULT 0,
+                `status` TINYINT(1) NOT NULL DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_vid_status` (`vid`, `status`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } catch (Throwable $e) {
+            error_log('cg_ensure_dress_code_tables warning: ' . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('cg_ensure_album_dir')) {
+    /**
+     * Ensure an image album upload directory exists and blocks PHP execution.
+     */
+    function cg_ensure_album_dir($relDir) {
+        $cleanRel = trim(str_replace('\\', '/', (string)$relDir), '/');
+        $absDir = dirname(__DIR__) . '/' . $cleanRel;
+        if (!is_dir($absDir)) {
+            @mkdir($absDir, 0755, true);
+        }
+        $htFile = $absDir . '/.htaccess';
+        if (!file_exists($htFile)) {
+            $rules = "# Prevent script execution inside uploaded album images\n"
+                . "Options -Indexes -ExecCGI\n"
+                . "<FilesMatch \"\\.(php|php[0-9]|phtml|phar|pl|py|jsp|asp|sh|cgi)$\">\n"
+                . "  Require all denied\n"
+                . "</FilesMatch>\n"
+                . "<IfModule mod_php7.c>\n"
+                . "  php_flag engine off\n"
+                . "</IfModule>\n"
+                . "<IfModule mod_php.c>\n"
+                . "  php_flag engine off\n"
+                . "</IfModule>\n";
+            @file_put_contents($htFile, $rules);
+        }
+        return $absDir;
+    }
+}
+
+if (!function_exists('cg_normalize_files_array')) {
+    /**
+     * Normalize a single or multiple $_FILES entry into a flat list of file arrays.
+     */
+    function cg_normalize_files_array($filesField) {
+        if (!is_array($filesField) || !isset($filesField['name'])) {
+            return [];
+        }
+        $list = [];
+        if (is_array($filesField['name'])) {
+            $count = count($filesField['name']);
+            for ($i = 0; $i < $count; $i++) {
+                $name = (string)($filesField['name'][$i] ?? '');
+                $err  = (int)($filesField['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+                if ($name === '' && $err === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                $list[] = [
+                    'name'     => $name,
+                    'type'     => (string)($filesField['type'][$i] ?? ''),
+                    'tmp_name' => (string)($filesField['tmp_name'][$i] ?? ''),
+                    'error'    => $err,
+                    'size'     => (int)($filesField['size'][$i] ?? 0),
+                ];
+            }
+        } else {
+            $name = (string)($filesField['name'] ?? '');
+            $err  = (int)($filesField['error'] ?? UPLOAD_ERR_NO_FILE);
+            if ($name !== '' || $err !== UPLOAD_ERR_NO_FILE) {
+                $list[] = $filesField;
+            }
+        }
+        return $list;
+    }
+}
+
+if (!function_exists('cg_validate_album_image')) {
+    /**
+     * Validate an album photo (JPG, JPEG, PNG, WEBP <= 10 MB) by extension + MIME signature.
+     */
+    function cg_validate_album_image(array $file) {
+        $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            return ['valid' => false, 'message' => 'Image "' . basename((string)($file['name'] ?? '')) . '" exceeds the 10 MB size limit.'];
+        }
+        if ($err !== UPLOAD_ERR_OK) {
+            return ['valid' => false, 'message' => 'Image upload failed (code ' . $err . '). Please try again.'];
+        }
+        $origName = (string)($file['name'] ?? '');
+        $tmpPath  = (string)($file['tmp_name'] ?? '');
+        $size     = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $tmpPath === '' || !is_file($tmpPath)) {
+            return ['valid' => false, 'message' => 'Uploaded image "' . basename($origName) . '" is empty or unreadable.'];
+        }
+        if ($size > CG_VENUE_MENU_MAX_BYTES) {
+            return ['valid' => false, 'message' => 'Image "' . basename($origName) . '" exceeds the 10 MB limit.'];
+        }
+        $ext = strtolower((string)pathinfo($origName, PATHINFO_EXTENSION));
+        $allowedMap = [
+            'jpg'  => ['image/jpeg', 'image/pjpeg'],
+            'jpeg' => ['image/jpeg', 'image/pjpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+        ];
+        if (!isset($allowedMap[$ext])) {
+            return ['valid' => false, 'message' => 'Unsupported photo format for "' . basename($origName) . '". Allowed: JPG, JPEG, PNG, WEBP.'];
+        }
+        $mime = cg_detect_file_mime($tmpPath);
+        if ($mime === '' || !in_array($mime, $allowedMap[$ext], true)) {
+            return ['valid' => false, 'message' => 'Invalid image contents for "' . basename($origName) . '".'];
+        }
+        return ['valid' => true, 'ext' => $ext, 'mime' => $mime];
+    }
+}
+
+if (!function_exists('cg_handle_album_image_upload')) {
+    /**
+     * Validate and store an album image safely into the requested relative directory.
+     */
+    function cg_handle_album_image_upload(array $file, $relDir = 'images/menu/', $prefix = 'menu') {
+        $check = cg_validate_album_image($file);
+        if (!$check['valid']) {
+            return ['ok' => false, 'message' => $check['message']];
+        }
+        $cleanRel = trim(str_replace('\\', '/', (string)$relDir), '/') . '/';
+        $absDir = cg_ensure_album_dir($cleanRel);
+        if (!is_dir($absDir) || !is_writable($absDir)) {
+            return ['ok' => false, 'message' => 'Upload directory "' . $cleanRel . '" is not writable.'];
+        }
+        try {
+            $rand = bin2hex(random_bytes(8));
+        } catch (Throwable $e) {
+            $rand = preg_replace('/[^a-zA-Z0-9]/', '', uniqid('', true));
+        }
+        $safePrefix = preg_replace('/[^a-z0-9_-]/i', '', (string)$prefix) ?: 'img';
+        $safeName = $safePrefix . '_' . date('Ymd_His') . '_' . $rand . '.' . $check['ext'];
+        $destPath = $absDir . '/' . $safeName;
+        $tmpPath = (string)$file['tmp_name'];
+        $moved = is_uploaded_file($tmpPath)
+            ? @move_uploaded_file($tmpPath, $destPath)
+            : @rename($tmpPath, $destPath);
+
+        if (!$moved || !is_file($destPath)) {
+            return ['ok' => false, 'message' => 'Failed to save uploaded image "' . basename((string)($file['name'] ?? '')) . '".'];
+        }
+        @chmod($destPath, 0644);
+        return [
+            'ok'   => true,
+            'path' => $cleanRel . $safeName,
+            'ext'  => $check['ext'],
+        ];
+    }
+}
+
+if (!function_exists('cg_delete_album_image_file')) {
+    /**
+     * Safely unlink an album photo strictly inside permitted image directories.
+     */
+    function cg_delete_album_image_file($relPath, array $allowedDirs = ['images/menu/', 'images/dress/', 'images/venue_menu/']) {
+        $clean = ltrim(str_replace('\\', '/', trim((string)$relPath)), '/');
+        if ($clean === '') {
+            return false;
+        }
+        $matchedDir = null;
+        foreach ($allowedDirs as $d) {
+            $normD = trim(str_replace('\\', '/', $d), '/') . '/';
+            if (strpos($clean, $normD) === 0) {
+                $matchedDir = $normD;
+                break;
+            }
+        }
+        if ($matchedDir === null) {
+            return false;
+        }
+        $baseDir = realpath(dirname(__DIR__) . '/' . rtrim($matchedDir, '/'));
+        $target  = realpath(dirname(__DIR__) . '/' . $clean);
+        if ($baseDir === false || $target === false) {
+            return false;
+        }
+        $normBase   = rtrim(str_replace('\\', '/', $baseDir), '/') . '/';
+        $normTarget = str_replace('\\', '/', $target);
+        if (strpos($normTarget, $normBase) !== 0 || !is_file($target)) {
+            return false;
+        }
+        return @unlink($target);
+    }
+}
+
+if (!function_exists('cg_resolve_or_create_menu_category')) {
+    /**
+     * Resolve a menu category name (e.g. "Food", "Bar", "Drinks") to a `menu_category.id`,
+     * matching existing titles case-insensitively or creating a new active category if needed.
+     */
+    function cg_resolve_or_create_menu_category($conn, $rawLabel) {
+        if (!$conn || !($conn instanceof mysqli)) {
+            return 0;
+        }
+        $label = trim(preg_replace('/\s+/', ' ', (string)$rawLabel));
+        if ($label === '') {
+            $label = 'Menu';
+        }
+        $label = mb_substr($label, 0, 80);
+
+        // If numeric ID was passed directly, verify it exists
+        if (ctype_digit($label) && (int)$label > 0) {
+            $idCheck = (int)$label;
+            $r = @$conn->query("SELECT id FROM menu_category WHERE id = $idCheck LIMIT 1");
+            if ($r && $r->num_rows > 0) {
+                return $idCheck;
+            }
+        }
+
+        $esc = $conn->real_escape_string($label);
+        $res = @$conn->query("SELECT id FROM menu_category WHERE LOWER(TRIM(title)) = LOWER('$esc') LIMIT 1");
+        if ($res && ($row = $res->fetch_assoc())) {
+            return (int)$row['id'];
+        }
+
+        // Also try matching e.g. "Food" <-> "Food Menu" or "Bar" <-> "BAR Menu"
+        $altLabel = preg_match('/\bmenu$/i', $label)
+            ? trim(preg_replace('/\s+menu$/i', '', $label))
+            : ($label . ' Menu');
+        $escAlt = $conn->real_escape_string($altLabel);
+        $resAlt = @$conn->query("SELECT id FROM menu_category WHERE LOWER(TRIM(title)) = LOWER('$escAlt') LIMIT 1");
+        if ($resAlt && ($row = $resAlt->fetch_assoc())) {
+            return (int)$row['id'];
+        }
+
+        // Create new category cleanly
+        $stmt = $conn->prepare("INSERT INTO menu_category (title, status) VALUES (?, 1)");
+        if ($stmt) {
+            $stmt->bind_param('s', $label);
+            if ($stmt->execute()) {
+                $newId = (int)$conn->insert_id;
+                $stmt->close();
+                return $newId;
+            }
+            $stmt->close();
+        }
+        return 0;
+    }
+}
+
+if (!function_exists('cg_get_menu_category_presets')) {
+    /**
+     * Return active menu categories from DB merged with helpful default presets (Food, Bar, Drinks, Desserts).
+     */
+    function cg_get_menu_category_presets($conn) {
+        $list = [];
+        $seen = [];
+        if ($conn && ($conn instanceof mysqli)) {
+            $res = @$conn->query("SELECT id, title FROM menu_category WHERE status = 1 ORDER BY id ASC");
+            if ($res) {
+                while ($r = $res->fetch_assoc()) {
+                    $t = trim((string)($r['title'] ?? ''));
+                    if ($t !== '') {
+                        $norm = strtolower(preg_replace('/\s+menu$/i', '', $t));
+                        $seen[$norm] = true;
+                        $list[] = $t;
+                    }
+                }
+            }
+        }
+        foreach (['Food', 'Bar', 'Drinks', 'Desserts', 'Shisha & Hookah'] as $preset) {
+            $norm = strtolower($preset);
+            if (!isset($seen[$norm])) {
+                $seen[$norm] = true;
+                $list[] = $preset;
+            }
+        }
+        return $list;
+    }
+}
+
+if (!function_exists('cg_group_media_albums')) {
+    /**
+     * Group flat media rows into Zomato-style stacked album objects.
+     *
+     * @param array  $rows    Array of associative rows containing category & image path
+     * @param string $catKey  Key for category title
+     * @param string $imgKey  Key for image path
+     * @param string $idKey   Optional key for row ID
+     * @return array<int, array{category:string,count:int,cover_img:string,images:array<int,string>,items:array<int,array{id:int,img:string}>}>
+     */
+    function cg_group_media_albums(array $rows, $catKey = 'category', $imgKey = 'img', $idKey = 'id') {
+        $map = [];
+        foreach ($rows as $row) {
+            $img = trim((string)($row[$imgKey] ?? ''));
+            if ($img === '') {
+                continue;
+            }
+            $cat = trim((string)($row[$catKey] ?? ''));
+            if ($cat === '') {
+                $cat = 'General';
+            }
+            $normKey = strtolower($cat);
+            if (!isset($map[$normKey])) {
+                $map[$normKey] = [
+                    'category'  => $cat,
+                    'count'     => 0,
+                    'cover_img' => $img,
+                    'images'    => [],
+                    'items'     => [],
+                ];
+            }
+            $map[$normKey]['images'][] = $img;
+            $map[$normKey]['items'][] = [
+                'id'  => (int)($row[$idKey] ?? 0),
+                'img' => $img,
+            ];
+            $map[$normKey]['count'] = count($map[$normKey]['images']);
+        }
+        return array_values($map);
+    }
+}
+
+if (!function_exists('cg_fetch_venue_menu_albums')) {
+    /**
+     * Fetch grouped Venue Menu albums + flat rows for APIs, Website, and Admin.
+     */
+    function cg_fetch_venue_menu_albums($conn, $vid, $activeOnly = true) {
+        $vid = (int)$vid;
+        $flat = [];
+        if ($vid <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return ['albums' => [], 'flat' => []];
+        }
+        $statusSql = $activeOnly ? "AND vm.status = 1" : "";
+        $sql = "SELECT vm.id, vm.img, vm.menu_cat_id, COALESCE(mc.title, 'Menu') AS menu_category_title
+                FROM tbl_venue_menu vm
+                LEFT JOIN menu_category mc ON vm.menu_cat_id = mc.id
+                WHERE vm.vid = $vid $statusSql
+                ORDER BY vm.menu_cat_id ASC, vm.id ASC";
+        $res = @$conn->query($sql);
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $flat[] = [
+                    'id'         => (int)$r['id'],
+                    'menu_id'    => (string)$r['id'],
+                    'menu_img'   => (string)$r['img'],
+                    'menu_title' => (string)($r['menu_category_title'] ?: 'Menu'),
+                    'cat_id'     => (int)($r['menu_cat_id'] ?? 0),
+                ];
+            }
+        }
+        $albums = cg_group_media_albums($flat, 'menu_title', 'menu_img', 'id');
+        return ['albums' => $albums, 'flat' => $flat];
+    }
+}
+
+if (!function_exists('cg_fetch_event_menu_albums')) {
+    /**
+     * Fetch grouped Event Menu albums + flat rows for APIs, Website, and Admin.
+     */
+    function cg_fetch_event_menu_albums($conn, $eid, $activeOnly = true) {
+        $eid = (int)$eid;
+        $flat = [];
+        if ($eid <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return ['albums' => [], 'flat' => []];
+        }
+        $statusSql = $activeOnly ? "AND vm.status = 1" : "";
+        $sql = "SELECT vm.id, vm.img, vm.menu_cat_id, COALESCE(mc.title, 'Menu') AS menu_category_title
+                FROM tbl_menu vm
+                LEFT JOIN menu_category mc ON vm.menu_cat_id = mc.id
+                WHERE vm.eid = $eid $statusSql
+                ORDER BY vm.menu_cat_id ASC, vm.id ASC";
+        $res = @$conn->query($sql);
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $flat[] = [
+                    'id'         => (int)$r['id'],
+                    'menu_id'    => (string)$r['id'],
+                    'menu_img'   => (string)$r['img'],
+                    'menu_title' => (string)($r['menu_category_title'] ?: 'Menu'),
+                    'cat_id'     => (int)($r['menu_cat_id'] ?? 0),
+                ];
+            }
+        }
+        $albums = cg_group_media_albums($flat, 'menu_title', 'menu_img', 'id');
+        return ['albums' => $albums, 'flat' => $flat];
+    }
+}
+
+if (!function_exists('cg_fetch_event_dress_albums')) {
+    /**
+     * Fetch grouped Event Dress Code albums (Men, Women, etc.), falling back seamlessly to legacy `tbl_event.dress_img`.
+     */
+    function cg_fetch_event_dress_albums($conn, $eid, $legacyDressImg = '', $activeOnly = true) {
+        $eid = (int)$eid;
+        $flat = [];
+        if ($conn && ($conn instanceof mysqli)) {
+            cg_ensure_dress_code_tables($conn);
+            if ($eid > 0) {
+                $statusSql = $activeOnly ? "AND status = 1" : "";
+                $res = @$conn->query("SELECT id, category, img FROM tbl_event_dress_code WHERE eid = $eid $statusSql ORDER BY sort_order ASC, id ASC");
+                if ($res) {
+                    while ($r = $res->fetch_assoc()) {
+                        $flat[] = [
+                            'id'          => (int)$r['id'],
+                            'dress_id'    => (string)$r['id'],
+                            'dress_img'   => (string)$r['img'],
+                            'dress_title' => trim((string)($r['category'] ?? '')) ?: 'General',
+                        ];
+                    }
+                }
+            }
+        }
+        // Include legacy single `dress_img` if not already in the table
+        $legacy = trim((string)$legacyDressImg);
+        if ($legacy !== '') {
+            $alreadyIncluded = false;
+            foreach ($flat as $item) {
+                if (trim((string)$item['dress_img']) === $legacy) {
+                    $alreadyIncluded = true;
+                    break;
+                }
+            }
+            if (!$alreadyIncluded) {
+                array_unshift($flat, [
+                    'id'          => 0,
+                    'dress_id'    => '0',
+                    'dress_img'   => $legacy,
+                    'dress_title' => 'Dress Code',
+                ]);
+            }
+        }
+        $albums = cg_group_media_albums($flat, 'dress_title', 'dress_img', 'id');
+        return ['albums' => $albums, 'flat' => $flat];
+    }
+}
+
+if (!function_exists('cg_fetch_venue_dress_albums')) {
+    /**
+     * Fetch grouped Venue Dress Code albums (Men, Women, etc.).
+     */
+    function cg_fetch_venue_dress_albums($conn, $vid, $activeOnly = true) {
+        $vid = (int)$vid;
+        $flat = [];
+        if ($vid <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return ['albums' => [], 'flat' => []];
+        }
+        cg_ensure_dress_code_tables($conn);
+        $statusSql = $activeOnly ? "AND status = 1" : "";
+        $res = @$conn->query("SELECT id, category, img FROM tbl_venue_dress_code WHERE vid = $vid $statusSql ORDER BY sort_order ASC, id ASC");
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $flat[] = [
+                    'id'          => (int)$r['id'],
+                    'dress_id'    => (string)$r['id'],
+                    'dress_img'   => (string)$r['img'],
+                    'dress_title' => trim((string)($r['category'] ?? '')) ?: 'General',
+                ];
+            }
+        }
+        $albums = cg_group_media_albums($flat, 'dress_title', 'dress_img', 'id');
+        return ['albums' => $albums, 'flat' => $flat];
+    }
+}
+
+if (!function_exists('cg_process_categorized_album_uploads')) {
+    /**
+     * Process dynamic categorized multi-photo album uploads from admin forms.
+     *
+     * Expects POST keys `{fieldPrefix}_keys[]`, `{fieldPrefix}_cat[key]`, and FILES `{fieldPrefix}_files_{key}[]`.
+     *
+     * @param mysqli $conn
+     * @param string $entityType  'venue_menu' | 'event_menu' | 'event_dress' | 'venue_dress'
+     * @param int    $entityId    Venue ID or Event ID
+     * @param string $fieldPrefix 'menu_album' | 'dress_album'
+     * @param array  $postData
+     * @param array  $filesData
+     * @return array{ok:bool,uploaded:int,first_path:string,message?:string}
+     */
+    function cg_process_categorized_album_uploads($conn, $entityType, $entityId, $fieldPrefix, array $postData, array $filesData) {
+        $entityId = (int)$entityId;
+        if ($entityId <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return ['ok' => true, 'uploaded' => 0, 'first_path' => ''];
+        }
+
+        $keys = $postData[$fieldPrefix . '_keys'] ?? [];
+        $cats = $postData[$fieldPrefix . '_cat'] ?? [];
+        if (!is_array($keys) || empty($keys)) {
+            return ['ok' => true, 'uploaded' => 0, 'first_path' => ''];
+        }
+
+        $isMenu  = in_array($entityType, ['venue_menu', 'event_menu'], true);
+        $isDress = in_array($entityType, ['event_dress', 'venue_dress'], true);
+        if (!$isMenu && !$isDress) {
+            return ['ok' => true, 'uploaded' => 0, 'first_path' => ''];
+        }
+        if ($isDress) {
+            cg_ensure_dress_code_tables($conn);
+        }
+
+        $relDir = $isMenu ? 'images/menu/' : 'images/dress/';
+        $prefix = $isMenu ? 'menu' : 'dress';
+
+        // 1. Validate ALL uploaded files first before writing DB rows
+        $pending = [];
+        foreach ($keys as $rawKey) {
+            $k = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$rawKey);
+            if ($k === '') {
+                continue;
+            }
+            $fileField = $fieldPrefix . '_files_' . $k;
+            if (empty($filesData[$fileField])) {
+                continue;
+            }
+            $normalized = cg_normalize_files_array($filesData[$fileField]);
+            if (empty($normalized)) {
+                continue;
+            }
+            $catLabel = trim((string)(is_array($cats) ? ($cats[$k] ?? '') : ''));
+            if ($catLabel === '') {
+                $catLabel = $isMenu ? 'Food' : 'General';
+            }
+            foreach ($normalized as $f) {
+                $check = cg_validate_album_image($f);
+                if (!$check['valid']) {
+                    return ['ok' => false, 'uploaded' => 0, 'first_path' => '', 'message' => $check['message']];
+                }
+                $pending[] = [
+                    'category' => $catLabel,
+                    'file'     => $f,
+                ];
+            }
+        }
+
+        if (empty($pending)) {
+            return ['ok' => true, 'uploaded' => 0, 'first_path' => ''];
+        }
+
+        // 2. Move files and insert rows
+        $uploadedPaths = [];
+        $uploadedCount = 0;
+        foreach ($pending as $idx => $item) {
+            $up = cg_handle_album_image_upload($item['file'], $relDir, $prefix);
+            if (!$up['ok']) {
+                foreach ($uploadedPaths as $p) {
+                    cg_delete_album_image_file($p);
+                }
+                return ['ok' => false, 'uploaded' => 0, 'first_path' => '', 'message' => $up['message']];
+            }
+            $savedPath = $up['path'];
+            $uploadedPaths[] = $savedPath;
+
+            if ($entityType === 'venue_menu') {
+                $catId = cg_resolve_or_create_menu_category($conn, $item['category']);
+                $stmt = $conn->prepare("INSERT INTO tbl_venue_menu (img, status, vid, menu_cat_id) VALUES (?, 1, ?, ?)");
+                if ($stmt) {
+                    $stmt->bind_param('sii', $savedPath, $entityId, $catId);
+                    $stmt->execute();
+                    $stmt->close();
+                    $uploadedCount++;
+                }
+            } elseif ($entityType === 'event_menu') {
+                $catId = cg_resolve_or_create_menu_category($conn, $item['category']);
+                $stmt = $conn->prepare("INSERT INTO tbl_menu (img, status, eid, menu_cat_id) VALUES (?, 1, ?, ?)");
+                if ($stmt) {
+                    $stmt->bind_param('sii', $savedPath, $entityId, $catId);
+                    $stmt->execute();
+                    $stmt->close();
+                    $uploadedCount++;
+                }
+            } elseif ($entityType === 'event_dress') {
+                $catClean = mb_substr(trim((string)$item['category']), 0, 100);
+                $stmt = $conn->prepare("INSERT INTO tbl_event_dress_code (eid, category, img, sort_order, status) VALUES (?, ?, ?, ?, 1)");
+                if ($stmt) {
+                    $stmt->bind_param('issi', $entityId, $catClean, $savedPath, $idx);
+                    $stmt->execute();
+                    $stmt->close();
+                    $uploadedCount++;
+                }
+            } elseif ($entityType === 'venue_dress') {
+                $catClean = mb_substr(trim((string)$item['category']), 0, 100);
+                $stmt = $conn->prepare("INSERT INTO tbl_venue_dress_code (vid, category, img, sort_order, status) VALUES (?, ?, ?, ?, 1)");
+                if ($stmt) {
+                    $stmt->bind_param('issi', $entityId, $catClean, $savedPath, $idx);
+                    $stmt->execute();
+                    $stmt->close();
+                    $uploadedCount++;
+                }
+            }
+        }
+
+        return [
+            'ok'         => true,
+            'uploaded'   => $uploadedCount,
+            'first_path' => $uploadedPaths[0] ?? '',
         ];
     }
 }

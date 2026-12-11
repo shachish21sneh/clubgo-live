@@ -114,21 +114,46 @@ $s = [];
 $spon = $event->query("SELECT id AS sponsore_id, img AS sponsore_img, title AS sponsore_title FROM tbl_sponsore WHERE eid=$eid AND status=1");
 if ($spon) while ($row = $spon->fetch_assoc()) $s[] = $row;
 
-// 9. Menu
+// 9. Menu (Flat backward-compatible list + Grouped Category Albums) & Dress Code Albums
+$eventMenuData = cg_fetch_event_menu_albums($event, $eid, true);
 $me = [];
-$mrows = $event->query("SELECT vm.id, vm.img, mc.title AS menu_category_title 
-                        FROM tbl_menu vm 
-                        JOIN menu_category mc ON vm.menu_cat_id = mc.id 
-                        WHERE vm.eid = $eid AND vm.status = 1");
-if ($mrows) {
-    while ($row2 = $mrows->fetch_assoc()) {
-        $me[] = [
-            'menu_id'    => $row2['id'],
-            'menu_img'   => $row2['img'],
-            'menu_title' => $row2['menu_category_title']
-        ];
-    }
+foreach ($eventMenuData['flat'] as $row2) {
+    $me[] = [
+        'menu_id'    => $row2['menu_id'],
+        'menu_img'   => $row2['menu_img'],
+        'menu_title' => $row2['menu_title']
+    ];
 }
+$menuAlbumsApi = array_map(function ($alb) {
+    return [
+        'category'  => $alb['category'],
+        'count'     => (int)$alb['count'],
+        'cover_img' => $alb['cover_img'],
+        'images'    => $alb['images'],
+    ];
+}, $eventMenuData['albums']);
+
+$eventDressData = cg_fetch_event_dress_albums($event, $eid, (string)($ev['dress_img'] ?? ''), true);
+$dressFlatApi = array_map(function ($d) {
+    return [
+        'dress_id'    => $d['dress_id'],
+        'dress_img'   => $d['dress_img'],
+        'dress_title' => $d['dress_title'],
+    ];
+}, $eventDressData['flat']);
+$dressAlbumsApi = array_map(function ($alb) {
+    return [
+        'category'  => $alb['category'],
+        'count'     => (int)$alb['count'],
+        'cover_img' => $alb['cover_img'],
+        'images'    => $alb['images'],
+    ];
+}, $eventDressData['albums']);
+
+if (empty($v[0]['dress_img']) && !empty($dressFlatApi[0]['dress_img'])) {
+    $v[0]['dress_img'] = $dressFlatApi[0]['dress_img'];
+}
+$v[0]['dress_code_albums'] = $dressAlbumsApi;
 
 // 10. Similar Events (Current & Future only)
 $se = [];
@@ -162,12 +187,15 @@ if (!empty($ev['similer_event'])) {
 }
 
 echo json_encode([
-    "ResponseCode"   => "200",
-    "Result"         => "true",
-    "ResponseMsg"    => "Event Data Get Successfully!",
-    "EventData"      => $v,
-    "Event_gallery"  => $g,
-    "Event_menu"     => $me,
-    "Event_sponsore" => $s,
-    "Event_similer"  => $se
+    "ResponseCode"          => "200",
+    "Result"                => "true",
+    "ResponseMsg"           => "Event Data Get Successfully!",
+    "EventData"             => $v,
+    "Event_gallery"         => $g,
+    "Event_menu"            => $me,
+    "Event_menu_albums"     => $menuAlbumsApi,
+    "Event_dress_code"      => $dressFlatApi,
+    "Event_dress_code_albums" => $dressAlbumsApi,
+    "Event_sponsore"        => $s,
+    "Event_similer"         => $se
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -146,16 +146,23 @@ if ($vgRes) {
 // Uploaded Official Venue Menu File (PDF or Image from tbl_veneu.menu_file)
 $venueMenuFile = cg_venue_menu_info($venue['menu_file'] ?? '');
 
-// Fetch Venue Menu Images grouped by menu_category (mirrors VenueDetail.dart & e_venue_data.php)
-$groupedVenueMenu = [];
-$vmRes = $event->query("SELECT vm.id, vm.img, mc.title AS menu_category_title FROM tbl_venue_menu vm JOIN menu_category mc ON vm.menu_cat_id = mc.id WHERE vm.vid = $vid AND vm.status = 1");
-if ($vmRes) {
-    while ($mRow = $vmRes->fetch_assoc()) {
-        $mCat = $mRow['menu_category_title'] ?: 'Menu';
-        if (!isset($groupedVenueMenu[$mCat])) $groupedVenueMenu[$mCat] = [];
-        $groupedVenueMenu[$mCat][] = $mRow['img'];
-    }
-}
+// Fetch Venue Menu Albums (Food, Bar, Drinks, etc.) & Dress Code Albums (Men, Women, etc.)
+$venueMenuAlbums = cg_fetch_venue_menu_albums($event, $vid, true)['albums'];
+$venueDressAlbums = cg_fetch_venue_dress_albums($event, $vid, true)['albums'];
+
+$venueMenuViewerPayload = array_map(function ($alb) {
+    return [
+        'category' => $alb['category'],
+        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
+    ];
+}, $venueMenuAlbums);
+
+$venueDressViewerPayload = array_map(function ($alb) {
+    return [
+        'category' => $alb['category'],
+        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
+    ];
+}, $venueDressAlbums);
 
 // Parse 7-Day Opening Hours Schedule (mirrors _buildOpeningHoursSection in VenueDetail.dart)
 $scheduleMap = [];
@@ -302,13 +309,13 @@ if (!empty($venue['loc_similer_venue'])) {
                     <?php endif; ?>
                 </div>
 
-                <!-- Venue Menu Section (Uploaded Official Menu File + Categorized Menu Gallery) -->
-                <?php if (!empty($venueMenuFile['exists']) || !empty($groupedVenueMenu)): ?>
+                <!-- Venue Menu Section (Zomato-style Stacked Category Albums + Optional PDF/Doc) -->
+                <?php if (!empty($venueMenuFile['exists']) || !empty($venueMenuAlbums)): ?>
                 <div class="detail-info-card">
-                    <h3 style="font-size:18px; font-weight:800; margin-bottom:16px;">Menu</h3>
+                    <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;"><?php echo htmlspecialchars($venue['loc_title'] . ' Menu'); ?></h3>
 
                     <?php if (!empty($venueMenuFile['exists'])): ?>
-                    <div class="cg-venue-menu-doc" style="<?php echo !empty($groupedVenueMenu) ? 'margin-bottom:20px;' : ''; ?>">
+                    <div class="cg-venue-menu-doc" style="<?php echo !empty($venueMenuAlbums) ? 'margin-bottom:20px;' : ''; ?>">
                         <?php if ($venueMenuFile['is_pdf']): ?>
                             <div class="cg-venue-menu-doc-left">
                                 <div class="cg-venue-menu-pdf-badge">
@@ -355,16 +362,49 @@ if (!empty($venue['loc_similer_venue'])) {
                     </div>
                     <?php endif; ?>
 
-                    <?php foreach ($groupedVenueMenu as $mCat => $mImgs): ?>
-                    <div style="margin-bottom:18px;">
-                        <div style="font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--primary); margin-bottom:10px;"><?php echo htmlspecialchars($mCat); ?></div>
-                        <div style="display:flex; gap:12px; overflow-x:auto; padding-bottom:6px;">
-                            <?php foreach ($mImgs as $mImg): ?>
-                            <img src="<?php echo htmlspecialchars(get_image_url($mImg)); ?>" alt="<?php echo htmlspecialchars($mCat); ?>" style="width:110px; height:150px; object-fit:cover; border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--border); flex-shrink:0;" onclick="openVenueLightbox(this.src)">
-                            <?php endforeach; ?>
-                        </div>
+                    <?php if (!empty($venueMenuAlbums)): ?>
+                    <div class="cg-album-grid">
+                        <?php foreach ($venueMenuAlbums as $albIdx => $alb):
+                            $cnt = (int)$alb['count'];
+                            $coverUrl = get_image_url($alb['cover_img']);
+                        ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgVenueMenuAlbums, <?php echo $albIdx; ?>, 0, <?php echo htmlspecialchars(json_encode($venue['loc_title'] . ' Menu'), ENT_QUOTES); ?>, 'page')">
+                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></span>
+                                </div>
+                            </div>
+                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></div>
+                        </button>
+                        <?php endforeach; ?>
                     </div>
-                    <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
+                <!-- Venue Dress Code Section (Men, Women, etc.) -->
+                <?php if (!empty($venueDressAlbums)): ?>
+                <div class="detail-info-card">
+                    <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Dress Code</h3>
+                    <div class="cg-album-grid">
+                        <?php foreach ($venueDressAlbums as $dIdx => $alb):
+                            $cnt = (int)$alb['count'];
+                            $coverUrl = get_image_url($alb['cover_img']);
+                        ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgVenueDressAlbums, <?php echo $dIdx; ?>, 0, 'Dress Code', 'photo')">
+                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
+                                </div>
+                            </div>
+                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
+                        </button>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
                 <?php endif; ?>
 
@@ -654,7 +694,10 @@ if (!empty($venue['loc_similer_venue'])) {
     </div>
 </div>
 
+<?php require_once 'includes/album_viewer_modal.php'; ?>
 <script>
+window.__cgVenueMenuAlbums = <?php echo json_encode($venueMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+window.__cgVenueDressAlbums = <?php echo json_encode($venueDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 function openVenueLightbox(src) {
     const img = document.getElementById('venueLightboxImg');
     if (img && src) {
