@@ -284,7 +284,7 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                 + '<input type="hidden" name="' + esc(config.fieldPrefix) + '_keys[]" value="' + esc(key) + '">'
                 + '<div class="cg-adm-cat-top">'
                 + '  <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:1; min-width:200px;">'
-                + '    <input type="text" class="form-control cg-adm-cat-name-input" name="' + esc(config.fieldPrefix) + '_cat[' + esc(key) + ']" value="' + esc(catName || '') + '" placeholder="Category name (e.g. Food, Bar, Drinks)">'
+                + '    <input type="text" class="form-control cg-adm-cat-name-input" name="' + esc(config.fieldPrefix) + '_cat[' + esc(key) + ']" value="' + esc(catName || '') + '" placeholder="' + esc(config.catPlaceholder || 'Category name') + '">'
                 + '    <span class="badge bg-secondary cg-pending-count" style="font-size:11px;">0 selected</span>'
                 + '  </div>'
                 + '  <div class="d-flex align-items-center gap-2">'
@@ -481,8 +481,9 @@ document.addEventListener('DOMContentLoaded', function () {
         window.cgAlbumUploaderInit(<?php echo json_encode([
             'widgetId'    => $wId,
             'fieldPrefix' => $fieldPrefix,
-            'defaultCats' => array_values($defaultCats),
-            'itemUnit'    => $itemUnit,
+            'defaultCats'    => array_values($defaultCats),
+            'itemUnit'       => $itemUnit,
+            'catPlaceholder' => (string)($cfg['cat_placeholder'] ?? ($itemUnit === 'photo' ? 'Category name (e.g. Men, Women, Couple)' : 'Category name (e.g. Food, Bar, Drinks)')),
         ]); ?>);
     }
 });

@@ -5089,6 +5089,7 @@ h1, h2, h3, h4, h5, h6 {
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .cg-alb-modal-title {
@@ -5106,27 +5107,34 @@ h1, h2, h3, h4, h5, h6 {
 .cg-alb-modal .modal-close-btn {
   background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .cg-alb-cat-tabs {
   display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 10px 18px;
   background: rgba(255, 255, 255, 0.04);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
 }
 
 .cg-alb-tab {
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   background: transparent;
   color: #e2e8f0;
-  padding: 6px 14px;
+  padding: 7px 14px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cg-alb-tab.active {
@@ -5137,19 +5145,20 @@ h1, h2, h3, h4, h5, h6 {
 
 .cg-alb-stage {
   position: relative;
-  flex: 1;
-  min-height: 320px;
-  max-height: 62vh;
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: 60vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 14px 52px;
   background: #020617;
+  overflow: hidden;
 }
 
 .cg-alb-stage img {
   max-width: 100%;
-  max-height: 58vh;
+  max-height: 56vh;
   object-fit: contain;
   border-radius: 8px;
 }
@@ -5180,11 +5189,15 @@ h1, h2, h3, h4, h5, h6 {
 
 .cg-alb-thumbs {
   display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 10px 18px 14px;
   background: #0f172a;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
 }
 
 .cg-alb-thumb {
