@@ -389,7 +389,16 @@ if (!empty($ev['similer_event'])) {
                 <div class="detail-info-card" id="secAbout" style="scroll-margin-top:90px;">
                     <h3 style="font-size:19px; font-weight:800; margin-bottom:12px;">About Event</h3>
                     <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
-                        <?php echo !empty($ev['description']) ? $ev['description'] : 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.'; ?>
+                        <?php
+                        $evDescRaw = trim((string)($ev['description'] ?? ''));
+                        if ($evDescRaw === '') {
+                            echo 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.';
+                        } elseif (preg_match('/<(p|br|div|ul|ol|li|h[1-6]|table)\b/i', $evDescRaw)) {
+                            echo $evDescRaw;
+                        } else {
+                            echo nl2br($evDescRaw);
+                        }
+                        ?>
                     </div>
                 </div>
 
