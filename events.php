@@ -150,16 +150,37 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
         }
     }
 
+    $catNameMap = [];
+    foreach ($categories as $cItem) {
+        $catNameMap[(int)$cItem['id']] = $cItem['title'];
+    }
+
     foreach ($rawEvents as $ev) {
         $eid = (int)$ev['id'];
         $ev['min_price_info'] = $pricesMap[$eid] ?? null;
         $ev['min_price'] = $ev['min_price_info'] ? $ev['min_price_info']['effective'] : 0;
         $ev['is_bookmarked'] = isset($userBookmarks[$eid]);
-        $totCount = $totalMap[$eid] ?? 0;
-        $ev['total_members'] = $totCount > 0 ? $totCount : rand(15, 60);
+        $ev['total_members'] = $totalMap[$eid] ?? 0;
+        $evCatLabel = 'DJ Night';
+        $evCatIds = [];
+        if (!empty($ev['cid'])) {
+            foreach (explode(',', $ev['cid']) as $cidRaw) {
+                $cidInt = (int)trim($cidRaw);
+                if ($cidInt > 0) {
+                    $evCatIds[] = $cidInt;
+                    if ($evCatLabel === 'DJ Night' && isset($catNameMap[$cidInt])) {
+                        $evCatLabel = $catNameMap[$cidInt];
+                    }
+                }
+            }
+        }
+        $ev['primary_cat'] = $evCatLabel;
+        $ev['cat_ids'] = $evCatIds;
         $eventsList[] = $ev;
     }
 }
+$todayYmd = $today;
+$tomorrowYmd = date('Y-m-d', strtotime('+1 day'));
 ?>
 
 <main style="padding: 32px 0 60px;">
@@ -217,83 +238,13 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
 
         <!-- Events Catalog Grid -->
         <?php if (!empty($eventsList)): ?>
-        <div class="event-grid">
-            <?php foreach ($eventsList as $ev): 
-                $date = date_create($ev['sdate']);
-                $eventImg = !empty($ev['cover_img']) ? $ev['cover_img'] : $ev['img'];
-                $cleanTitle = cg_strip_phone_numbers($ev['title']);
-                $evTimeRange = date("g:i A", strtotime($ev['stime'])) . (!empty($ev['etime']) ? (' – ' . date("g:i A", strtotime($ev['etime']))) : ' onwards');
-                $isEvRsvp = (strtoupper(trim($ev['non_booking'] ?? '')) === 'TRUE');
+        <div class="event-grid cg-dyn-event-grid">
+            <?php
+            $cardContext = 'events';
+            foreach ($eventsList as $evIndex => $ev) {
+                include 'includes/event_card.php';
+            }
             ?>
-            <article class="event-card cg-pro-event-card">
-                <div class="event-card-media">
-                    <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="cg-card-media-link">
-                        <img src="<?php echo htmlspecialchars(get_image_url($eventImg)); ?>" alt="<?php echo htmlspecialchars($cleanTitle); ?>" loading="lazy">
-                    </a>
-                    <div class="cg-card-scrim"></div>
-
-                    <!-- Calendar Date Chip -->
-                    <div class="cg-cal-chip">
-                        <span class="cg-cal-month"><?php echo $date ? date_format($date, 'M') : 'LIVE'; ?></span>
-                        <span class="cg-cal-day"><?php echo $date ? date_format($date, 'd') : 'NOW'; ?></span>
-                    </div>
-
-                    <!-- Bookmark Button -->
-                    <button type="button" class="bookmark-btn <?php echo $ev['is_bookmarked'] ? 'active' : ''; ?>" data-eid="<?php echo (int)$ev['id']; ?>" aria-label="Save Event">
-                        <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-                    </button>
-                </div>
-
-                <div class="event-card-content">
-                    <h3 class="event-card-title">
-                        <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>"><?php echo htmlspecialchars($cleanTitle); ?></a>
-                    </h3>
-
-                    <div class="cg-event-meta-list">
-                        <div class="event-card-venue">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            <span><?php echo htmlspecialchars($ev['place_name'] ?: ($ev['address'] ?: 'Venue Details')); ?></span>
-                        </div>
-                        <div class="cg-event-time-row">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <span><?php echo htmlspecialchars($evTimeRange); ?></span>
-                        </div>
-                    </div>
-
-                    <!-- Card Footer -->
-                    <?php
-                        $evMinInfo = $ev['min_price_info'] ?? null;
-                        $evHasFreeTier = ($evMinInfo !== null && !empty($evMinInfo['is_free']));
-                        $evFreeDetail = $evHasFreeTier ? trim((string)($evMinInfo['free_detail'] ?? '')) : '';
-                        $evHasPaidToo = ($evHasFreeTier && !empty($evMinInfo['min_paid']) && $evMinInfo['min_paid']['effective'] > 0);
-                        $evPriceLabel = $isEvRsvp
-                            ? 'Guestlist'
-                            : (($ev['min_price'] > 0 || $evHasPaidToo) ? 'Starts from' : 'Entry');
-                    ?>
-                    <div class="event-card-footer cg-pro-card-foot">
-                        <div class="event-price-box">
-                            <span class="price-label"><?php echo $evPriceLabel; ?></span>
-                            <span class="price-amount">
-                                <?php $cardCurr = $set['currency'] ?? '₹'; ?>
-                                <?php if ($isEvRsvp): ?>
-                                    <span class="cg-price-free">Free RSVP</span>
-                                <?php elseif (!empty($evMinInfo) && $evMinInfo['effective'] > 0): ?>
-                                    <?php echo cg_render_price_html($evMinInfo, $cardCurr, 'Free Entry', true); ?>
-                                <?php else: ?>
-                                    <span class="cg-price-free">Free Entry</span>
-                                    <?php if ($evFreeDetail !== ''): ?>
-                                        <span class="cg-price-free-detail"><?php echo htmlspecialchars($evFreeDetail); ?></span>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            </span>
-                        </div>
-                        <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-primary btn-sm btn-pill">
-                            <?php echo $isEvRsvp ? 'RSVP Now' : 'Book Pass'; ?>
-                        </a>
-                    </div>
-                </div>
-            </article>
-            <?php endforeach; ?>
         </div>
         <?php else: ?>
         <div style="text-align:center; padding:60px 20px; background:var(--surface); border-radius:var(--radius-lg); border:1px solid var(--border);">

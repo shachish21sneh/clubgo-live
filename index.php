@@ -104,24 +104,54 @@ if ($eventsResult && $eventsResult->num_rows > 0) {
         $pricesMap[$eIdKey] = cg_event_min_display_price($tierRows);
     }
 
+    $totalMap = [];
+    $totRes = $event->query("SELECT eid, SUM(ticket_book) as total FROM tbl_type_price WHERE eid IN ($eidString) GROUP BY eid");
+    if ($totRes) {
+        while ($tr = $totRes->fetch_assoc()) {
+            $totalMap[(int)$tr['eid']] = (int)($tr['total'] ?? 0);
+        }
+    }
+
     foreach ($rawEvents as $ev) {
         $eid = (int)$ev['id'];
         $ev['min_price_info'] = $pricesMap[$eid] ?? null;
         $ev['min_price'] = $ev['min_price_info'] ? $ev['min_price_info']['effective'] : 0;
         $ev['is_bookmarked'] = isset($userBookmarks[$eid]);
+        $ev['total_members'] = $totalMap[$eid] ?? 0;
         $evCatLabel = 'DJ Night';
+        $evCatIds = [];
         if (!empty($ev['cid'])) {
             foreach (explode(',', $ev['cid']) as $cItem) {
                 $cidInt = (int)trim($cItem);
-                if (isset($catNameMap[$cidInt])) {
-                    $evCatLabel = $catNameMap[$cidInt];
-                    break;
+                if ($cidInt > 0) {
+                    $evCatIds[] = $cidInt;
+                    if ($evCatLabel === 'DJ Night' && isset($catNameMap[$cidInt])) {
+                        $evCatLabel = $catNameMap[$cidInt];
+                    }
                 }
             }
         }
         $ev['primary_cat'] = $evCatLabel;
+        $ev['cat_ids'] = $evCatIds;
         $upcomingEvents[] = $ev;
     }
+}
+
+$todayYmd = $today;
+$tomorrowYmd = date('Y-m-d', strtotime('+1 day'));
+$homeFilterCounts = ['all' => count($upcomingEvents), 'today' => 0, 'tomorrow' => 0, 'weekend' => 0, 'free' => 0];
+foreach ($upcomingEvents as $evCountItem) {
+    $dStr = (string)($evCountItem['sdate'] ?? '');
+    $dObj = $dStr !== '' ? date_create($dStr) : false;
+    $dow  = $dObj ? (int)date_format($dObj, 'N') : 0;
+    if ($dStr === $todayYmd) $homeFilterCounts['today']++;
+    if ($dStr === $tomorrowYmd) $homeFilterCounts['tomorrow']++;
+    if ($dow === 6 || $dow === 7) $homeFilterCounts['weekend']++;
+    $isFreeCnt = (strtoupper(trim((string)($evCountItem['non_booking'] ?? ''))) === 'TRUE')
+        || (!empty($evCountItem['min_price_info']['is_free']))
+        || (strtoupper(trim((string)($evCountItem['payment_type'] ?? ''))) === 'F')
+        || (($evCountItem['min_price'] ?? 0) <= 0);
+    if ($isFreeCnt) $homeFilterCounts['free']++;
 }
 
 // 4. Fetch Top Venues & Nightclubs (sorted by priority ASC, 8 cards = 2 balanced rows of 4)
@@ -295,18 +325,18 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
         </div>
     </section>
 
-    <!-- 2. Browse by Vibe (Category Strip) -->
+    <!-- 2. Browse by Vibe (Interactive Dynamic Category Strip) -->
     <section class="cg-vibe-section">
         <div class="container">
-            <div class="cg-vibe-bar">
-                <a href="events" class="cg-vibe-card active">
+            <div class="cg-vibe-bar" id="cgHomeVibeBar">
+                <a href="events" class="cg-vibe-card active" data-vibe-filter="all">
                     <span class="cg-vibe-icon-box">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                     </span>
                     <span>All Vibes</span>
                 </a>
                 <?php foreach ($categories as $cat): ?>
-                <a href="<?php echo htmlspecialchars(cg_category_url($cat)); ?>" class="cg-vibe-card">
+                <a href="<?php echo htmlspecialchars(cg_category_url($cat)); ?>" class="cg-vibe-card" data-vibe-filter="<?php echo (int)$cat['id']; ?>">
                     <?php if (!empty($cat['img'])): ?>
                         <span class="cg-vibe-img-box">
                             <img src="<?php echo htmlspecialchars(get_image_url($cat['img'])); ?>" alt="<?php echo htmlspecialchars($cat['title']); ?>" loading="lazy">
@@ -319,105 +349,68 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
         </div>
     </section>
 
-    <!-- 3. Curated Upcoming Events Section -->
-    <section class="cg-section">
+    <!-- 3. Curated Upcoming Events Section (Dynamic Showcase) -->
+    <section class="cg-section cg-events-showcase" id="cgUpcomingEvents">
         <div class="container">
-            <div class="section-header cg-sec-head-wrap">
+            <div class="cg-showcase-header">
                 <div class="section-title-wrap">
-                    <span class="section-tag">Curated Lineup • <?php echo htmlspecialchars($selectedCityName); ?></span>
+                    <div class="cg-eyebrow-row">
+                        <span class="section-tag">Curated Lineup • <?php echo htmlspecialchars($selectedCityName); ?></span>
+                        <?php if ($homeFilterCounts['all'] > 0): ?>
+                        <span class="cg-live-count-pill" id="cgHomeEventCount">
+                            <span class="cg-live-count-dot"></span>
+                            <span><?php echo (int)$homeFilterCounts['all']; ?> Live Events</span>
+                        </span>
+                        <?php endif; ?>
+                    </div>
                     <h2 class="section-title">Upcoming Parties &amp; DJ Nights</h2>
                 </div>
-                <div class="cg-sec-actions">
-                    <a href="offers" class="cg-inline-chip">Free Guestlist</a>
-                    <a href="events/weekend" class="cg-inline-chip">Weekend</a>
-                    <a href="events" class="section-link">
-                        <span>See All</span>
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </a>
-                </div>
+                <a href="events" class="section-link cg-explore-all-link">
+                    <span>Explore All Events</span>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
             </div>
 
             <?php if (!empty($upcomingEvents)): ?>
-            <div class="event-grid">
-                <?php foreach ($upcomingEvents as $ev):
-                    $date = date_create($ev['sdate']);
-                    $eventImg = !empty($ev['cover_img']) ? $ev['cover_img'] : $ev['img'];
-                    $cleanTitle = cg_strip_phone_numbers($ev['title']);
-                    $evTimeRange = date("g:i A", strtotime($ev['stime'])) . (!empty($ev['etime']) ? (' – ' . date("g:i A", strtotime($ev['etime']))) : ' onwards');
-                    $isEvRsvp = (strtoupper(trim($ev['non_booking'] ?? '')) === 'TRUE');
-                    $isEvFree = (strtoupper(trim($ev['payment_type'] ?? '')) === 'F' || $ev['min_price'] <= 0);
+            <!-- Dynamic Interactive Filter Tabs -->
+            <div class="cg-dyn-filter-bar" id="cgHomeTimeTabs" role="tablist" aria-label="Filter upcoming events">
+                <button type="button" class="cg-dyn-tab active" data-time-filter="all" role="tab" aria-selected="true">
+                    <span>All Events</span>
+                    <span class="cg-tab-count"><?php echo (int)$homeFilterCounts['all']; ?></span>
+                </button>
+                <button type="button" class="cg-dyn-tab" data-time-filter="today" role="tab" aria-selected="false">
+                    <?php if ($homeFilterCounts['today'] > 0): ?><span class="cg-tab-live-dot"></span><?php endif; ?>
+                    <span>Tonight</span>
+                    <span class="cg-tab-count"><?php echo (int)$homeFilterCounts['today']; ?></span>
+                </button>
+                <button type="button" class="cg-dyn-tab" data-time-filter="tomorrow" role="tab" aria-selected="false">
+                    <span>Tomorrow</span>
+                    <span class="cg-tab-count"><?php echo (int)$homeFilterCounts['tomorrow']; ?></span>
+                </button>
+                <button type="button" class="cg-dyn-tab" data-time-filter="weekend" role="tab" aria-selected="false">
+                    <span>This Weekend</span>
+                    <span class="cg-tab-count"><?php echo (int)$homeFilterCounts['weekend']; ?></span>
+                </button>
+                <button type="button" class="cg-dyn-tab" data-time-filter="free" role="tab" aria-selected="false">
+                    <span>Free Entry</span>
+                    <span class="cg-tab-count"><?php echo (int)$homeFilterCounts['free']; ?></span>
+                </button>
+            </div>
+
+            <div class="event-grid cg-dyn-event-grid" id="cgHomeEventGrid">
+                <?php
+                $cardContext = 'home';
+                foreach ($upcomingEvents as $evIndex => $ev) {
+                    include 'includes/event_card.php';
+                }
                 ?>
-                <article class="event-card cg-pro-event-card">
-                    <div class="event-card-media">
-                        <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="cg-card-media-link">
-                            <img src="<?php echo htmlspecialchars(get_image_url($eventImg)); ?>" alt="<?php echo htmlspecialchars($cleanTitle); ?>" loading="lazy">
-                        </a>
-                        <div class="cg-card-scrim"></div>
+            </div>
 
-                        <!-- Calendar Date Chip -->
-                        <div class="cg-cal-chip">
-                            <span class="cg-cal-month"><?php echo $date ? date_format($date, 'M') : 'LIVE'; ?></span>
-                            <span class="cg-cal-day"><?php echo $date ? date_format($date, 'd') : 'NOW'; ?></span>
-                        </div>
-
-                        <!-- Category Tag -->
-                        <span class="cg-card-cat-pill"><?php echo htmlspecialchars($ev['primary_cat']); ?></span>
-
-                        <!-- Bookmark Heart -->
-                        <button type="button" class="bookmark-btn <?php echo $ev['is_bookmarked'] ? 'active' : ''; ?>" data-eid="<?php echo (int)$ev['id']; ?>" aria-label="Save Event">
-                            <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-                        </button>
-                    </div>
-
-                    <div class="event-card-content">
-                        <h3 class="event-card-title">
-                            <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>"><?php echo htmlspecialchars($cleanTitle); ?></a>
-                        </h3>
-
-                        <div class="cg-event-meta-list">
-                            <div class="event-card-venue">
-                                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                <span><?php echo htmlspecialchars($ev['place_name'] ?: ($ev['address'] ?: 'Venue TBA')); ?></span>
-                            </div>
-                            <div class="cg-event-time-row">
-                                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span><?php echo htmlspecialchars($evTimeRange); ?></span>
-                            </div>
-                        </div>
-
-                        <?php
-                            $evMinInfo = $ev['min_price_info'] ?? null;
-                            $evHasFreeTier = ($evMinInfo !== null && !empty($evMinInfo['is_free']));
-                            $evFreeDetail = $evHasFreeTier ? trim((string)($evMinInfo['free_detail'] ?? '')) : '';
-                            $evHasPaidToo = ($evHasFreeTier && !empty($evMinInfo['min_paid']) && $evMinInfo['min_paid']['effective'] > 0);
-                            $evPriceLabel = $isEvRsvp
-                                ? 'Guestlist'
-                                : (($ev['min_price'] > 0 || $evHasPaidToo) ? 'Starts from' : 'Entry');
-                        ?>
-                        <div class="event-card-footer cg-pro-card-foot">
-                            <div class="event-price-box">
-                                <span class="price-label"><?php echo $evPriceLabel; ?></span>
-                                <span class="price-amount">
-                                    <?php $cardCurr = $set['currency'] ?? '₹'; ?>
-                                    <?php if ($isEvRsvp): ?>
-                                        <span class="cg-price-free">Free RSVP</span>
-                                    <?php elseif (!empty($evMinInfo) && $evMinInfo['effective'] > 0): ?>
-                                        <?php echo cg_render_price_html($evMinInfo, $cardCurr, 'Free Entry', true); ?>
-                                    <?php else: ?>
-                                        <span class="cg-price-free">Free Entry</span>
-                                        <?php if ($evFreeDetail !== ''): ?>
-                                            <span class="cg-price-free-detail"><?php echo htmlspecialchars($evFreeDetail); ?></span>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
-                                </span>
-                            </div>
-                            <a href="<?php echo htmlspecialchars(cg_event_url($ev)); ?>" class="btn btn-primary btn-sm btn-pill">
-                                <?php echo $isEvRsvp ? 'RSVP Now' : 'Book Pass'; ?>
-                            </a>
-                        </div>
-                    </div>
-                </article>
-                <?php endforeach; ?>
+            <!-- Dynamic Empty Filter State -->
+            <div class="cg-empty-box cg-dyn-empty-filter" id="cgHomeEmptyFilter" style="display:none;">
+                <h3>No parties matched this filter right now</h3>
+                <p>Try switching to another night or explore all upcoming club nights &amp; guestlists in <?php echo htmlspecialchars($selectedCityName); ?>.</p>
+                <button type="button" class="btn btn-primary btn-pill" id="cgResetHomeFilters">Show All Events</button>
             </div>
             <?php else: ?>
             <div class="cg-empty-box">
@@ -428,6 +421,95 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
             <?php endif; ?>
         </div>
     </section>
+
+    <script>
+    (function () {
+        var grid = document.getElementById('cgHomeEventGrid');
+        if (!grid) return;
+
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('.cg-dyn-event-card'));
+        var vibeLinks = Array.prototype.slice.call(document.querySelectorAll('#cgHomeVibeBar [data-vibe-filter]'));
+        var timeTabs = Array.prototype.slice.call(document.querySelectorAll('#cgHomeTimeTabs [data-time-filter]'));
+        var emptyBox = document.getElementById('cgHomeEmptyFilter');
+        var countPill = document.getElementById('cgHomeEventCount');
+        var resetBtn = document.getElementById('cgResetHomeFilters');
+
+        var activeVibe = 'all';
+        var activeTime = 'all';
+
+        function applyHomeFilters(shouldAnimate) {
+            var visible = 0;
+            cards.forEach(function (card) {
+                var cats = (card.getAttribute('data-cats') || '').split(',').filter(Boolean);
+                var matchVibe = (activeVibe === 'all') || (cats.indexOf(activeVibe) !== -1);
+                var matchTime = true;
+                if (activeTime === 'today') matchTime = card.getAttribute('data-today') === '1';
+                else if (activeTime === 'tomorrow') matchTime = card.getAttribute('data-tomorrow') === '1';
+                else if (activeTime === 'weekend') matchTime = card.getAttribute('data-weekend') === '1';
+                else if (activeTime === 'free') matchTime = card.getAttribute('data-free') === '1';
+
+                if (matchVibe && matchTime) {
+                    card.style.display = '';
+                    card.style.setProperty('--card-delay', (visible * 45) + 'ms');
+                    if (shouldAnimate) {
+                        card.classList.remove('cg-card-animate');
+                        void card.offsetWidth;
+                        card.classList.add('cg-card-animate');
+                    }
+                    visible++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            if (emptyBox) {
+                emptyBox.style.display = (visible === 0) ? 'block' : 'none';
+            }
+            if (countPill) {
+                var span = countPill.querySelector('span:last-child');
+                if (span) {
+                    span.textContent = visible + (visible === 1 ? ' Live Event' : ' Live Events');
+                }
+            }
+        }
+
+        vibeLinks.forEach(function (link) {
+            link.addEventListener('click', function (e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                activeVibe = link.getAttribute('data-vibe-filter') || 'all';
+                vibeLinks.forEach(function (el) { el.classList.toggle('active', el === link); });
+                applyHomeFilters(true);
+            });
+        });
+
+        timeTabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                activeTime = tab.getAttribute('data-time-filter') || 'all';
+                timeTabs.forEach(function (el) {
+                    var isAct = (el === tab);
+                    el.classList.toggle('active', isAct);
+                    el.setAttribute('aria-selected', isAct ? 'true' : 'false');
+                });
+                applyHomeFilters(true);
+            });
+        });
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+                activeVibe = 'all';
+                activeTime = 'all';
+                vibeLinks.forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-vibe-filter') === 'all'); });
+                timeTabs.forEach(function (el) {
+                    var isAll = el.getAttribute('data-time-filter') === 'all';
+                    el.classList.toggle('active', isAll);
+                    el.setAttribute('aria-selected', isAll ? 'true' : 'false');
+                });
+                applyHomeFilters(true);
+            });
+        }
+    })();
+    </script>
 
     <!-- 4. Popular Clubs & Lounges Section -->
     <?php if (!empty($venues)): ?>
