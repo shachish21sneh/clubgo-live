@@ -374,6 +374,10 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                         border-radius: 8px;
                                         cursor: pointer;
                                     }
+                                    .cg-em-picker-btn:hover,
+                                    .cg-adm-cat-card label.btn:hover {
+                                        color: #ffffff !important;
+                                    }
                                 </style>
 
                                 <div class="row g-3 mb-2">
