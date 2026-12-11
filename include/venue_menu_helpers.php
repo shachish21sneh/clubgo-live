@@ -978,3 +978,157 @@ if (!function_exists('cg_fetch_event_extra_media')) {
         return $items;
     }
 }
+
+if (!function_exists('cg_fetch_event_complete_media')) {
+    /**
+     * Collect all media for an Event Details view (Website + Mobile API):
+     * - Event covers (`cover_img`, `tbl_cover`), main image (`img`), and gallery (`tbl_gallery`)
+     * - Linked Venue images (`tbl_veneu.loc_image`, `banner_image`, `tbl_venue_gallery`)
+     * - Merged Event Menu (`tbl_menu`) + Linked Venue Menu (`tbl_venue_menu`) + Venue `menu_file`
+     * - Event Dress Code albums (`tbl_event_dress_code` + legacy `dress_img`)
+     * - Event Floor Plans (`tbl_event_floor_plan` + legacy `floor_img`)
+     */
+    function cg_fetch_event_complete_media($conn, array $ev) {
+        $eid   = (int)($ev['id'] ?? 0);
+        $locId = (int)($ev['loc_id'] ?? 0);
+
+        cg_ensure_venue_menu_column($conn);
+        cg_ensure_dress_code_tables($conn);
+        cg_ensure_event_floor_plan_table($conn);
+
+        // 1. Linked Venue record
+        $venueRow = null;
+        if ($locId > 0 && $conn instanceof mysqli) {
+            $vr = @$conn->query("SELECT loc_id, loc_title, slug, loc_image, banner_image, menu_file FROM tbl_veneu WHERE loc_id = $locId LIMIT 1");
+            if ($vr && $vr->num_rows > 0) {
+                $venueRow = $vr->fetch_assoc();
+            }
+        }
+
+        // 2. Event Images (covers + main img + tbl_gallery)
+        $coverImages = [];
+        $addUnique = function (array &$arr, $path) {
+            $p = trim((string)$path);
+            if ($p !== '' && !in_array($p, $arr, true)) {
+                $arr[] = $p;
+            }
+        };
+
+        $addUnique($coverImages, $ev['cover_img'] ?? '');
+        if ($eid > 0 && $conn instanceof mysqli) {
+            $cr = @$conn->query("SELECT img FROM tbl_cover WHERE eid = $eid AND status = 1 ORDER BY id ASC");
+            if ($cr) {
+                while ($r = $cr->fetch_assoc()) {
+                    $addUnique($coverImages, $r['img'] ?? '');
+                }
+            }
+        }
+
+        $eventImages = $coverImages;
+        $addUnique($eventImages, $ev['img'] ?? '');
+        $eventGalleryOnly = [];
+        if ($eid > 0 && $conn instanceof mysqli) {
+            $gr = @$conn->query("SELECT img FROM tbl_gallery WHERE eid = $eid AND status = 1 ORDER BY id ASC");
+            if ($gr) {
+                while ($r = $gr->fetch_assoc()) {
+                    $addUnique($eventGalleryOnly, $r['img'] ?? '');
+                    $addUnique($eventImages, $r['img'] ?? '');
+                }
+            }
+        }
+
+        // 3. Linked Venue Images (loc_image + banner_image + tbl_venue_gallery)
+        $venueImages = [];
+        if ($venueRow) {
+            $addUnique($venueImages, $venueRow['loc_image'] ?? '');
+            $addUnique($venueImages, $venueRow['banner_image'] ?? '');
+            if ($locId > 0 && $conn instanceof mysqli) {
+                $vgr = @$conn->query("SELECT img FROM tbl_venue_gallery WHERE vid = $locId AND status = 1 ORDER BY id ASC");
+                if ($vgr) {
+                    while ($r = $vgr->fetch_assoc()) {
+                        $addUnique($venueImages, $r['img'] ?? '');
+                    }
+                }
+            }
+        }
+
+        // 4. Combined Hero/Gallery list (Event photos first, then Venue photos, deduplicated)
+        $allGallery = $eventImages;
+        foreach ($venueImages as $vImg) {
+            $addUnique($allGallery, $vImg);
+        }
+
+        $galleryAlbums = [];
+        if (!empty($eventImages)) {
+            $galleryAlbums[] = [
+                'category'  => 'Event Photos',
+                'count'     => count($eventImages),
+                'cover_img' => $eventImages[0],
+                'images'    => $eventImages,
+            ];
+        }
+        if (!empty($venueImages)) {
+            $galleryAlbums[] = [
+                'category'  => 'Venue Photos',
+                'count'     => count($venueImages),
+                'cover_img' => $venueImages[0],
+                'images'    => $venueImages,
+            ];
+        }
+
+        // 5. Merged Menu (Event Menu + Linked Venue Menu + Linked Venue Official Menu File)
+        $evMenuData = cg_fetch_event_menu_albums($conn, $eid, true);
+        $venMenuData = $locId > 0 ? cg_fetch_venue_menu_albums($conn, $locId, true) : ['albums' => [], 'flat' => []];
+        $venueMenuFile = cg_venue_menu_info($venueRow['menu_file'] ?? '');
+
+        $mergedMenuFlat = [];
+        $seenMenuImgs = [];
+        foreach (array_merge($evMenuData['flat'], $venMenuData['flat']) as $mRow) {
+            $mPath = trim((string)($mRow['menu_img'] ?? ''));
+            if ($mPath !== '' && !isset($seenMenuImgs[$mPath])) {
+                $seenMenuImgs[$mPath] = true;
+                $mergedMenuFlat[] = [
+                    'id'         => (int)($mRow['id'] ?? 0),
+                    'menu_id'    => (string)($mRow['menu_id'] ?? $mRow['id'] ?? '0'),
+                    'menu_img'   => $mPath,
+                    'menu_title' => (string)($mRow['menu_title'] ?? 'Menu'),
+                ];
+            }
+        }
+        // If venue has an uploaded image menu_file and it's not already in the list, include it as an album item too
+        if (!empty($venueMenuFile['exists']) && !empty($venueMenuFile['is_image'])) {
+            $mfPath = trim((string)$venueMenuFile['path']);
+            if ($mfPath !== '' && !isset($seenMenuImgs[$mfPath])) {
+                $seenMenuImgs[$mfPath] = true;
+                $mergedMenuFlat[] = [
+                    'id'         => 0,
+                    'menu_id'    => 'venue_file',
+                    'menu_img'   => $mfPath,
+                    'menu_title' => 'Venue Menu',
+                ];
+            }
+        }
+        $mergedMenuAlbums = cg_group_media_albums($mergedMenuFlat, 'menu_title', 'menu_img', 'id');
+
+        // 6. Dress Code Albums & Floor Plans
+        $dressData  = cg_fetch_event_dress_albums($conn, $eid, (string)($ev['dress_img'] ?? ''), true);
+        $floorData  = cg_fetch_event_floor_plans($conn, $eid, (string)($ev['floor_img'] ?? ''), true);
+
+        return [
+            'venue_row'       => $venueRow,
+            'cover_images'    => $coverImages,
+            'event_images'    => $eventImages,
+            'event_gallery'   => $eventGalleryOnly,
+            'venue_images'    => $venueImages,
+            'all_gallery'     => $allGallery,
+            'gallery_albums'  => $galleryAlbums,
+            'menu_flat'       => $mergedMenuFlat,
+            'menu_albums'     => $mergedMenuAlbums,
+            'venue_menu_file' => $venueMenuFile,
+            'dress_flat'      => $dressData['flat'],
+            'dress_albums'    => $dressData['albums'],
+            'floor_items'     => $floorData['items'],
+            'floor_images'    => $floorData['images'],
+        ];
+    }
+}

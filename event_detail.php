@@ -122,31 +122,34 @@ if (!empty($ev['cid'])) {
     }
 }
 
-// Fetch Cover & Gallery Images
-$galleryImages = [];
-if (!empty($ev['cover_img'])) $galleryImages[] = $ev['cover_img'];
-if (!empty($ev['img']) && !in_array($ev['img'], $galleryImages)) $galleryImages[] = $ev['img'];
-
-$coverQuery = $event->query("SELECT img FROM tbl_cover WHERE eid=$eid AND status=1");
-if ($coverQuery) {
-    while ($c = $coverQuery->fetch_assoc()) {
-        if (!empty($c['img']) && !in_array($c['img'], $galleryImages)) $galleryImages[] = $c['img'];
-    }
+// Fetch complete merged media (Event Covers/Images/Gallery + Linked Venue Images + Merged Event/Venue Menu + Dress Code + Floor Plans)
+$completeMedia = cg_fetch_event_complete_media($event, $ev);
+if (!$evVenueRow && !empty($completeMedia['venue_row'])) {
+    $evVenueRow = $completeMedia['venue_row'];
 }
-$galQuery = $event->query("SELECT img FROM tbl_gallery WHERE eid=$eid AND status=1");
-if ($galQuery) {
-    while ($g = $galQuery->fetch_assoc()) {
-        if (!empty($g['img']) && !in_array($g['img'], $galleryImages)) $galleryImages[] = $g['img'];
-    }
-}
+$galleryImages = $completeMedia['all_gallery'];
+$eventPhotoAlbums = $completeMedia['gallery_albums'];
+$eventMenuAlbums = $completeMedia['menu_albums'];
+$venueMenuFile = $completeMedia['venue_menu_file'];
+$eventDressAlbums = $completeMedia['dress_albums'];
+$eventFloorPlans = $completeMedia['floor_images'];
 
-// Fetch Event Menu Albums (Food, Bar, Drinks, etc.), Dress Code Albums (Men, Women, etc.), and Floor Plans
-$eventMenuAlbums = cg_fetch_event_menu_albums($event, $eid, true)['albums'];
-$eventDressAlbums = cg_fetch_event_dress_albums($event, $eid, (string)($ev['dress_img'] ?? ''), true)['albums'];
-$eventFloorPlans = cg_fetch_event_floor_plans($event, $eid, (string)($ev['floor_img'] ?? ''), true)['images'];
-$hasMenuSection = (!empty($eventMenuAlbums) || !empty(trim((string)($ev['menu_description'] ?? ''))));
+$hasPhotosSection = !empty($eventPhotoAlbums);
+$hasMenuSection = (!empty($eventMenuAlbums) || !empty($venueMenuFile['exists']) || !empty(trim((string)($ev['menu_description'] ?? ''))));
 $hasDressSection = !empty($eventDressAlbums);
 $hasFloorSection = !empty($eventFloorPlans);
+
+$allGalleryViewerPayload = !empty($galleryImages) ? [[
+    'category' => 'All Photos',
+    'images'   => array_map(function ($img) { return get_image_url($img); }, $galleryImages),
+]] : [];
+
+$eventPhotoAlbumsViewerPayload = array_map(function ($alb) {
+    return [
+        'category' => $alb['category'],
+        'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
+    ];
+}, $eventPhotoAlbums);
 
 $eventMenuViewerPayload = array_map(function ($alb) {
     return [
@@ -252,16 +255,16 @@ if (!empty($ev['similer_event'])) {
             <!-- Left: Main Event Details -->
             <div class="detail-main">
                 
-                <!-- Main Cover Media -->
-                <div class="detail-gallery" style="cursor:pointer;" onclick="openLightbox(document.getElementById('mainDetailImg').src)">
-                    <img src="<?php echo htmlspecialchars(get_image_url($galleryImages[0] ?? $ev['img'])); ?>" alt="<?php echo htmlspecialchars($ev['title']); ?>" id="mainDetailImg">
+                <!-- Main Cover Media (Includes Event Covers, Event Images, Gallery & Linked Venue Images) -->
+                <div class="detail-gallery" style="cursor:pointer;" onclick="openHeroGalleryViewer()">
+                    <img src="<?php echo htmlspecialchars(get_image_url($galleryImages[0] ?? $ev['img'])); ?>" alt="<?php echo htmlspecialchars($ev['title']); ?>" id="mainDetailImg" data-idx="0">
                 </div>
 
-                <!-- Gallery Thumbnails if available -->
+                <!-- Gallery Thumbnails (Event + Cover + Venue Photos) -->
                 <?php if (count($galleryImages) > 1): ?>
                 <div class="cg-thumb-strip">
-                    <?php foreach ($galleryImages as $gImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($gImg)); ?>" alt="Gallery photo" class="cg-thumb-item" onclick="document.getElementById('mainDetailImg').src = this.src;">
+                    <?php foreach ($galleryImages as $gIdx => $gImg): ?>
+                    <img src="<?php echo htmlspecialchars(get_image_url($gImg)); ?>" alt="Event photo <?php echo $gIdx + 1; ?>" class="cg-thumb-item" onclick="selectHeroThumb(this.src, <?php echo $gIdx; ?>)">
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
@@ -362,131 +365,182 @@ if (!empty($ev['similer_event'])) {
                 </div>
                 <?php endif; ?>
 
-                <!-- Tabbed Sections: About, Menu, Dress Code, Floor Plan, Terms -->
-                <div class="detail-info-card">
-                    <div class="tabs-nav">
-                        <button type="button" class="tab-btn active" data-tab="tabAbout">About Event</button>
+                <!-- Quick Section Jump Bar -->
+                <div class="detail-info-card" style="padding: 12px 18px;">
+                    <div class="tabs-nav" style="margin-bottom:0; border-bottom:none;">
+                        <a href="#secAbout" class="tab-btn active" style="text-decoration:none;">About Event</a>
+                        <?php if ($hasPhotosSection): ?>
+                        <a href="#secPhotos" class="tab-btn" style="text-decoration:none;">Photos &amp; Venue</a>
+                        <?php endif; ?>
                         <?php if ($hasMenuSection): ?>
-                        <button type="button" class="tab-btn" data-tab="tabMenu">Menu</button>
+                        <a href="#secMenu" class="tab-btn" style="text-decoration:none;">Menu</a>
                         <?php endif; ?>
                         <?php if ($hasDressSection): ?>
-                        <button type="button" class="tab-btn" data-tab="tabDress">Dress Code</button>
+                        <a href="#secDress" class="tab-btn" style="text-decoration:none;">Dress Code</a>
                         <?php endif; ?>
                         <?php if ($hasFloorSection): ?>
-                        <button type="button" class="tab-btn" data-tab="tabFloor">Floor Plan</button>
+                        <a href="#secFloor" class="tab-btn" style="text-decoration:none;">Floor Plan</a>
                         <?php endif; ?>
-                        <button type="button" class="tab-btn" data-tab="tabTerms">Terms & Conditions</button>
+                        <a href="#secTerms" class="tab-btn" style="text-decoration:none;">Terms &amp; Conditions</a>
                     </div>
+                </div>
 
-                    <!-- Tab: About Event -->
-                    <div class="tab-content active" id="tabAbout">
-                        <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
-                            <?php echo !empty($ev['description']) ? $ev['description'] : 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.'; ?>
-                        </div>
+                <!-- Section: About Event -->
+                <div class="detail-info-card" id="secAbout" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:12px;">About Event</h3>
+                    <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
+                        <?php echo !empty($ev['description']) ? $ev['description'] : 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.'; ?>
                     </div>
+                </div>
 
-                    <!-- Tab: Menu (Zomato-style Stacked Category Albums + Menu Description) -->
-                    <?php if ($hasMenuSection): ?>
-                    <div class="tab-content" id="tabMenu">
-                        <?php if (!empty($eventMenuAlbums)): ?>
-                        <div class="cg-album-grid" style="<?php echo !empty(trim((string)($ev['menu_description'] ?? ''))) ? 'margin-bottom:20px;' : ''; ?>">
-                            <?php foreach ($eventMenuAlbums as $albIdx => $alb):
-                                $cnt = (int)$alb['count'];
-                                $coverUrl = get_image_url($alb['cover_img']);
-                            ?>
-                            <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventMenuAlbums, <?php echo $albIdx; ?>, 0, 'Event Menu', 'page')">
-                                <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
-                                    <div class="cg-album-cover-wrap">
-                                        <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
-                                        <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></span>
-                                    </div>
+                <!-- Section: Event & Venue Photos (All Event Images, Cover Images, Gallery & Venue Images) -->
+                <?php if ($hasPhotosSection): ?>
+                <div class="detail-info-card" id="secPhotos" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:16px;">Event &amp; Venue Photos</h3>
+                    <div class="cg-album-grid">
+                        <?php foreach ($eventPhotoAlbums as $pIdx => $alb):
+                            $cnt = (int)$alb['count'];
+                            $coverUrl = get_image_url($alb['cover_img']);
+                        ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventPhotoAlbums, <?php echo $pIdx; ?>, 0, 'Photos', 'photo')">
+                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
                                 </div>
-                                <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
-                                <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></div>
-                            </button>
-                            <?php endforeach; ?>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php if (!empty(trim((string)($ev['menu_description'] ?? '')))): ?>
-                            <div style="padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); font-size:14px; color:var(--text-secondary); line-height:1.7;">
-                                <?php echo nl2br(htmlspecialchars($ev['menu_description'])); ?>
                             </div>
-                        <?php endif; ?>
+                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
+                        </button>
+                        <?php endforeach; ?>
                     </div>
-                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
 
-                    <!-- Tab: Dress Code (Zomato-style Stacked Albums for Men, Women, etc.) -->
-                    <?php if ($hasDressSection): ?>
-                    <div class="tab-content" id="tabDress">
-                        <h4 style="margin-bottom:14px;">Venue Dress Code Guidelines</h4>
-                        <div class="cg-album-grid">
-                            <?php foreach ($eventDressAlbums as $dIdx => $alb):
-                                $cnt = (int)$alb['count'];
-                                $coverUrl = get_image_url($alb['cover_img']);
-                            ?>
-                            <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventDressAlbums, <?php echo $dIdx; ?>, 0, 'Dress Code', 'photo')">
-                                <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
-                                    <div class="cg-album-cover-wrap">
-                                        <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
-                                        <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
-                                    </div>
+                <!-- Section: Menu (Merged Event Menu + Linked Venue Menu Albums + Official Venue Menu PDF) -->
+                <?php if ($hasMenuSection): ?>
+                <div class="detail-info-card" id="secMenu" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:16px;">Menu</h3>
+
+                    <?php if (!empty($venueMenuFile['exists']) && !empty($venueMenuFile['is_pdf'])): ?>
+                    <div class="cg-venue-menu-doc" style="<?php echo !empty($eventMenuAlbums) ? 'margin-bottom:20px;' : ''; ?>">
+                        <div class="cg-venue-menu-doc-left">
+                            <div class="cg-venue-menu-pdf-badge">
+                                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                <span>PDF</span>
+                            </div>
+                            <div style="min-width:0;">
+                                <div style="font-weight:800; font-size:15px; color:var(--text-main);">Official Venue Menu</div>
+                                <div style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px;">
+                                    <?php echo htmlspecialchars($venueMenuFile['filename']); ?>
                                 </div>
-                                <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
-                                <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
+                            </div>
+                        </div>
+                        <div class="cg-venue-menu-doc-actions">
+                            <button type="button" class="btn btn-primary btn-sm btn-pill"
+                                onclick='openEventMenuPdf(<?php echo json_encode($venueMenuFile["url"]); ?>, <?php echo json_encode(($ev["place_name"] ?? "Venue") . " - Menu"); ?>)'>
+                                Preview Menu
                             </button>
-                            <?php endforeach; ?>
+                            <a href="<?php echo htmlspecialchars($venueMenuFile['url']); ?>" download="<?php echo htmlspecialchars($venueMenuFile['filename']); ?>" class="btn btn-secondary btn-sm btn-pill">
+                                Download PDF
+                            </a>
                         </div>
                     </div>
                     <?php endif; ?>
 
-                    <!-- Tab: Floor Plan (Supports 1 or Multiple Floor Plan Photos with Multi-Page Lightbox) -->
-                    <?php if ($hasFloorSection): ?>
-                    <div class="tab-content" id="tabFloor">
-                        <h4 style="margin-bottom:14px;">Venue Layout &amp; VIP Tables</h4>
-                        <?php if (count($eventFloorPlans) === 1): ?>
-                            <img src="<?php echo htmlspecialchars(get_image_url($eventFloorPlans[0])); ?>" alt="Floor Plan"
-                                style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;"
-                                onclick="cgOpenAlbumViewer(window.__cgEventFloorAlbums, 0, 0, 'Floor Plan', 'photo')">
+                    <?php if (!empty($eventMenuAlbums)): ?>
+                    <div class="cg-album-grid" style="<?php echo !empty(trim((string)($ev['menu_description'] ?? ''))) ? 'margin-bottom:20px;' : ''; ?>">
+                        <?php foreach ($eventMenuAlbums as $albIdx => $alb):
+                            $cnt = (int)$alb['count'];
+                            $coverUrl = get_image_url($alb['cover_img']);
+                        ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventMenuAlbums, <?php echo $albIdx; ?>, 0, 'Menu', 'page')">
+                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></span>
+                                </div>
+                            </div>
+                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'page' : 'pages'); ?></div>
+                        </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty(trim((string)($ev['menu_description'] ?? '')))): ?>
+                        <div style="padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                            <?php echo nl2br(htmlspecialchars($ev['menu_description'])); ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+
+                <!-- Section: Dress Code (All Dress Code Photos & Men/Women Stacked Albums) -->
+                <?php if ($hasDressSection): ?>
+                <div class="detail-info-card" id="secDress" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:16px;">Dress Code</h3>
+                    <div class="cg-album-grid">
+                        <?php foreach ($eventDressAlbums as $dIdx => $alb):
+                            $cnt = (int)$alb['count'];
+                            $coverUrl = get_image_url($alb['cover_img']);
+                        ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventDressAlbums, <?php echo $dIdx; ?>, 0, 'Dress Code', 'photo')">
+                            <div class="cg-album-stack <?php echo $cnt > 1 ? 'has-stack' : ''; ?>">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars($coverUrl); ?>" alt="<?php echo htmlspecialchars($alb['category']); ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></span>
+                                </div>
+                            </div>
+                            <div class="cg-album-title"><?php echo htmlspecialchars($alb['category']); ?></div>
+                            <div class="cg-album-sub"><?php echo $cnt . ' ' . ($cnt === 1 ? 'photo' : 'photos'); ?></div>
+                        </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <!-- Section: Floor Plan (Supports 1 or Multiple Floor Plan Photos) -->
+                <?php if ($hasFloorSection): ?>
+                <div class="detail-info-card" id="secFloor" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:16px;">Floor Plan &amp; VIP Tables</h3>
+                    <div class="cg-album-grid">
+                        <?php foreach ($eventFloorPlans as $fpIdx => $fpImg): ?>
+                        <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventFloorAlbums, 0, <?php echo $fpIdx; ?>, 'Floor Plan', 'photo')">
+                            <div class="cg-album-stack">
+                                <div class="cg-album-cover-wrap">
+                                    <img src="<?php echo htmlspecialchars(get_image_url($fpImg)); ?>" alt="Floor Plan <?php echo $fpIdx + 1; ?>" loading="lazy">
+                                    <span class="cg-album-count-pill"><?php echo count($eventFloorPlans) > 1 ? ('Layout ' . ($fpIdx + 1) . ' / ' . count($eventFloorPlans)) : 'Floor Plan'; ?></span>
+                                </div>
+                            </div>
+                            <div class="cg-album-title"><?php echo count($eventFloorPlans) > 1 ? ('Floor Plan ' . ($fpIdx + 1)) : 'Venue Floor Plan'; ?></div>
+                            <div class="cg-album-sub">Tap to zoom</div>
+                        </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <!-- Section: Terms & Conditions -->
+                <div class="detail-info-card" id="secTerms" style="scroll-margin-top:90px;">
+                    <h3 style="font-size:19px; font-weight:800; margin-bottom:12px;">Entry Policy &amp; Terms</h3>
+                    <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                        <?php if (!empty($ev['term_and_condition'])): ?>
+                            <?php echo $ev['term_and_condition']; ?>
                         <?php else: ?>
-                            <div class="cg-album-grid">
-                                <?php foreach ($eventFloorPlans as $fpIdx => $fpImg): ?>
-                                <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventFloorAlbums, 0, <?php echo $fpIdx; ?>, 'Floor Plan', 'photo')">
-                                    <div class="cg-album-stack">
-                                        <div class="cg-album-cover-wrap">
-                                            <img src="<?php echo htmlspecialchars(get_image_url($fpImg)); ?>" alt="Floor Plan <?php echo $fpIdx + 1; ?>" loading="lazy">
-                                            <span class="cg-album-count-pill">Layout <?php echo $fpIdx + 1; ?> / <?php echo count($eventFloorPlans); ?></span>
-                                        </div>
-                                    </div>
-                                    <div class="cg-album-title">Floor Plan <?php echo $fpIdx + 1; ?></div>
-                                </button>
-                                <?php endforeach; ?>
+                            <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
+                                <li>Valid physical Govt ID proof is mandatory for age verification (21+).</li>
+                                <li>Club management reserves the right of admission.</li>
+                                <li>Stag entries are subject to venue profile screening at entry gate.</li>
+                                <li>Tickets once purchased are non-refundable.</li>
+                            </ul>
+                        <?php endif; ?>
+
+                        <?php if (!empty($ev['disclaimer'])): ?>
+                            <div style="margin-top:16px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:13px;">
+                                <strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?>
                             </div>
                         <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-
-                    <!-- Tab: Terms & Guidelines -->
-                    <div class="tab-content" id="tabTerms">
-                        <h4 style="margin-bottom:12px;">Entry Policy & Terms</h4>
-                        <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
-                            <?php if (!empty($ev['term_and_condition'])): ?>
-                                <?php echo $ev['term_and_condition']; ?>
-                            <?php else: ?>
-                                <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
-                                    <li>Valid physical Govt ID proof is mandatory for age verification (21+).</li>
-                                    <li>Club management reserves the right of admission.</li>
-                                    <li>Stag entries are subject to venue profile screening at entry gate.</li>
-                                    <li>Tickets once purchased are non-refundable.</li>
-                                </ul>
-                            <?php endif; ?>
-
-                            <?php if (!empty($ev['disclaimer'])): ?>
-                                <div style="margin-top:16px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:13px;">
-                                    <strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?>
-                                </div>
-                            <?php endif; ?>
-                        </div>
                     </div>
                 </div>
 
@@ -696,11 +750,64 @@ if (!empty($ev['similer_event'])) {
     </div>
 </div>
 
+<!-- PDF Menu Preview Modal (when linked venue has a PDF menu) -->
+<div class="modal-backdrop" id="eventMenuPdfModal">
+    <div class="modal-box" style="max-width:860px; width:94vw;">
+        <div class="modal-header">
+            <div class="modal-title" id="eventMenuPdfTitle">Venue Menu</div>
+            <button type="button" class="modal-close-btn" onclick="closeModal('eventMenuPdfModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" style="padding:14px;">
+            <iframe id="eventMenuPdfFrame" src="" title="Venue Menu PDF" style="width:100%; height:70vh; border:1px solid var(--border); border-radius:var(--radius-sm); background:#fff;"></iframe>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px; flex-wrap:wrap;">
+                <a id="eventMenuPdfNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm btn-pill">Open in New Tab</a>
+                <a id="eventMenuPdfDownload" href="#" download class="btn btn-primary btn-sm btn-pill">Download PDF</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php require_once 'includes/album_viewer_modal.php'; ?>
 <script>
+window.__cgAllGalleryAlbums = <?php echo json_encode($allGalleryViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+window.__cgEventPhotoAlbums = <?php echo json_encode($eventPhotoAlbumsViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventMenuAlbums = <?php echo json_encode($eventMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventDressAlbums = <?php echo json_encode($eventDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventFloorAlbums = <?php echo json_encode($eventFloorViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+
+function selectHeroThumb(src, idx) {
+    const main = document.getElementById('mainDetailImg');
+    if (main && src) {
+        main.src = src;
+        main.setAttribute('data-idx', String(idx || 0));
+    }
+}
+
+function openHeroGalleryViewer() {
+    const main = document.getElementById('mainDetailImg');
+    const idx = main ? parseInt(main.getAttribute('data-idx') || '0', 10) : 0;
+    if (window.__cgAllGalleryAlbums && window.__cgAllGalleryAlbums.length && typeof cgOpenAlbumViewer === 'function') {
+        cgOpenAlbumViewer(window.__cgAllGalleryAlbums, 0, isNaN(idx) ? 0 : idx, 'Photos', 'photo');
+    } else if (main && main.src) {
+        openLightbox(main.src);
+    }
+}
+
+function openEventMenuPdf(url, title) {
+    if (!url) return;
+    const titleEl = document.getElementById('eventMenuPdfTitle');
+    const frameEl = document.getElementById('eventMenuPdfFrame');
+    const tabEl = document.getElementById('eventMenuPdfNewTab');
+    const dlEl = document.getElementById('eventMenuPdfDownload');
+    if (titleEl) titleEl.innerText = title || 'Venue Menu';
+    if (frameEl) frameEl.src = url;
+    if (tabEl) tabEl.href = url;
+    if (dlEl) dlEl.href = url;
+    openModal('eventMenuPdfModal');
+}
+
 function openLightbox(src) {
     const img = document.getElementById('lightboxImg');
     if (img && src) {

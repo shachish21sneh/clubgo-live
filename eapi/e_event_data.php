@@ -104,20 +104,20 @@ $v = [[
     'total_member_list'   => $totalMembers
 ]];
 
-// 7. Gallery
-$g = [];
-$gal = $event->query("SELECT img FROM tbl_gallery WHERE eid=$eid AND status=1");
-if ($gal) while ($row = $gal->fetch_assoc()) $g[] = $row['img'];
+// 7. Complete Merged Media (Event Images/Covers/Gallery + Linked Venue Images + Merged Event/Venue Menu + Dress Code + Floor Plans)
+$completeMedia = cg_fetch_event_complete_media($event, $ev);
+$g = $completeMedia['all_gallery'];
+$venueGalleryApi = $completeMedia['venue_images'];
+$galleryAlbumsApi = $completeMedia['gallery_albums'];
 
 // 8. Sponsors
 $s = [];
 $spon = $event->query("SELECT id AS sponsore_id, img AS sponsore_img, title AS sponsore_title FROM tbl_sponsore WHERE eid=$eid AND status=1");
 if ($spon) while ($row = $spon->fetch_assoc()) $s[] = $row;
 
-// 9. Menu (Flat backward-compatible list + Grouped Category Albums) & Dress Code Albums
-$eventMenuData = cg_fetch_event_menu_albums($event, $eid, true);
+// 9. Merged Menu (Event Menu + Linked Venue Menu + Official Venue Menu File) & Dress Code & Floor Plans
 $me = [];
-foreach ($eventMenuData['flat'] as $row2) {
+foreach ($completeMedia['menu_flat'] as $row2) {
     $me[] = [
         'menu_id'    => $row2['menu_id'],
         'menu_img'   => $row2['menu_img'],
@@ -131,16 +131,15 @@ $menuAlbumsApi = array_map(function ($alb) {
         'cover_img' => $alb['cover_img'],
         'images'    => $alb['images'],
     ];
-}, $eventMenuData['albums']);
+}, $completeMedia['menu_albums']);
 
-$eventDressData = cg_fetch_event_dress_albums($event, $eid, (string)($ev['dress_img'] ?? ''), true);
 $dressFlatApi = array_map(function ($d) {
     return [
         'dress_id'    => $d['dress_id'],
         'dress_img'   => $d['dress_img'],
         'dress_title' => $d['dress_title'],
     ];
-}, $eventDressData['flat']);
+}, $completeMedia['dress_flat']);
 $dressAlbumsApi = array_map(function ($alb) {
     return [
         'category'  => $alb['category'],
@@ -148,18 +147,22 @@ $dressAlbumsApi = array_map(function ($alb) {
         'cover_img' => $alb['cover_img'],
         'images'    => $alb['images'],
     ];
-}, $eventDressData['albums']);
+}, $completeMedia['dress_albums']);
 
 if (empty($v[0]['dress_img']) && !empty($dressFlatApi[0]['dress_img'])) {
     $v[0]['dress_img'] = $dressFlatApi[0]['dress_img'];
 }
 $v[0]['dress_code_albums'] = $dressAlbumsApi;
 
-$eventFloorPlansApi = cg_fetch_event_floor_plans($event, $eid, (string)($ev['floor_img'] ?? ''), true)['images'];
+$eventFloorPlansApi = $completeMedia['floor_images'];
 if (empty($v[0]['floor_img']) && !empty($eventFloorPlansApi[0])) {
     $v[0]['floor_img'] = $eventFloorPlansApi[0];
 }
 $v[0]['floor_imgs'] = $eventFloorPlansApi;
+$v[0]['venue_image'] = $venueGalleryApi[0] ?? '';
+$v[0]['venue_images'] = $venueGalleryApi;
+$v[0]['venue_menu_file_url'] = $completeMedia['venue_menu_file']['absolute_url'] ?? '';
+$v[0]['venue_menu_file_type'] = $completeMedia['venue_menu_file']['file_type'] ?? '';
 
 // 10. Similar Events (Current & Future only)
 $se = [];
@@ -193,16 +196,18 @@ if (!empty($ev['similer_event'])) {
 }
 
 echo json_encode([
-    "ResponseCode"          => "200",
-    "Result"                => "true",
-    "ResponseMsg"           => "Event Data Get Successfully!",
-    "EventData"             => $v,
-    "Event_gallery"         => $g,
-    "Event_menu"            => $me,
-    "Event_menu_albums"     => $menuAlbumsApi,
-    "Event_dress_code"      => $dressFlatApi,
+    "ResponseCode"            => "200",
+    "Result"                  => "true",
+    "ResponseMsg"             => "Event Data Get Successfully!",
+    "EventData"               => $v,
+    "Event_gallery"           => $g,
+    "Event_venue_gallery"     => $venueGalleryApi,
+    "Event_gallery_albums"    => $galleryAlbumsApi,
+    "Event_menu"              => $me,
+    "Event_menu_albums"       => $menuAlbumsApi,
+    "Event_dress_code"        => $dressFlatApi,
     "Event_dress_code_albums" => $dressAlbumsApi,
-    "Event_floor_plans"     => $eventFloorPlansApi,
-    "Event_sponsore"        => $s,
-    "Event_similer"         => $se
+    "Event_floor_plans"       => $eventFloorPlansApi,
+    "Event_sponsore"          => $s,
+    "Event_similer"           => $se
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
