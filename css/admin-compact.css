@@ -162,15 +162,53 @@ body {
   color: #4f46e5 !important;
 }
 
-.deznav .metismenu > li > a.has-arrow::after {
-  right: 12px !important;
-  width: 0.42rem !important;
-  height: 0.42rem !important;
-  border-color: #94a3b8 !important;
+/* Preserve FontAwesome Solid weight 900 on active items (overrides base theme font-weight: 100 tofu bug) */
+.deznav .metismenu > li > a > i.fas,
+.deznav .metismenu > li > a > i.fa-solid,
+.deznav .metismenu > li.mm-active > a > i.fas,
+.deznav .metismenu > li.mm-active > a > i.fa-solid,
+.deznav .metismenu ul a > i.fas,
+.deznav .metismenu ul a > i.fa-solid,
+.deznav .metismenu ul li.mm-active > a > i.fas,
+.deznav .metismenu ul li.mm-active > a > i.fa-solid {
+  font-weight: 900 !important;
 }
 
-.deznav .metismenu > li.mm-active > a.has-arrow::after {
-  border-color: #4f46e5 !important;
+/* Sleek thin chevron dropdown arrows (replaces solid rotated diamond squares) */
+.deznav .metismenu > li > a.has-arrow::after,
+.deznav .metismenu ul a.has-arrow::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  right: 12px !important;
+  width: 6px !important;
+  height: 6px !important;
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 0 1.75px 1.75px 0 !important;
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right-color: #94a3b8 !important;
+  border-bottom-color: #94a3b8 !important;
+  transform: translateY(-50%) rotate(-45deg) !important;
+  transform-origin: center !important;
+  transition: transform 0.2s ease, border-color 0.15s ease !important;
+  pointer-events: none;
+}
+
+.deznav .metismenu > li > a.has-arrow:hover::after,
+.deznav .metismenu ul a.has-arrow:hover::after {
+  border-right-color: #475569 !important;
+  border-bottom-color: #475569 !important;
+}
+
+.deznav .metismenu > li.mm-active > a.has-arrow::after,
+.deznav .metismenu > li > a.has-arrow[aria-expanded="true"]::after,
+.deznav .metismenu ul li.mm-active > a.has-arrow::after,
+.deznav .metismenu ul a.has-arrow[aria-expanded="true"]::after {
+  border-right-color: #4f46e5 !important;
+  border-bottom-color: #4f46e5 !important;
+  transform: translateY(-65%) rotate(45deg) !important;
 }
 
 /* Submenu container & items with crisp icons */
@@ -232,9 +270,13 @@ body {
 
 .deznav .metismenu ul a.has-arrow::after {
   right: 10px !important;
-  width: 0.36rem !important;
-  height: 0.36rem !important;
-  border-color: #94a3b8 !important;
+  width: 5px !important;
+  height: 5px !important;
+  border-width: 0 1.5px 1.5px 0 !important;
+}
+
+.menu-toggle .deznav .metismenu > li > a.has-arrow::after {
+  display: none !important;
 }
 
 /* Keep mini/collapsed sidebar clean */
