@@ -2,7 +2,7 @@
 /**
  * Shared ClubGo Couple & Male Stag Ratio Validation Engine.
  *
- * Admin configures per ticket tier (mandatory for both Single & Couple entry types):
+ * Admin configures per Couple ticket tier (not required/shown for Single entry type):
  *   - `couple_ratio`: backward-compatible "C:Max" string (e.g. "1:3", "1:5", "1:0")
  *   - `min_stag_qty`: configurable minimum male stag quantity per ratio unit (INT >= 0)
  *   - `max_stag_qty`: configurable maximum male stag quantity per ratio unit (INT >= min_stag_qty)
@@ -72,6 +72,17 @@ if (!function_exists('cg_parse_couple_ratio')) {
      */
     function cg_parse_couple_ratio($ratioSource, $minStagRaw = null, $maxStagRaw = null) {
         if (is_array($ratioSource)) {
+            if (isset($ratioSource['entry_type']) && strtolower(trim((string)$ratioSource['entry_type'])) === 'single') {
+                return [
+                    'enabled'       => false,
+                    'raw'           => '',
+                    'display_ratio' => '',
+                    'couple_ratio'  => 0,
+                    'min_stag_qty'  => 0,
+                    'max_stag_qty'  => 0,
+                    'male_ratio'    => 0,
+                ];
+            }
             $rawStr = trim((string)($ratioSource['couple_ratio'] ?? ''));
             if ($minStagRaw === null && array_key_exists('min_stag_qty', $ratioSource) && $ratioSource['min_stag_qty'] !== '' && $ratioSource['min_stag_qty'] !== null) {
                 $minStagRaw = $ratioSource['min_stag_qty'];
@@ -142,8 +153,8 @@ if (!function_exists('cg_parse_couple_ratio')) {
 
 if (!function_exists('cg_validate_admin_ratio_config')) {
     /**
-     * Mandatory admin validation for ticket couple/stag ratio configuration
-     * (enforced for BOTH Single and Couple ticket pricing).
+     * Mandatory admin validation for Couple ticket ratio configuration
+     * (applies to Couple entry type; Single entry type skips ratio validation).
      *
      * Supports structured inputs (`ratio_couples`, `min_stag_qty`, `max_stag_qty`)
      * as well as legacy `couple_ratio` strings ("1:3" or "1:2-3").

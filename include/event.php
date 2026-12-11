@@ -1289,17 +1289,24 @@ if (isset($_POST['type'])) {
 
 		}
 
-		// Validate discount prices and MANDATORY couple/stag ratio (for both Single & Couple pricing)
+		// Validate discount prices and couple/stag ratio (mandatory only for Couple entry type)
 		$discountErr = null;
+		$ratioErr = null;
+		$ratioValidation = [
+			'valid'        => true,
+			'couple_ratio' => '',
+			'min_stag_qty' => 0,
+			'max_stag_qty' => 0,
+		];
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
 		} else {
 			$discountErr = cg_validate_discount_pair($t_price_c, $discount_price_c, 'Discount Price for Couple')
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
+			$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
+			$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
 		}
-		$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
-		$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
 		$eidMissing = empty($_POST['eid']);
 
 		if ($eidMissing) {
@@ -1476,17 +1483,24 @@ if (isset($_POST['type'])) {
 			$ticket_description_m = '';
 		}
 
-		// Validate discount prices and MANDATORY couple/stag ratio (for both Single & Couple pricing)
+		// Validate discount prices and couple/stag ratio (mandatory only for Couple entry type)
 		$discountErr = null;
+		$ratioErr = null;
+		$ratioValidation = [
+			'valid'        => true,
+			'couple_ratio' => '',
+			'min_stag_qty' => 0,
+			'max_stag_qty' => 0,
+		];
 		if ($entrytype == "single") {
 			$discountErr = cg_validate_discount_pair($price, $discount_price, 'Discount Price');
 		} else {
 			$discountErr = cg_validate_discount_pair($t_price_c, $discount_price_c, 'Discount Price for Couple')
 				?? cg_validate_discount_pair($t_price_f, $discount_price_f, 'Discount Price for Female')
 				?? cg_validate_discount_pair($t_price_m, $discount_price_m, 'Discount Price for Male');
+			$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
+			$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
 		}
-		$ratioValidation = cg_validate_admin_ratio_config($ratio_couples_raw, $min_stag_raw, $max_stag_raw, $_POST['couple_ratio'] ?? '');
-		$ratioErr = $ratioValidation['valid'] ? null : ($ratioValidation['message'] ?? 'Invalid Couple Ratio.');
 
 		if ($discountErr !== null || $ratioErr !== null) {
 			$returnArr = array(

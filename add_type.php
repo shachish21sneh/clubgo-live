@@ -19,6 +19,8 @@ cg_ensure_ratio_columns($event);
                 <?php
                 if (isset($_GET['id'])) {
                     $data = $event->query("select * from  tbl_type_price where id=" . (int)$_GET['id'] . "")->fetch_assoc();
+                    $editEntryType = strtolower(trim((string)($data['entry_type'] ?? 'single')));
+                    $isEditCouple = ($editEntryType === 'couple');
                     $editRatio = cg_parse_couple_ratio($data ?: []);
                     ?>
                     <div class="card">
@@ -274,10 +276,10 @@ cg_ensure_ratio_columns($event);
                                     </div>
                                 </div>
 
-                                <div class="border rounded p-3 mb-3 bg-light cg-ratio-config-box">
+                                <div class="border rounded p-3 mb-3 bg-light cg-ratio-config-box"<?php echo $isEditCouple ? '' : ' style="display: none;"'; ?>>
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                                         <h6 class="mb-0 fw-bold">Couple &amp; Male Stag Ratio Policy <span class="text-danger">*</span></h6>
-                                        <span class="badge bg-primary">Mandatory for Single &amp; Couple Tickets</span>
+                                        <span class="badge bg-primary">Mandatory for Couple Tickets</span>
                                     </div>
                                     <div class="row">
                                         <div class="col-md-4">
@@ -286,7 +288,7 @@ cg_ensure_ratio_columns($event);
                                                 <input type="number" min="1" step="1" class="form-control cg-ratio-input"
                                                     name="ratio_couples"
                                                     value="<?php echo $editRatio['enabled'] ? (int)$editRatio['couple_ratio'] : ''; ?>"
-                                                    placeholder="e.g. 1" required>
+                                                    placeholder="e.g. 1"<?php echo $isEditCouple ? ' required' : ''; ?>>
                                                 <small class="text-muted">Minimum couples needed (e.g., 1)</small>
                                             </div>
                                         </div>
@@ -296,7 +298,7 @@ cg_ensure_ratio_columns($event);
                                                 <input type="number" min="0" step="1" class="form-control cg-ratio-input"
                                                     name="min_stag_qty"
                                                     value="<?php echo $editRatio['enabled'] ? (int)$editRatio['min_stag_qty'] : ''; ?>"
-                                                    placeholder="e.g. 0 or 2" required>
+                                                    placeholder="e.g. 0 or 2"<?php echo $isEditCouple ? ' required' : ''; ?>>
                                                 <small class="text-muted">Min stags when stags included (0 = no min)</small>
                                             </div>
                                         </div>
@@ -306,7 +308,7 @@ cg_ensure_ratio_columns($event);
                                                 <input type="number" min="0" step="1" class="form-control cg-ratio-input"
                                                     name="max_stag_qty"
                                                     value="<?php echo $editRatio['enabled'] ? (int)$editRatio['max_stag_qty'] : ''; ?>"
-                                                    placeholder="e.g. 3" required>
+                                                    placeholder="e.g. 3"<?php echo $isEditCouple ? ' required' : ''; ?>>
                                                 <small class="text-muted">Max stags allowed (0 = stags disallowed)</small>
                                             </div>
                                         </div>
@@ -588,17 +590,17 @@ cg_ensure_ratio_columns($event);
                                     </div>
                                 </div>
 
-                                <div class="border rounded p-3 mb-3 bg-light cg-ratio-config-box">
+                                <div class="border rounded p-3 mb-3 bg-light cg-ratio-config-box" style="display: none;">
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                                         <h6 class="mb-0 fw-bold">Couple &amp; Male Stag Ratio Policy <span class="text-danger">*</span></h6>
-                                        <span class="badge bg-primary">Mandatory for Single &amp; Couple Tickets</span>
+                                        <span class="badge bg-primary">Mandatory for Couple Tickets</span>
                                     </div>
                                     <div class="row">
                                         <div class="col-md-4">
                                             <div class="form-group mb-2">
                                                 <label>Required Couples <span class="text-danger">*</span></label>
                                                 <input type="number" min="1" step="1" class="form-control cg-ratio-input"
-                                                    name="ratio_couples" placeholder="e.g. 1" required>
+                                                    name="ratio_couples" placeholder="e.g. 1">
                                                 <small class="text-muted">Minimum couples needed (e.g., 1)</small>
                                             </div>
                                         </div>
@@ -606,7 +608,7 @@ cg_ensure_ratio_columns($event);
                                             <div class="form-group mb-2">
                                                 <label>Min Male Stags / Couple <span class="text-danger">*</span></label>
                                                 <input type="number" min="0" step="1" class="form-control cg-ratio-input"
-                                                    name="min_stag_qty" placeholder="e.g. 0 or 2" required>
+                                                    name="min_stag_qty" placeholder="e.g. 0 or 2">
                                                 <small class="text-muted">Min stags when stags included (0 = no min)</small>
                                             </div>
                                         </div>
@@ -614,7 +616,7 @@ cg_ensure_ratio_columns($event);
                                             <div class="form-group mb-2">
                                                 <label>Max Male Stags / Couple <span class="text-danger">*</span></label>
                                                 <input type="number" min="0" step="1" class="form-control cg-ratio-input"
-                                                    name="max_stag_qty" placeholder="e.g. 3" required>
+                                                    name="max_stag_qty" placeholder="e.g. 3">
                                                 <small class="text-muted">Max stags allowed (0 = stags disallowed)</small>
                                             </div>
                                         </div>
@@ -707,6 +709,10 @@ cg_ensure_ratio_columns($event);
             if ($disc.length) updateDiscountHint($disc);
         });
 
+        function isCoupleEntry($form) {
+            return (($form.find("select[name='entrytype']").val() || "single").toLowerCase() === "couple");
+        }
+
         function validateRatioBox($form, markEmptyInvalid) {
             var $cIn = $form.find("input[name='ratio_couples']");
             var $minIn = $form.find("input[name='min_stag_qty']");
@@ -714,6 +720,16 @@ cg_ensure_ratio_columns($event);
             var $hid = $form.find(".cg-couple-ratio-hidden");
             var $preview = $form.find(".cg-ratio-preview");
             if (!$cIn.length) return { valid: true };
+
+            if (!isCoupleEntry($form)) {
+                $cIn.removeClass("is-invalid is-valid");
+                $minIn.removeClass("is-invalid is-valid");
+                $maxIn.removeClass("is-invalid is-valid");
+                $hid.val("");
+                $preview.removeClass("text-danger text-success").addClass("text-muted")
+                    .text("Configure required couples and allowed min/max male stag quantities.");
+                return { valid: true };
+            }
 
             var cStr = ($cIn.val() || "").trim();
             var minStr = ($minIn.val() || "").trim();
@@ -726,8 +742,8 @@ cg_ensure_ratio_columns($event);
             if (!markEmptyInvalid && cStr === "" && minStr === "" && maxStr === "") {
                 $hid.val("");
                 $preview.removeClass("text-danger text-success").addClass("text-muted")
-                    .text("Required for both Single and Couple ticket pricing: enter Couples, Min Male Stags, and Max Male Stags.");
-                return { valid: false, message: "Couple Ratio configuration is mandatory. Please fill in Required Couples, Min Male Stags, and Max Male Stags." };
+                    .text("Required for Couple ticket pricing: enter Couples, Min Male Stags, and Max Male Stags.");
+                return { valid: false, message: "Couple Ratio configuration is mandatory for Couple tickets. Please fill in Required Couples, Min Male Stags, and Max Male Stags." };
             }
 
             var intRe = /^\d+$/;
@@ -801,15 +817,17 @@ cg_ensure_ratio_columns($event);
                 return false;
             }
 
-            var ratioRes = validateRatioBox($form, true);
-            if (!ratioRes.valid) {
-                if (ratioRes.field && ratioRes.field.length) {
-                    ratioRes.field.focus();
+            if (isCoupleEntry($form)) {
+                var ratioRes = validateRatioBox($form, true);
+                if (!ratioRes.valid) {
+                    if (ratioRes.field && ratioRes.field.length) {
+                        ratioRes.field.focus();
+                    }
+                    if (window.notifyAdmin) {
+                        window.notifyAdmin("error", "Invalid Couple Ratio", ratioRes.message);
+                    }
+                    return false;
                 }
-                if (window.notifyAdmin) {
-                    window.notifyAdmin("error", "Invalid Couple Ratio", ratioRes.message);
-                }
-                return false;
             }
 
             var discountValid = true;
@@ -829,19 +847,26 @@ cg_ensure_ratio_columns($event);
             return true;
         };
 
-        // Listen for changes in the select dropdown (ratio remains mandatory for both single & couple)
-        $("select[name='entrytype']").change(function () {
-            var selectedValue = $(this).val();
+        // Listen for changes in the Entry Type dropdown: show & require ratio only for Couple entry type
+        $("select[name='entrytype']").on("change", function () {
+            var $form = $(this).closest("form");
+            var selectedValue = ($(this).val() || "single").toLowerCase();
+            var $ratioBox = $form.find(".cg-ratio-config-box");
+            var $ratioInputs = $ratioBox.find(".cg-ratio-input");
             if (selectedValue === "couple") {
                 $("#ticketDetailsSingle").hide();
                 $("#ticketDetailsCouple").show();
                 $("#ticketDetailsSingle input[name='price']").prop("required", false);
+                $ratioBox.show();
+                $ratioInputs.prop("required", true);
             } else {
                 $("#ticketDetailsSingle").show();
                 $("#ticketDetailsCouple").hide();
                 $("#ticketDetailsSingle input[name='price']").prop("required", true);
+                $ratioBox.hide();
+                $ratioInputs.prop("required", false).removeClass("is-invalid is-valid");
             }
-            validateRatioBox($(this).closest("form"), false);
+            validateRatioBox($form, false);
         }).trigger("change"); // Trigger change to apply default behavior
     });
 </script>
