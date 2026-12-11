@@ -77,21 +77,15 @@ if (isset($event) && $event instanceof mysqli) {
                     </ul>
                 </div>
 
-                <!-- Legal & Admin (Clean SEO Page Slug Links) -->
+                <!-- Legal (Clean SEO Page Slug Links) -->
                 <div>
-                    <h4 class="footer-heading">Legal &amp; Admin</h4>
+                    <h4 class="footer-heading">Legal</h4>
                     <ul class="footer-links">
                         <?php foreach ($footerPages as $fp):
                             $fpTitle = trim((string)$fp['title']);
                         ?>
                             <li><a href="<?php echo htmlspecialchars(cg_page_url($fp)); ?>" class="footer-link"><?php echo htmlspecialchars($fpTitle); ?></a></li>
                         <?php endforeach; ?>
-                        <li style="margin-top:10px;">
-                            <a href="admin.php" class="footer-link" style="color:var(--accent); font-weight:600; display:inline-flex; align-items:center; gap:6px;">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                Admin Portal
-                            </a>
-                        </li>
                     </ul>
                 </div>
             </div>
