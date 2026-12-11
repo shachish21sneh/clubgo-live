@@ -455,7 +455,7 @@ if (!function_exists('cg_delete_album_image_file')) {
     /**
      * Safely unlink an album photo strictly inside permitted image directories.
      */
-    function cg_delete_album_image_file($relPath, array $allowedDirs = ['images/menu/', 'images/dress/', 'images/venue_menu/']) {
+    function cg_delete_album_image_file($relPath, array $allowedDirs = ['images/menu/', 'images/dress/', 'images/venue_menu/', 'images/event/', 'images/cover/', 'images/gallery/', 'images/floor/']) {
         $clean = ltrim(str_replace('\\', '/', trim((string)$relPath)), '/');
         if ($clean === '') {
             return false;
@@ -886,5 +886,95 @@ if (!function_exists('cg_process_categorized_album_uploads')) {
             'uploaded'   => $uploadedCount,
             'first_path' => $uploadedPaths[0] ?? '',
         ];
+    }
+}
+
+if (!function_exists('cg_ensure_event_floor_plan_table')) {
+    /**
+     * Idempotently create `tbl_event_floor_plan` for storing multiple floor plan photos per event.
+     */
+    function cg_ensure_event_floor_plan_table($conn) {
+        static $checked = false;
+        if ($checked || !$conn || !($conn instanceof mysqli)) {
+            return;
+        }
+        $checked = true;
+        try {
+            @$conn->query("CREATE TABLE IF NOT EXISTS `tbl_event_floor_plan` (
+                `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                `eid` INT(11) NOT NULL,
+                `img` VARCHAR(500) NOT NULL,
+                `sort_order` INT(11) NOT NULL DEFAULT 0,
+                `status` TINYINT(1) NOT NULL DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_eid_status` (`eid`, `status`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } catch (Throwable $e) {
+            error_log('cg_ensure_event_floor_plan_table warning: ' . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('cg_fetch_event_floor_plans')) {
+    /**
+     * Fetch all floor plan photos for an event, including legacy `tbl_event.floor_img` without duplicates.
+     */
+    function cg_fetch_event_floor_plans($conn, $eid, $legacyFloorImg = '', $activeOnly = true) {
+        $eid = (int)$eid;
+        $items = [];
+        $images = [];
+        $seen = [];
+
+        if ($conn && ($conn instanceof mysqli)) {
+            cg_ensure_event_floor_plan_table($conn);
+            if ($eid > 0) {
+                $statusSql = $activeOnly ? "AND status = 1" : "";
+                $res = @$conn->query("SELECT id, img FROM tbl_event_floor_plan WHERE eid = $eid $statusSql ORDER BY sort_order ASC, id ASC");
+                if ($res) {
+                    while ($r = $res->fetch_assoc()) {
+                        $p = trim((string)($r['img'] ?? ''));
+                        if ($p !== '' && !isset($seen[$p])) {
+                            $seen[$p] = true;
+                            $items[] = ['id' => (int)$r['id'], 'img' => $p];
+                            $images[] = $p;
+                        }
+                    }
+                }
+            }
+        }
+
+        $legacy = trim((string)$legacyFloorImg);
+        if ($legacy !== '' && !isset($seen[$legacy])) {
+            array_unshift($items, ['id' => 0, 'img' => $legacy]);
+            array_unshift($images, $legacy);
+        }
+
+        return ['items' => $items, 'images' => $images];
+    }
+}
+
+if (!function_exists('cg_fetch_event_extra_media')) {
+    /**
+     * Fetch existing extra gallery (`tbl_gallery`) or cover (`tbl_cover`) items for an event.
+     */
+    function cg_fetch_event_extra_media($conn, $eid, $table) {
+        $eid = (int)$eid;
+        $items = [];
+        if ($eid <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return $items;
+        }
+        if (!in_array($table, ['tbl_gallery', 'tbl_cover'], true)) {
+            return $items;
+        }
+        $res = @$conn->query("SELECT id, img FROM `$table` WHERE eid = $eid ORDER BY id ASC");
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $p = trim((string)($r['img'] ?? ''));
+                if ($p !== '') {
+                    $items[] = ['id' => (int)$r['id'], 'img' => $p];
+                }
+            }
+        }
+        return $items;
     }
 }

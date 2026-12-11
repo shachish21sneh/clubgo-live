@@ -155,6 +155,12 @@ if (empty($v[0]['dress_img']) && !empty($dressFlatApi[0]['dress_img'])) {
 }
 $v[0]['dress_code_albums'] = $dressAlbumsApi;
 
+$eventFloorPlansApi = cg_fetch_event_floor_plans($event, $eid, (string)($ev['floor_img'] ?? ''), true)['images'];
+if (empty($v[0]['floor_img']) && !empty($eventFloorPlansApi[0])) {
+    $v[0]['floor_img'] = $eventFloorPlansApi[0];
+}
+$v[0]['floor_imgs'] = $eventFloorPlansApi;
+
 // 10. Similar Events (Current & Future only)
 $se = [];
 $today = date("Y-m-d");
@@ -196,6 +202,7 @@ echo json_encode([
     "Event_menu_albums"     => $menuAlbumsApi,
     "Event_dress_code"      => $dressFlatApi,
     "Event_dress_code_albums" => $dressAlbumsApi,
+    "Event_floor_plans"     => $eventFloorPlansApi,
     "Event_sponsore"        => $s,
     "Event_similer"         => $se
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -140,11 +140,13 @@ if ($galQuery) {
     }
 }
 
-// Fetch Event Menu Albums (Food, Bar, Drinks, etc.) & Dress Code Albums (Men, Women, etc.)
+// Fetch Event Menu Albums (Food, Bar, Drinks, etc.), Dress Code Albums (Men, Women, etc.), and Floor Plans
 $eventMenuAlbums = cg_fetch_event_menu_albums($event, $eid, true)['albums'];
 $eventDressAlbums = cg_fetch_event_dress_albums($event, $eid, (string)($ev['dress_img'] ?? ''), true)['albums'];
+$eventFloorPlans = cg_fetch_event_floor_plans($event, $eid, (string)($ev['floor_img'] ?? ''), true)['images'];
 $hasMenuSection = (!empty($eventMenuAlbums) || !empty(trim((string)($ev['menu_description'] ?? ''))));
 $hasDressSection = !empty($eventDressAlbums);
+$hasFloorSection = !empty($eventFloorPlans);
 
 $eventMenuViewerPayload = array_map(function ($alb) {
     return [
@@ -159,6 +161,11 @@ $eventDressViewerPayload = array_map(function ($alb) {
         'images'   => array_map(function ($img) { return get_image_url($img); }, $alb['images']),
     ];
 }, $eventDressAlbums);
+
+$eventFloorViewerPayload = !empty($eventFloorPlans) ? [[
+    'category' => 'Floor Plan',
+    'images'   => array_map(function ($img) { return get_image_url($img); }, $eventFloorPlans),
+]] : [];
 
 // Parse Custom Headlines (mirrors HeadlineFAQStyle.dart)
 $customHeadlines = [];
@@ -365,7 +372,7 @@ if (!empty($ev['similer_event'])) {
                         <?php if ($hasDressSection): ?>
                         <button type="button" class="tab-btn" data-tab="tabDress">Dress Code</button>
                         <?php endif; ?>
-                        <?php if (!empty($ev['floor_img'])): ?>
+                        <?php if ($hasFloorSection): ?>
                         <button type="button" class="tab-btn" data-tab="tabFloor">Floor Plan</button>
                         <?php endif; ?>
                         <button type="button" class="tab-btn" data-tab="tabTerms">Terms & Conditions</button>
@@ -433,11 +440,29 @@ if (!empty($ev['similer_event'])) {
                     </div>
                     <?php endif; ?>
 
-                    <!-- Tab: Floor Plan -->
-                    <?php if (!empty($ev['floor_img'])): ?>
+                    <!-- Tab: Floor Plan (Supports 1 or Multiple Floor Plan Photos with Multi-Page Lightbox) -->
+                    <?php if ($hasFloorSection): ?>
                     <div class="tab-content" id="tabFloor">
-                        <h4 style="margin-bottom:12px;">Venue Layout & VIP Tables</h4>
-                        <img src="<?php echo htmlspecialchars(get_image_url($ev['floor_img'])); ?>" alt="Floor Plan" style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;" onclick="openLightbox(this.src)">
+                        <h4 style="margin-bottom:14px;">Venue Layout &amp; VIP Tables</h4>
+                        <?php if (count($eventFloorPlans) === 1): ?>
+                            <img src="<?php echo htmlspecialchars(get_image_url($eventFloorPlans[0])); ?>" alt="Floor Plan"
+                                style="max-width:100%; border-radius:var(--radius-md); cursor:pointer;"
+                                onclick="cgOpenAlbumViewer(window.__cgEventFloorAlbums, 0, 0, 'Floor Plan', 'photo')">
+                        <?php else: ?>
+                            <div class="cg-album-grid">
+                                <?php foreach ($eventFloorPlans as $fpIdx => $fpImg): ?>
+                                <button type="button" class="cg-album-card" onclick="cgOpenAlbumViewer(window.__cgEventFloorAlbums, 0, <?php echo $fpIdx; ?>, 'Floor Plan', 'photo')">
+                                    <div class="cg-album-stack">
+                                        <div class="cg-album-cover-wrap">
+                                            <img src="<?php echo htmlspecialchars(get_image_url($fpImg)); ?>" alt="Floor Plan <?php echo $fpIdx + 1; ?>" loading="lazy">
+                                            <span class="cg-album-count-pill">Layout <?php echo $fpIdx + 1; ?> / <?php echo count($eventFloorPlans); ?></span>
+                                        </div>
+                                    </div>
+                                    <div class="cg-album-title">Floor Plan <?php echo $fpIdx + 1; ?></div>
+                                </button>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                     <?php endif; ?>
 
@@ -675,6 +700,7 @@ if (!empty($ev['similer_event'])) {
 <script>
 window.__cgEventMenuAlbums = <?php echo json_encode($eventMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventDressAlbums = <?php echo json_encode($eventDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+window.__cgEventFloorAlbums = <?php echo json_encode($eventFloorViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 function openLightbox(src) {
     const img = document.getElementById('lightboxImg');
     if (img && src) {

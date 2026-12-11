@@ -346,6 +346,7 @@ if (isset($_POST['type'])) {
 			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");
 		} else {
 			cg_ensure_dress_code_tables($event);
+			cg_ensure_event_floor_plan_table($event);
 			$entityType = trim((string)($_POST['entity_type'] ?? ''));
 			$itemId     = (int)($_POST['item_id'] ?? 0);
 			$entityId   = (int)($_POST['entity_id'] ?? 0);
@@ -363,6 +364,41 @@ if (isset($_POST['type'])) {
 				if ($r) {
 					$oldImg = (string)($r['img'] ?? '');
 					$deleted = (bool)$event->query("DELETE FROM tbl_menu WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'event_gallery' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_gallery WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_gallery WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'event_cover' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_cover WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_cover WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'event_floor') {
+				if ($itemId > 0) {
+					$r = $event->query("SELECT eid, img FROM tbl_event_floor_plan WHERE id=$itemId LIMIT 1")->fetch_assoc();
+					if ($r) {
+						$oldImg = (string)($r['img'] ?? '');
+						$evIdForSync = (int)($r['eid'] ?? $entityId);
+						$deleted = (bool)$event->query("DELETE FROM tbl_event_floor_plan WHERE id=$itemId");
+						if ($deleted && $evIdForSync > 0) {
+							$evRow = $event->query("SELECT floor_img FROM tbl_event WHERE id=$evIdForSync LIMIT 1")->fetch_assoc();
+							if ($evRow && trim((string)($evRow['floor_img'] ?? '')) === trim($oldImg)) {
+								$nextRow = $event->query("SELECT img FROM tbl_event_floor_plan WHERE eid=$evIdForSync AND status=1 ORDER BY sort_order ASC, id ASC LIMIT 1")->fetch_assoc();
+								$nextImg = $event->real_escape_string((string)($nextRow['img'] ?? ''));
+								$event->query("UPDATE tbl_event SET floor_img='$nextImg' WHERE id=$evIdForSync");
+							}
+						}
+					}
+				} elseif ($entityId > 0) {
+					$evRow = $event->query("SELECT floor_img FROM tbl_event WHERE id=$entityId LIMIT 1")->fetch_assoc();
+					if ($evRow && !empty($evRow['floor_img'])) {
+						$oldImg = (string)$evRow['floor_img'];
+						$deleted = (bool)$event->query("UPDATE tbl_event SET floor_img='' WHERE id=$entityId");
+					}
 				}
 			} elseif ($entityType === 'event_dress') {
 				if ($itemId > 0) {
@@ -807,45 +843,65 @@ if (isset($_POST['type'])) {
 		}
 		$similar_events = isset($_POST['smiler_event_id']) ? implode(',', (array)$_POST['smiler_event_id']) : '';
 
-		$target_dir = dirname(dirname(__FILE__)) . "/images/event/";
-		$url = "images/event/";
-		$temp = explode(".", $_FILES["cat_img"]["name"]);
-		$newfilename = round(microtime(true)) . '.' . end($temp);
-		$target_file = $target_dir . basename($newfilename);
-		$url = $url . basename($newfilename);
+		cg_ensure_dress_code_tables($event);
+		cg_ensure_event_floor_plan_table($event);
 
-		$target_dirs = dirname(dirname(__FILE__)) . "/images/event/";
-		$urls = "images/event/";
-		$temps = explode(".", $_FILES["cover_img"]["name"]);
-		$newfilenames = uniqid() . round(microtime(true)) . '.' . end($temps);
-		$target_files = $target_dirs . basename($newfilenames);
-		$urls = $urls . basename($newfilenames);
+		// Multi-photo uploads for Event Image, Cover Image, Dress Code, and Floor Plan
+		$uploadMultiField = function ($fieldName, $relDir, $prefix, $requiredLabel = '') {
+			$files = cg_normalize_files_array($_FILES[$fieldName] ?? []);
+			if (empty($files)) {
+				if ($requiredLabel !== '') {
+					return ['ok' => false, 'paths' => [], 'message' => "Please upload at least one image for $requiredLabel."];
+				}
+				return ['ok' => true, 'paths' => []];
+			}
+			foreach ($files as $f) {
+				$v = cg_validate_album_image($f);
+				if (!$v['valid']) {
+					return ['ok' => false, 'paths' => [], 'message' => $v['message']];
+				}
+			}
+			$paths = [];
+			foreach ($files as $f) {
+				$up = cg_handle_album_image_upload($f, $relDir, $prefix);
+				if (!$up['ok']) {
+					foreach ($paths as $p) cg_delete_album_image_file($p);
+					return ['ok' => false, 'paths' => [], 'message' => $up['message']];
+				}
+				$paths[] = $up['path'];
+			}
+			return ['ok' => true, 'paths' => $paths];
+		};
 
-
-		$urld = "";
-		if (!empty($_FILES["dress_img"]["name"])) {
-			$target_dird = dirname(dirname(__FILE__)) . "/images/dress/";
-			$urld = "images/dress/";
-			$tempd = explode(".", $_FILES["dress_img"]["name"]);
-			$newfilenamed = uniqid() . round(microtime(true)) . '.' . end($tempd);
-			$target_filed = $target_dird . basename($newfilenamed);
-			$urld = $urld . basename($newfilenamed);
-			move_uploaded_file($_FILES["dress_img"]["tmp_name"], $target_filed);
+		$catUp   = $uploadMultiField('cat_img', 'images/event/', 'event', 'Event Image');
+		if (!$catUp['ok']) {
+			echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Event Image Required", "message" => $catUp['message']]);
+			exit;
+		}
+		$coverUp = $uploadMultiField('cover_img', 'images/event/', 'cover', 'Cover Image');
+		if (!$coverUp['ok']) {
+			foreach ($catUp['paths'] as $p) cg_delete_album_image_file($p);
+			echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Cover Image Required", "message" => $coverUp['message']]);
+			exit;
+		}
+		$dressUp = $uploadMultiField('dress_img', 'images/dress/', 'dress');
+		if (!$dressUp['ok']) {
+			foreach (array_merge($catUp['paths'], $coverUp['paths']) as $p) cg_delete_album_image_file($p);
+			echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Invalid Dress Code Photo", "message" => $dressUp['message']]);
+			exit;
+		}
+		$floorUp = $uploadMultiField('floor_img', 'images/floor/', 'floor');
+		if (!$floorUp['ok']) {
+			foreach (array_merge($catUp['paths'], $coverUp['paths'], $dressUp['paths']) as $p) cg_delete_album_image_file($p);
+			echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Invalid Floor Plan Photo", "message" => $floorUp['message']]);
+			exit;
 		}
 
-		$urlf = "";
-		if (!empty($_FILES["floor_img"]["name"])) {
-			$target_dirf = dirname(dirname(__FILE__)) . "/images/floor/";
-			$urlf = "images/floor/";
-			$tempf = explode(".", $_FILES["floor_img"]["name"]);
-			$newfilenamef = uniqid() . round(microtime(true)) . '.' . end($tempf);
-			$target_filef = $target_dirf . basename($newfilenamef);
-			$urlf = $urlf . basename($newfilenamef);
-			move_uploaded_file($_FILES["floor_img"]["tmp_name"], $target_filef);
-		}
+		$url  = $event->real_escape_string($catUp['paths'][0] ?? '');
+		$urls = $event->real_escape_string($coverUp['paths'][0] ?? '');
+		$urld = $event->real_escape_string($dressUp['paths'][0] ?? '');
+		$urlf = $event->real_escape_string($floorUp['paths'][0] ?? '');
 
-		move_uploaded_file($_FILES["cat_img"]["tmp_name"], $target_file);
-		move_uploaded_file($_FILES["cover_img"]["tmp_name"], $target_files);
 		$table = "tbl_event";
 		$event_status = ($sdate >= date('Y-m-d')) ? 'Pending' : 'Completed';
 		$evSlugSeed = trim((string)($_POST['seo_slug'] ?? '')) !== '' ? trim((string)$_POST['seo_slug']) : stripslashes((string)$title);
@@ -862,6 +918,28 @@ if (isset($_POST['type'])) {
 		$newEventId = (int)$h->eventinsertdata_id($field_values, $data_values, $table);
 
 		if ($newEventId > 0) {
+			// Save additional Event Images (2nd..Nth) to tbl_gallery
+			for ($i = 1; $i < count($catUp['paths']); $i++) {
+				$st = $event->prepare("INSERT INTO tbl_gallery (img, status, eid) VALUES (?, 1, ?)");
+				if ($st) { $st->bind_param('si', $catUp['paths'][$i], $newEventId); $st->execute(); $st->close(); }
+			}
+			// Save additional Cover Images (2nd..Nth) to tbl_cover
+			for ($i = 1; $i < count($coverUp['paths']); $i++) {
+				$st = $event->prepare("INSERT INTO tbl_cover (img, status, eid) VALUES (?, 1, ?)");
+				if ($st) { $st->bind_param('si', $coverUp['paths'][$i], $newEventId); $st->execute(); $st->close(); }
+			}
+			// Save all Dress Code card photos to tbl_event_dress_code
+			foreach ($dressUp['paths'] as $dIdx => $dPath) {
+				$dCat = 'Dress Code';
+				$st = $event->prepare("INSERT INTO tbl_event_dress_code (eid, category, img, sort_order, status) VALUES (?, ?, ?, ?, 1)");
+				if ($st) { $st->bind_param('issi', $newEventId, $dCat, $dPath, $dIdx); $st->execute(); $st->close(); }
+			}
+			// Save all Floor Plan card photos to tbl_event_floor_plan
+			foreach ($floorUp['paths'] as $fIdx => $fPath) {
+				$st = $event->prepare("INSERT INTO tbl_event_floor_plan (eid, img, sort_order, status) VALUES (?, ?, ?, 1)");
+				if ($st) { $st->bind_param('isi', $newEventId, $fPath, $fIdx); $st->execute(); $st->close(); }
+			}
+
 			$evMenuUp = cg_process_categorized_album_uploads($event, 'event_menu', $newEventId, 'menu_album', $_POST, $_FILES);
 			if (!$evMenuUp['ok']) {
 				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $evMenuUp['message'] ?? "Invalid menu photo.");
@@ -917,28 +995,60 @@ if (isset($_POST['type'])) {
 		$user_link = $event->real_escape_string($_POST['user_link'] ?? '');
 
 		$similar_events = isset($_POST['smiler_event_id']) ? implode(',', (array)$_POST['smiler_event_id']) : '';
-		// Prepare directories and filenames for images
-		$images = [
-			'cat_img' => 'event',
-			'cover_img' => 'event',
-			'dress_img' => 'dress',
-			'floor_img' => 'floor',
+		cg_ensure_dress_code_tables($event);
+		cg_ensure_event_floor_plan_table($event);
+
+		// Multi-photo uploads for Event Image, Cover Image, Dress Code, and Floor Plan on Edit
+		$imagesSpec = [
+			'cat_img'   => ['dir' => 'images/event/', 'prefix' => 'event'],
+			'cover_img' => ['dir' => 'images/event/', 'prefix' => 'cover'],
+			'dress_img' => ['dir' => 'images/dress/', 'prefix' => 'dress'],
+			'floor_img' => ['dir' => 'images/floor/', 'prefix' => 'floor'],
 		];
 
-		$uploadedFiles = [];
-
-		foreach ($images as $key => $folder) {
-			if (!empty($_FILES[$key]["name"])) {
-				$target_dir = dirname(dirname(__FILE__)) . "/images/$folder/";
-				$url = "images/$folder/";
-				$temp = explode(".", $_FILES[$key]["name"]);
-				$newfilename = uniqid() . round(microtime(true)) . '.' . end($temp);
-				$target_file = $target_dir . basename($newfilename);
-				$url = $url . basename($newfilename);
-
-				if (move_uploaded_file($_FILES[$key]["tmp_name"], $target_file)) {
-					$uploadedFiles[$key] = $url;
+		$uploadedLists = ['cat_img' => [], 'cover_img' => [], 'dress_img' => [], 'floor_img' => []];
+		$allMovedPaths = [];
+		foreach ($imagesSpec as $key => $spec) {
+			$files = cg_normalize_files_array($_FILES[$key] ?? []);
+			foreach ($files as $f) {
+				$v = cg_validate_album_image($f);
+				if (!$v['valid']) {
+					foreach ($allMovedPaths as $p) cg_delete_album_image_file($p);
+					echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Invalid Image", "message" => $v['message']]);
+					exit;
 				}
+			}
+			foreach ($files as $f) {
+				$up = cg_handle_album_image_upload($f, $spec['dir'], $spec['prefix']);
+				if (!$up['ok']) {
+					foreach ($allMovedPaths as $p) cg_delete_album_image_file($p);
+					echo json_encode(["ResponseCode" => "400", "Result" => "false", "title" => "Upload Failed", "message" => $up['message']]);
+					exit;
+				}
+				$uploadedLists[$key][] = $up['path'];
+				$allMovedPaths[] = $up['path'];
+			}
+		}
+
+		// Preserve existing legacy single dress_img / floor_img in multi-tables before replacing cover column
+		$existingEvMedia = $event->query("SELECT img, cover_img, dress_img, floor_img FROM tbl_event WHERE id=$id LIMIT 1")->fetch_assoc() ?: [];
+		if (!empty($uploadedLists['dress_img']) && !empty($existingEvMedia['dress_img'])) {
+			$oldD = trim((string)$existingEvMedia['dress_img']);
+			$escOldD = $event->real_escape_string($oldD);
+			$chkD = $event->query("SELECT id FROM tbl_event_dress_code WHERE eid=$id AND img='$escOldD' LIMIT 1");
+			if (!$chkD || $chkD->num_rows === 0) {
+				$dCat0 = 'Dress Code';
+				$st = $event->prepare("INSERT INTO tbl_event_dress_code (eid, category, img, sort_order, status) VALUES (?, ?, ?, 0, 1)");
+				if ($st) { $st->bind_param('iss', $id, $dCat0, $oldD); $st->execute(); $st->close(); }
+			}
+		}
+		if (!empty($uploadedLists['floor_img']) && !empty($existingEvMedia['floor_img'])) {
+			$oldF = trim((string)$existingEvMedia['floor_img']);
+			$escOldF = $event->real_escape_string($oldF);
+			$chkF = $event->query("SELECT id FROM tbl_event_floor_plan WHERE eid=$id AND img='$escOldF' LIMIT 1");
+			if (!$chkF || $chkF->num_rows === 0) {
+				$st = $event->prepare("INSERT INTO tbl_event_floor_plan (eid, img, sort_order, status) VALUES (?, ?, 0, 1)");
+				if ($st) { $st->bind_param('is', $id, $oldF); $st->execute(); $st->close(); }
 			}
 		}
 
@@ -970,15 +1080,18 @@ if (isset($_POST['type'])) {
 			"user_link" => $user_link,
 		);
 
-		// Add uploaded file paths to the field array if available
-		foreach ($uploadedFiles as $key => $url) {
-			if ($key == 'cat_img') {
-				$field['img'] = $url;  // Map cat_img to img field
-			} elseif ($key == 'cover_img') {
-				$field['cover_img'] = $url;  // Map cover_img to cover_img field
-			} elseif (in_array($key, ['dress_img', 'floor_img'])) {
-				$field[$key] = $url;
-			}
+		// Map 1st uploaded photo of each group to the main tbl_event column
+		if (!empty($uploadedLists['cat_img'][0])) {
+			$field['img'] = $event->real_escape_string($uploadedLists['cat_img'][0]);
+		}
+		if (!empty($uploadedLists['cover_img'][0])) {
+			$field['cover_img'] = $event->real_escape_string($uploadedLists['cover_img'][0]);
+		}
+		if (!empty($uploadedLists['dress_img'][0]) && empty($existingEvMedia['dress_img'])) {
+			$field['dress_img'] = $event->real_escape_string($uploadedLists['dress_img'][0]);
+		}
+		if (!empty($uploadedLists['floor_img'][0]) && empty($existingEvMedia['floor_img'])) {
+			$field['floor_img'] = $event->real_escape_string($uploadedLists['floor_img'][0]);
 		}
 
 		// Update SEO slug, SEO meta fields, priority + database
@@ -994,6 +1107,30 @@ if (isset($_POST['type'])) {
 		$check = $h->eventupdateData($field, $table, $where);
 
 		if ($check == 1) {
+			// Save additional Event Images (2nd..Nth) into tbl_gallery
+			for ($i = 1; $i < count($uploadedLists['cat_img']); $i++) {
+				$st = $event->prepare("INSERT INTO tbl_gallery (img, status, eid) VALUES (?, 1, ?)");
+				if ($st) { $st->bind_param('si', $uploadedLists['cat_img'][$i], $id); $st->execute(); $st->close(); }
+			}
+			// Save additional Cover Images (2nd..Nth) into tbl_cover
+			for ($i = 1; $i < count($uploadedLists['cover_img']); $i++) {
+				$st = $event->prepare("INSERT INTO tbl_cover (img, status, eid) VALUES (?, 1, ?)");
+				if ($st) { $st->bind_param('si', $uploadedLists['cover_img'][$i], $id); $st->execute(); $st->close(); }
+			}
+			// Save ALL newly uploaded Dress Code card photos into tbl_event_dress_code
+			foreach ($uploadedLists['dress_img'] as $dIdx => $dPath) {
+				$dCat = 'Dress Code';
+				$ord = 10 + $dIdx;
+				$st = $event->prepare("INSERT INTO tbl_event_dress_code (eid, category, img, sort_order, status) VALUES (?, ?, ?, ?, 1)");
+				if ($st) { $st->bind_param('issi', $id, $dCat, $dPath, $ord); $st->execute(); $st->close(); }
+			}
+			// Save ALL newly uploaded Floor Plan card photos into tbl_event_floor_plan
+			foreach ($uploadedLists['floor_img'] as $fIdx => $fPath) {
+				$ord = 10 + $fIdx;
+				$st = $event->prepare("INSERT INTO tbl_event_floor_plan (eid, img, sort_order, status) VALUES (?, ?, ?, 1)");
+				if ($st) { $st->bind_param('isi', $id, $fPath, $ord); $st->execute(); $st->close(); }
+			}
+
 			$evMenuUp = cg_process_categorized_album_uploads($event, 'event_menu', $id, 'menu_album', $_POST, $_FILES);
 			if (!$evMenuUp['ok']) {
 				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $evMenuUp['message'] ?? "Invalid menu photo.");

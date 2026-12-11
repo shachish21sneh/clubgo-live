@@ -43,9 +43,14 @@ $priorityVal = $isEdit
     : ((int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_event")->fetch_row()[0]);
 
 cg_ensure_dress_code_tables($event);
+cg_ensure_event_floor_plan_table($event);
 $eventMenuPresets = cg_get_menu_category_presets($event);
 $existingEventMenuAlbums = $isEdit ? cg_fetch_event_menu_albums($event, $editId, false)['albums'] : [];
-$existingEventDressAlbums = $isEdit ? cg_fetch_event_dress_albums($event, $editId, (string)($data['dress_img'] ?? ''), false)['albums'] : [];
+$existingEventDressData = $isEdit ? cg_fetch_event_dress_albums($event, $editId, (string)($data['dress_img'] ?? ''), false) : ['albums' => [], 'flat' => []];
+$existingEventDressAlbums = $existingEventDressData['albums'];
+$existingEventFloorItems = $isEdit ? cg_fetch_event_floor_plans($event, $editId, (string)($data['floor_img'] ?? ''), false)['items'] : [];
+$existingEventGalleryItems = $isEdit ? cg_fetch_event_extra_media($event, $editId, 'tbl_gallery') : [];
+$existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId, 'tbl_cover') : [];
 ?>
 <div class="content-body">
     <div class="container-fluid">
@@ -274,63 +279,227 @@ $existingEventDressAlbums = $isEdit ? cg_fetch_event_dress_albums($event, $editI
                                 </div>
                             </div>
 
-                            <!-- Section 4: Event Media Uploads (Clean 4-column card grid) -->
+                            <!-- Section 4: Event Media Uploads (Multi-Photo 4-column card grid) -->
                             <div class="adm-form-section">
                                 <div class="adm-section-head">
                                     <i class="fa fa-images"></i>
                                     <span>Event Media</span>
                                 </div>
+                                <style>
+                                    .cg-em-card {
+                                        height: 100%;
+                                        display: flex;
+                                        flex-direction: column;
+                                        justify-content: space-between;
+                                        gap: 8px;
+                                    }
+                                    .cg-em-head {
+                                        display: flex;
+                                        align-items: center;
+                                        justify-content: space-between;
+                                        gap: 6px;
+                                        flex-wrap: wrap;
+                                    }
+                                    .cg-em-multi-grid {
+                                        display: flex;
+                                        flex-wrap: wrap;
+                                        gap: 6px;
+                                        min-height: 82px;
+                                        max-height: 180px;
+                                        overflow-y: auto;
+                                        padding: 6px;
+                                        background: #f8fafc;
+                                        border: 1px dashed #cbd5e1;
+                                        border-radius: 8px;
+                                        align-content: flex-start;
+                                    }
+                                    .cg-em-tile {
+                                        position: relative;
+                                        width: 58px;
+                                        height: 68px;
+                                        border-radius: 6px;
+                                        overflow: hidden;
+                                        border: 1px solid #cbd5e1;
+                                        background: #fff;
+                                        flex-shrink: 0;
+                                    }
+                                    .cg-em-tile img {
+                                        width: 100%;
+                                        height: 100%;
+                                        object-fit: cover;
+                                        display: block;
+                                        cursor: pointer;
+                                    }
+                                    .cg-em-tile-del {
+                                        position: absolute;
+                                        top: 2px;
+                                        right: 2px;
+                                        width: 18px;
+                                        height: 18px;
+                                        border-radius: 50%;
+                                        border: none;
+                                        background: rgba(220, 38, 38, 0.92);
+                                        color: #fff;
+                                        font-size: 11px;
+                                        line-height: 18px;
+                                        text-align: center;
+                                        padding: 0;
+                                        cursor: pointer;
+                                    }
+                                    .cg-em-primary-tag {
+                                        position: absolute;
+                                        left: 2px;
+                                        bottom: 2px;
+                                        background: rgba(15, 23, 42, 0.78);
+                                        color: #fff;
+                                        font-size: 9px;
+                                        font-weight: 700;
+                                        padding: 1px 4px;
+                                        border-radius: 4px;
+                                    }
+                                    .cg-em-empty {
+                                        width: 100%;
+                                        min-height: 66px;
+                                        display: flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        font-size: 12px;
+                                        color: #64748b;
+                                        text-align: center;
+                                    }
+                                    .cg-em-picker-btn {
+                                        width: 100%;
+                                        font-size: 12.5px;
+                                        font-weight: 600;
+                                        border-radius: 8px;
+                                        cursor: pointer;
+                                    }
+                                </style>
+
                                 <div class="row g-3 mb-2">
+                                    <!-- 1. Event Images (Primary + Multiple Gallery Photos) -->
                                     <div class="col-lg-3 col-sm-6">
-                                        <div class="adm-upload-card">
-                                            <label class="form-label mb-0">Event Image <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
-                                            <div class="adm-upload-preview" id="prev_cat_img">
+                                        <div class="adm-upload-card cg-em-card" data-em-card="cat_img">
+                                            <div class="cg-em-head">
+                                                <label class="form-label mb-0">Event Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
+                                                <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
+                                            </div>
+                                            <div class="cg-em-multi-grid" id="grid_cat_img">
                                                 <?php if (!empty($data['img'])): ?>
-                                                    <img src="<?php echo htmlspecialchars($data['img']); ?>" alt="Event Image">
-                                                <?php else: ?>
-                                                    <span class="adm-upload-empty">No image uploaded</span>
+                                                <div class="cg-em-tile cg-em-existing">
+                                                    <img src="<?php echo htmlspecialchars($data['img']); ?>" alt="Event Image" onclick='cgPreviewAlbumImage(<?php echo json_encode($data["img"]); ?>, "Event Primary Image")'>
+                                                    <span class="cg-em-primary-tag">Main</span>
+                                                </div>
+                                                <?php endif; ?>
+                                                <?php foreach ($existingEventGalleryItems as $gIt): ?>
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                    <img src="<?php echo htmlspecialchars($gIt['img']); ?>" alt="Event Gallery" onclick='cgPreviewAlbumImage(<?php echo json_encode($gIt["img"]); ?>, "Event Image")'>
+                                                    <button type="button" class="cg-em-tile-del" title="Delete photo" onclick="cgDeleteExistingAlbumPhoto(this, 'event_gallery', <?php echo (int)$gIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
+                                                </div>
+                                                <?php endforeach; ?>
+                                                <?php if (empty($data['img']) && empty($existingEventGalleryItems)): ?>
+                                                <div class="cg-em-empty">Select 1 or multiple event images</div>
                                                 <?php endif; ?>
                                             </div>
-                                            <input type="file" name="cat_img" accept="image/*" onchange="previewUpload(this, 'prev_cat_img')" <?php echo !$isEdit ? 'required' : ''; ?>>
+                                            <div>
+                                                <input type="file" id="inp_cat_img" name="cat_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;" <?php echo !$isEdit ? 'data-required-add="1" data-label="Event Image"' : ''; ?>>
+                                                <label for="inp_cat_img" class="btn btn-outline-primary btn-sm cg-em-picker-btn mb-0">
+                                                    <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                                </label>
+                                                <small class="text-muted d-block mt-1" style="font-size:11px;">1st photo is main image; extras added to Event Gallery.</small>
+                                            </div>
                                         </div>
                                     </div>
+
+                                    <!-- 2. Cover Images (Primary + Multiple Cover Photos) -->
                                     <div class="col-lg-3 col-sm-6">
-                                        <div class="adm-upload-card">
-                                            <label class="form-label mb-0">Cover Image <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
-                                            <div class="adm-upload-preview" id="prev_cover_img">
+                                        <div class="adm-upload-card cg-em-card" data-em-card="cover_img">
+                                            <div class="cg-em-head">
+                                                <label class="form-label mb-0">Cover Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
+                                                <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
+                                            </div>
+                                            <div class="cg-em-multi-grid" id="grid_cover_img">
                                                 <?php if (!empty($data['cover_img'])): ?>
-                                                    <img src="<?php echo htmlspecialchars($data['cover_img']); ?>" alt="Cover Image">
-                                                <?php else: ?>
-                                                    <span class="adm-upload-empty">No cover uploaded</span>
+                                                <div class="cg-em-tile cg-em-existing">
+                                                    <img src="<?php echo htmlspecialchars($data['cover_img']); ?>" alt="Cover Image" onclick='cgPreviewAlbumImage(<?php echo json_encode($data["cover_img"]); ?>, "Primary Cover Image")'>
+                                                    <span class="cg-em-primary-tag">Main</span>
+                                                </div>
+                                                <?php endif; ?>
+                                                <?php foreach ($existingEventCoverItems as $cIt): ?>
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                    <img src="<?php echo htmlspecialchars($cIt['img']); ?>" alt="Cover Photo" onclick='cgPreviewAlbumImage(<?php echo json_encode($cIt["img"]); ?>, "Cover Image")'>
+                                                    <button type="button" class="cg-em-tile-del" title="Delete cover" onclick="cgDeleteExistingAlbumPhoto(this, 'event_cover', <?php echo (int)$cIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
+                                                </div>
+                                                <?php endforeach; ?>
+                                                <?php if (empty($data['cover_img']) && empty($existingEventCoverItems)): ?>
+                                                <div class="cg-em-empty">Select 1 or multiple cover photos</div>
                                                 <?php endif; ?>
                                             </div>
-                                            <input type="file" name="cover_img" accept="image/*" onchange="previewUpload(this, 'prev_cover_img')" <?php echo !$isEdit ? 'required' : ''; ?>>
+                                            <div>
+                                                <input type="file" id="inp_cover_img" name="cover_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;" <?php echo !$isEdit ? 'data-required-add="1" data-label="Cover Image"' : ''; ?>>
+                                                <label for="inp_cover_img" class="btn btn-outline-primary btn-sm cg-em-picker-btn mb-0">
+                                                    <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                                </label>
+                                                <small class="text-muted d-block mt-1" style="font-size:11px;">1st photo is main cover; extras added to Cover Slider.</small>
+                                            </div>
                                         </div>
                                     </div>
+
+                                    <!-- 3. Dress Code Images (Multiple Photos) -->
                                     <div class="col-lg-3 col-sm-6">
-                                        <div class="adm-upload-card">
-                                            <label class="form-label mb-0">Dress Code Cover (Optional)</label>
-                                            <div class="adm-upload-preview" id="prev_dress_img">
-                                                <?php if (!empty($data['dress_img'])): ?>
-                                                    <img src="<?php echo htmlspecialchars($data['dress_img']); ?>" alt="Dress Code">
+                                        <div class="adm-upload-card cg-em-card" data-em-card="dress_img">
+                                            <div class="cg-em-head">
+                                                <label class="form-label mb-0">Dress Code (Optional)</label>
+                                                <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
+                                            </div>
+                                            <div class="cg-em-multi-grid" id="grid_dress_img">
+                                                <?php if (!empty($existingEventDressData['flat'])): ?>
+                                                    <?php foreach ($existingEventDressData['flat'] as $dIt): ?>
+                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                        <img src="<?php echo htmlspecialchars($dIt['dress_img']); ?>" alt="Dress Code" onclick='cgPreviewAlbumImage(<?php echo json_encode($dIt["dress_img"]); ?>, <?php echo json_encode("Dress Code — " . ($dIt["dress_title"] ?? "")); ?>)'>
+                                                        <button type="button" class="cg-em-tile-del" title="Delete photo" onclick="cgDeleteExistingAlbumPhoto(this, 'event_dress', <?php echo (int)$dIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
+                                                    </div>
+                                                    <?php endforeach; ?>
                                                 <?php else: ?>
-                                                    <span class="adm-upload-empty">Optional single cover</span>
+                                                <div class="cg-em-empty">Optional: select multiple dress code photos</div>
                                                 <?php endif; ?>
                                             </div>
-                                            <input type="file" name="dress_img" accept="image/*" onchange="previewUpload(this, 'prev_dress_img')">
+                                            <div>
+                                                <input type="file" id="inp_dress_img" name="dress_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;">
+                                                <label for="inp_dress_img" class="btn btn-outline-primary btn-sm cg-em-picker-btn mb-0">
+                                                    <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                                </label>
+                                                <small class="text-muted d-block mt-1" style="font-size:11px;">Upload multiple general photos here or by Men/Women below.</small>
+                                            </div>
                                         </div>
                                     </div>
+
+                                    <!-- 4. Floor Plan Images (Multiple Photos) -->
                                     <div class="col-lg-3 col-sm-6">
-                                        <div class="adm-upload-card">
-                                            <label class="form-label mb-0">Floor Plan (Optional)</label>
-                                            <div class="adm-upload-preview" id="prev_floor_img">
-                                                <?php if (!empty($data['floor_img'])): ?>
-                                                    <img src="<?php echo htmlspecialchars($data['floor_img']); ?>" alt="Floor Plan">
+                                        <div class="adm-upload-card cg-em-card" data-em-card="floor_img">
+                                            <div class="cg-em-head">
+                                                <label class="form-label mb-0">Floor Plan (Optional)</label>
+                                                <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
+                                            </div>
+                                            <div class="cg-em-multi-grid" id="grid_floor_img">
+                                                <?php if (!empty($existingEventFloorItems)): ?>
+                                                    <?php foreach ($existingEventFloorItems as $fIt): ?>
+                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                        <img src="<?php echo htmlspecialchars($fIt['img']); ?>" alt="Floor Plan" onclick='cgPreviewAlbumImage(<?php echo json_encode($fIt["img"]); ?>, "Floor Plan")'>
+                                                        <button type="button" class="cg-em-tile-del" title="Delete floor plan" onclick="cgDeleteExistingAlbumPhoto(this, 'event_floor', <?php echo (int)$fIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
+                                                    </div>
+                                                    <?php endforeach; ?>
                                                 <?php else: ?>
-                                                    <span class="adm-upload-empty">Optional image</span>
+                                                <div class="cg-em-empty">Optional: select multiple floor plan photos</div>
                                                 <?php endif; ?>
                                             </div>
-                                            <input type="file" name="floor_img" accept="image/*" onchange="previewUpload(this, 'prev_floor_img')">
+                                            <div>
+                                                <input type="file" id="inp_floor_img" name="floor_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;">
+                                                <label for="inp_floor_img" class="btn btn-outline-primary btn-sm cg-em-picker-btn mb-0">
+                                                    <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                                </label>
+                                                <small class="text-muted d-block mt-1" style="font-size:11px;">Upload multiple floor layouts, VIP table maps, or levels.</small>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -628,6 +797,114 @@ $existingEventDressAlbums = $isEdit ? cg_fetch_event_dress_albums($event, $editI
         document.querySelectorAll('.sim-chk').forEach(function (el) {
             el.addEventListener('change', function () { syncDropCount('.sim-chk', 'simDropdownBtn', 'Select Similar Events', 'Event(s) Selected'); });
         });
+
+        // Multi-photo cumulative uploader for the 4 Event Media cards
+        (function initEventMediaMultiCards() {
+            var MAX_BYTES = 10 * 1024 * 1024;
+            var ALLOWED_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+            var cards = document.querySelectorAll('.cg-em-card[data-em-card]');
+
+            cards.forEach(function (card) {
+                var key = card.getAttribute('data-em-card');
+                var input = document.getElementById('inp_' + key);
+                var grid = document.getElementById('grid_' + key);
+                var badge = card.querySelector('.cg-em-badge');
+                if (!input || !grid) return;
+
+                var pendingFiles = [];
+                var pendingUrls = [];
+
+                function syncInput() {
+                    if (typeof DataTransfer !== 'undefined') {
+                        var dt = new DataTransfer();
+                        pendingFiles.forEach(function (f) { dt.items.add(f); });
+                        input.files = dt.files;
+                    }
+                }
+
+                function renderPending() {
+                    pendingUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+                    pendingUrls = [];
+                    grid.querySelectorAll('.cg-em-pending').forEach(function (n) { n.remove(); });
+
+                    var existingCount = grid.querySelectorAll('.cg-em-existing').length;
+                    var emptyEl = grid.querySelector('.cg-em-empty');
+                    if (pendingFiles.length > 0 || existingCount > 0) {
+                        if (emptyEl) emptyEl.style.display = 'none';
+                    } else if (emptyEl) {
+                        emptyEl.style.display = 'flex';
+                    }
+
+                    if (badge) {
+                        if (pendingFiles.length > 0) {
+                            badge.textContent = pendingFiles.length + ' selected';
+                            badge.className = 'badge bg-success cg-em-badge';
+                        } else {
+                            badge.textContent = 'Multi-photo';
+                            badge.className = 'badge bg-secondary cg-em-badge';
+                        }
+                    }
+
+                    pendingFiles.forEach(function (file, idx) {
+                        var url = URL.createObjectURL(file);
+                        pendingUrls.push(url);
+                        var tile = document.createElement('div');
+                        tile.className = 'cg-em-tile cg-em-pending';
+                        tile.innerHTML = '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(file.name) + '">'
+                            + '<button type="button" class="cg-em-tile-del" title="Remove">&times;</button>';
+                        tile.querySelector('img').addEventListener('click', function () {
+                            if (window.cgPreviewAlbumImage) {
+                                window.cgPreviewAlbumImage(url, file.name);
+                            }
+                        });
+                        tile.querySelector('.cg-em-tile-del').addEventListener('click', function () {
+                            pendingFiles.splice(idx, 1);
+                            syncInput();
+                            renderPending();
+                        });
+                        grid.appendChild(tile);
+                    });
+                }
+
+                input.addEventListener('change', function () {
+                    var picked = Array.prototype.slice.call(input.files || []);
+                    var skipped = [];
+                    picked.forEach(function (f) {
+                        var ext = (f.name && f.name.indexOf('.') !== -1) ? f.name.split('.').pop().toLowerCase() : '';
+                        if (ALLOWED_EXTS.indexOf(ext) === -1) {
+                            skipped.push(f.name + ' (unsupported format)');
+                            return;
+                        }
+                        if (f.size > MAX_BYTES) {
+                            skipped.push(f.name + ' (>10 MB)');
+                            return;
+                        }
+                        pendingFiles.push(f);
+                    });
+                    syncInput();
+                    renderPending();
+                    if (skipped.length > 0 && window.notifyAdmin) {
+                        window.notifyAdmin('error', 'Some Files Skipped', skipped.join(', '));
+                    }
+                });
+            });
+
+            window.beforeAdminFormSubmit = function ($form) {
+                var missing = [];
+                $form.find('input[type="file"][data-required-add="1"]').each(function () {
+                    if (!this.files || this.files.length === 0) {
+                        missing.push($(this).attr('data-label') || 'Required Image');
+                    }
+                });
+                if (missing.length > 0) {
+                    if (window.notifyAdmin) {
+                        window.notifyAdmin('error', 'Images Required', 'Please select at least one image for: ' + missing.join(', '));
+                    }
+                    return false;
+                }
+                return true;
+            };
+        })();
     });
 </script>
 
