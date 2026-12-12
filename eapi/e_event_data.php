@@ -39,22 +39,24 @@ if (!empty($ev['cover_img'])) $cover_img[] = $ev['cover_img'];
 $checkCovers = $event->query("SELECT img FROM tbl_cover WHERE eid=$eid AND status=1");
 if ($checkCovers) while ($co = $checkCovers->fetch_assoc()) $cover_img[] = $co['img'];
 
-// 4. Ticket price & bookings (ascending price order: Free/0 first, then lowest discounted/paid price)
+// 4. Ticket price, structured ticket list & bookings (chronological + ascending price order: Free/0 first)
+cg_ensure_ratio_columns($event);
 $priceRows = [];
-$tpRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid AND status=1");
+$tpRes = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid AND status=1 ORDER BY start_time ASC, id ASC");
 if ($tpRes) {
     while ($tpRow = $tpRes->fetch_assoc()) {
         $priceRows[] = $tpRow;
     }
 }
 if (empty($priceRows)) {
-    $tpFallbackRes = $event->query("SELECT entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid=$eid");
+    $tpFallbackRes = $event->query("SELECT * FROM tbl_type_price WHERE eid=$eid ORDER BY start_time ASC, id ASC");
     if ($tpFallbackRes) {
         while ($tpRow = $tpFallbackRes->fetch_assoc()) {
             $priceRows[] = $tpRow;
         }
     }
 }
+$priceRows = cg_sort_ticket_rows_by_time($priceRows, 'start_time', $ev['stime'] ?? '', 'id');
 $minPriceInfo = cg_event_min_display_price($priceRows);
 $ticketPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['effective']) : '0';
 $ticketOriginalPrice = $minPriceInfo ? cg_api_price_string($minPriceInfo['original']) : '0';
@@ -63,6 +65,52 @@ $ticketPercentOff = $minPriceInfo ? $minPriceInfo['percent_off'] : 0;
 $ticketIsFree = $minPriceInfo ? !empty($minPriceInfo['is_free']) : true;
 $ticketFreeLabel = $minPriceInfo ? (string)($minPriceInfo['free_label'] ?? '') : 'Free Entry';
 $ticketFreeDetail = $minPriceInfo ? (string)($minPriceInfo['free_detail'] ?? '') : '';
+
+$eventTicketsApi = [];
+foreach ($priceRows as $tp) {
+    $tierPricing = cg_resolve_ticket_tier_pricing($tp);
+    $tierMin = cg_tier_min_display_price($tp);
+    $entryTypeNorm = ($tierPricing['entry_type'] === 'single') ? 'single' : 'couple';
+    $remaining = max(0, (int)($tp['tlimit'] ?? 0) - (int)($tp['ticket_book'] ?? 0));
+    $eventTicketsApi[] = [
+        'typeid'                  => (string)$tp['id'],
+        'ticket_name'             => trim((string)($tp['name'] ?? '')),
+        'ticket_details'          => trim((string)($tp['details'] ?? '')),
+        'entry_type'              => $entryTypeNorm,
+        'ticket_singlename'       => trim((string)($tp['single_name'] ?? '')),
+        'ticket_desc'             => trim((string)($tp['description'] ?? '')),
+        'ticket_stime'            => (string)($tp['start_time'] ?? ''),
+        'ticket_etime'            => (string)($tp['end_time'] ?? ''),
+        'ticket_limit'            => $remaining,
+        'tlimit'                  => (int)($tp['tlimit'] ?? 0),
+        'ticket_price'            => cg_api_price_string($tierPricing['single']['original']),
+        'ticket_discount'         => $tierPricing['single']['has_discount'] ? cg_api_price_string($tierPricing['single']['discount']) : '0',
+        'ticket_effective_price'  => cg_api_price_string($tierPricing['single']['effective']),
+        'ticket_percent_off'      => (int)$tierPricing['single']['percent_off'],
+        'ticket_cprice'           => cg_api_price_string($tierPricing['couple']['original']),
+        'ticket_cdiscount'        => $tierPricing['couple']['has_discount'] ? cg_api_price_string($tierPricing['couple']['discount']) : '0',
+        'ticket_ceffective_price' => cg_api_price_string($tierPricing['couple']['effective']),
+        'ticket_cpercent_off'     => (int)$tierPricing['couple']['percent_off'],
+        'ticket_cdesc'            => trim((string)($tp['description_couple'] ?? '')),
+        'ticket_mprice'           => cg_api_price_string($tierPricing['male']['original']),
+        'ticket_mdiscount'        => $tierPricing['male']['has_discount'] ? cg_api_price_string($tierPricing['male']['discount']) : '0',
+        'ticket_meffective_price' => cg_api_price_string($tierPricing['male']['effective']),
+        'ticket_mpercent_off'     => (int)$tierPricing['male']['percent_off'],
+        'ticket_mdesc'            => trim((string)($tp['description_male'] ?? '')),
+        'ticket_fprice'           => cg_api_price_string($tierPricing['female']['original']),
+        'ticket_fdiscount'        => $tierPricing['female']['has_discount'] ? cg_api_price_string($tierPricing['female']['discount']) : '0',
+        'ticket_feffective_price' => cg_api_price_string($tierPricing['female']['effective']),
+        'ticket_fpercent_off'     => (int)$tierPricing['female']['percent_off'],
+        'ticket_fdesc'            => trim((string)($tp['description_female'] ?? '')),
+        'has_discount'            => (bool)$tierPricing['has_any_discount'],
+        'min_is_free'             => $tierMin ? !empty($tierMin['is_free']) : false,
+        'min_free_label'          => $tierMin ? (string)($tierMin['free_label'] ?? '') : '',
+        'min_effective_price'     => $tierMin ? cg_api_price_string($tierMin['effective']) : '0',
+        'min_original_price'      => $tierMin ? cg_api_price_string($tierMin['original']) : '0',
+        'min_has_discount'        => $tierMin ? !empty($tierMin['has_discount']) : false,
+        'min_percent_off'         => $tierMin ? (int)($tierMin['percent_off'] ?? 0) : 0,
+    ];
+}
 
 $ticketSum = $event->query("SELECT SUM(ticket_book) AS books FROM tbl_type_price WHERE eid=$eid")->fetch_assoc();
 $totalMembers = (string)($ticketSum['books'] ?? 0);
@@ -214,6 +262,7 @@ echo json_encode([
     "Result"                  => "true",
     "ResponseMsg"             => "Event Data Get Successfully!",
     "EventData"               => $v,
+    "Event_tickets"           => $eventTicketsApi,
     "Event_gallery"           => $g,
     "Event_venue_gallery"     => $venueGalleryApi,
     "Event_gallery_albums"    => $galleryAlbumsApi,

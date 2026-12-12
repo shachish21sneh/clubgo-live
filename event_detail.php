@@ -636,35 +636,37 @@ if (!empty($ev['similer_event'])) {
                         <hr style="border:none; border-top:1px solid var(--border);">
 
                         <div>
-                            <h4 style="font-size:15px; font-weight:700; margin-bottom:10px;">Available Passes & Time Slots</h4>
+                            <?php
+                                $coupleTickets = [];
+                                $singleTickets = [];
+                                foreach ($ticketTypes as $ttItem) {
+                                    $etNorm = strtolower(trim((string)($ttItem['entry_type'] ?? 'couple')));
+                                    if ($etNorm === 'single') {
+                                        $singleTickets[] = $ttItem;
+                                    } else {
+                                        $coupleTickets[] = $ttItem;
+                                    }
+                                }
+                                $bookBaseUrl = cg_book_url($ev);
+                                $bookJoin = (strpos($bookBaseUrl, '?') !== false) ? '&' : '?';
+                            ?>
                             <?php if (!empty($ticketTypes)): ?>
-                                <?php foreach ($ticketTypes as $tt): 
-                                    $tierPricing = cg_resolve_ticket_tier_pricing($tt);
-                                    $tierMinInfo = cg_tier_min_display_price($tt);
-                                    $isSingle = ($tierPricing['entry_type'] === 'single');
-                                    $ratioInfo = cg_parse_couple_ratio($tt);
-                                    $ratio = $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '';
-                                    $sTimeLbl = !empty($tt['start_time']) ? date('g:i A', strtotime($tt['start_time'])) : '';
-                                    $eTimeLbl = !empty($tt['end_time']) ? date('g:i A', strtotime($tt['end_time'])) : '';
-                                ?>
-                                <div class="booking-ticket-type">
-                                    <div class="ticket-header">
-                                        <div>
-                                            <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'General Entry'); ?></div>
-                                            <?php if ($sTimeLbl || $ratio !== ''): ?>
-                                                <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
-                                                    <?php echo $sTimeLbl ? ('Entry: ' . $sTimeLbl . ($eTimeLbl ? ' – ' . $eTimeLbl : '')) : ''; ?><?php echo ($sTimeLbl && $ratio !== '') ? ' • ' : ''; ?><?php echo $ratio !== '' ? ('Ratio ' . htmlspecialchars($ratio)) : ''; ?>
-                                                </div>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div class="ticket-price-val" style="font-size:14px;">
-                                            <?php if ($isSingle): ?>
-                                                <?php if ($tierPricing['single']['effective'] > 0): ?>
-                                                    <?php echo cg_render_price_html($tierPricing['single'], $currency, 'Free', true); ?>
-                                                <?php else: ?>
-                                                    <span style="color:var(--success);">Free</span>
-                                                <?php endif; ?>
-                                            <?php else: ?>
+                                <?php if (!empty($coupleTickets)): ?>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                                        <h4 style="font-size:14px; font-weight:800; margin:0; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-main);">Couple &amp; Group Tickets</h4>
+                                        <span style="font-size:11px; font-weight:700; color:var(--primary); background:rgba(233,30,99,0.08); padding:3px 9px; border-radius:999px;"><?php echo count($coupleTickets); ?> <?php echo count($coupleTickets) === 1 ? 'Pass' : 'Passes'; ?></span>
+                                    </div>
+                                    <?php foreach ($coupleTickets as $tt):
+                                        $tierPricing = cg_resolve_ticket_tier_pricing($tt);
+                                        $tierMinInfo = cg_tier_min_display_price($tt);
+                                        $passUrl = $bookBaseUrl . $bookJoin . 'mode=couple&tid=' . (int)$tt['id'];
+                                    ?>
+                                    <a href="<?php echo htmlspecialchars($passUrl); ?>" class="booking-ticket-type" style="display:block; text-decoration:none; color:inherit;">
+                                        <div class="ticket-header">
+                                            <div>
+                                                <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'General Entry'); ?></div>
+                                            </div>
+                                            <div class="ticket-price-val" style="font-size:14px;">
                                                 <?php if (!empty($tierMinInfo['is_free'])): ?>
                                                     <span style="color:var(--success);"><?php echo htmlspecialchars($tierMinInfo['free_label'] ?: 'Free Entry'); ?></span>
                                                 <?php elseif ($tierMinInfo && $tierMinInfo['effective'] > 0): ?>
@@ -672,41 +674,69 @@ if (!empty($ev['similer_event'])) {
                                                 <?php else: ?>
                                                     <span style="color:var(--success);">Free Entry</span>
                                                 <?php endif; ?>
-                                            <?php endif; ?>
+                                            </div>
                                         </div>
+                                        <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+                                            <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free', true); ?></strong></span>
+                                            <span>•</span>
+                                            <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, 'Free', true); ?></strong></span>
+                                            <span>•</span>
+                                            <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, 'Free', true); ?></strong></span>
+                                        </div>
+                                        <?php if (!empty(trim((string)($tt['details'] ?? '')))): ?>
+                                            <p style="font-size:12px; color:var(--text-muted); margin-top:4px; margin-bottom:0;"><?php echo htmlspecialchars(trim((string)$tt['details'])); ?></p>
+                                        <?php endif; ?>
+                                    </a>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+
+                                <?php if (!empty($coupleTickets) && !empty($singleTickets)): ?>
+                                    <hr style="border:none; border-top:1px dashed var(--border); margin:16px 0;">
+                                <?php endif; ?>
+
+                                <?php if (!empty($singleTickets)): ?>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                                        <h4 style="font-size:14px; font-weight:800; margin:0; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-main);">Single / Solo Tickets</h4>
+                                        <span style="font-size:11px; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:3px 9px; border-radius:999px;">Single Entry</span>
                                     </div>
-                                    <?php if ($isSingle): ?>
-                                    <?php
+                                    <?php foreach ($singleTickets as $tt):
+                                        $tierPricing = cg_resolve_ticket_tier_pricing($tt);
                                         $singlePassLabel = trim((string)($tt['single_name'] ?? ''));
                                         $singlePassDesc  = trim((string)($tt['description'] ?? ''));
+                                        $passUrl = $bookBaseUrl . $bookJoin . 'mode=single&tid=' . (int)$tt['id'];
                                     ?>
-                                    <?php if ($singlePassLabel !== '' || $singlePassDesc !== ''): ?>
-                                    <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
-                                        <?php if ($singlePassLabel !== ''): ?>
-                                            <span>Single Entry: <strong><?php echo htmlspecialchars($singlePassLabel); ?></strong></span>
+                                    <a href="<?php echo htmlspecialchars($passUrl); ?>" class="booking-ticket-type" style="display:block; text-decoration:none; color:inherit;">
+                                        <div class="ticket-header">
+                                            <div>
+                                                <div class="ticket-name"><?php echo htmlspecialchars($tt['name'] ?: 'Single Entry'); ?></div>
+                                            </div>
+                                            <div class="ticket-price-val" style="font-size:14px;">
+                                                <?php if ($tierPricing['single']['effective'] > 0): ?>
+                                                    <?php echo cg_render_price_html($tierPricing['single'], $currency, 'Free', true); ?>
+                                                <?php else: ?>
+                                                    <span style="color:var(--success);">Free</span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                        <?php if ($singlePassLabel !== '' || $singlePassDesc !== ''): ?>
+                                        <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+                                            <?php if ($singlePassLabel !== ''): ?>
+                                                <span>Pass: <strong><?php echo htmlspecialchars($singlePassLabel); ?></strong></span>
+                                            <?php endif; ?>
+                                            <?php if ($singlePassLabel !== '' && $singlePassDesc !== ''): ?>
+                                                <span>•</span>
+                                            <?php endif; ?>
+                                            <?php if ($singlePassDesc !== ''): ?>
+                                                <span><?php echo htmlspecialchars($singlePassDesc); ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                         <?php endif; ?>
-                                        <?php if ($singlePassLabel !== '' && $singlePassDesc !== ''): ?>
-                                            <span>•</span>
+                                        <?php if (!empty(trim((string)($tt['details'] ?? '')))): ?>
+                                            <p style="font-size:12px; color:var(--text-muted); margin-top:4px; margin-bottom:0;"><?php echo htmlspecialchars(trim((string)$tt['details'])); ?></p>
                                         <?php endif; ?>
-                                        <?php if ($singlePassDesc !== ''): ?>
-                                            <span><?php echo htmlspecialchars($singlePassDesc); ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <?php endif; ?>
-                                    <?php else: ?>
-                                    <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
-                                        <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free', true); ?></strong></span>
-                                        <span>•</span>
-                                        <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, 'Free', true); ?></strong></span>
-                                        <span>•</span>
-                                        <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, 'Free', true); ?></strong></span>
-                                    </div>
-                                    <?php endif; ?>
-                                    <?php if (!empty($tt['details'])): ?>
-                                        <p style="font-size:12px; color:var(--text-muted); margin-top:4px; margin-bottom:0;"><?php echo htmlspecialchars($tt['details']); ?></p>
-                                    <?php endif; ?>
-                                </div>
-                                <?php endforeach; ?>
+                                    </a>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <p style="font-size:13px; color:var(--text-muted);">No ticket passes available for online booking at this moment.</p>
                             <?php endif; ?>

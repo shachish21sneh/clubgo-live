@@ -243,6 +243,12 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                     <div id="dateChipsContainer" class="cg-chip-scroll"></div>
                 </div>
 
+                <!-- Step 1.5: ENTRY TYPE TABS (Separates Couple & Group Tickets vs Single / Solo Tickets) -->
+                <div class="detail-info-card" id="entryModeCard" style="display:none; padding:20px 24px;">
+                    <div class="cg-step-label" style="margin-bottom:12px;">TICKET CATEGORY</div>
+                    <div class="cg-entry-mode-tabs" id="entryModeTabsContainer"></div>
+                </div>
+
                 <!-- Step 2: SELECT TIME -->
                 <div class="detail-info-card" style="padding:22px 24px;">
                     <div class="cg-step-label">SELECT TIME</div>
@@ -253,7 +259,7 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
 
                 <!-- Step 3: TICKETS -->
                 <div class="detail-info-card" style="padding:22px 24px;">
-                    <div class="cg-step-label">TICKETS</div>
+                    <div class="cg-step-label" id="ticketsSectionLabel">TICKETS</div>
                     <div id="ticketCardsContainer" class="cg-ticket-grid">
                         <div class="cg-empty-hint">Please select a time slot to view available tickets</div>
                     </div>
@@ -618,6 +624,73 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
 </div>
 
 <?php if (!$isNonBooking && !empty($ticketList)): ?>
+<style>
+.cg-entry-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.cg-entry-mode-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s ease;
+}
+.cg-entry-mode-tab:hover {
+    border-color: var(--primary);
+    background: rgba(233, 30, 99, 0.03);
+}
+.cg-entry-mode-tab.active {
+    border-color: var(--primary);
+    background: rgba(233, 30, 99, 0.07);
+    box-shadow: 0 4px 12px rgba(233, 30, 99, 0.12);
+}
+.cg-entry-mode-tab-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+}
+.cg-entry-mode-tab-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+.cg-entry-mode-tab.active .cg-entry-mode-tab-title {
+    color: var(--primary);
+}
+.cg-entry-mode-tab-count {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-alt);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.cg-entry-mode-tab.active .cg-entry-mode-tab-count {
+    background: var(--primary);
+    color: #fff;
+}
+.cg-entry-mode-tab-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+@media (max-width: 560px) {
+    .cg-entry-mode-tabs {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
 <script>
 // Exact Mobile App TicketCalculator & Flow State (ported from TicketCalcuatore.dart + ticket.dart)
 const CURRENCY = <?php echo json_encode($currency); ?>;
@@ -637,8 +710,11 @@ let timeGroupedTickets = {};
 let uniqueTimes = [];
 
 let selectedDateStr = ''; // YYYY-MM-DD
+let selectedEntryMode = 'couple'; // 'couple' | 'single'
 let selectedTimeStr = ''; // HH:mm:ss
 let selectedTicket = null;
+let hasCoupleTickets = false;
+let hasSingleTickets = false;
 
 // Calculator State (dynamically populated from admin-configured tier ratio)
 let calc = {
@@ -1045,6 +1121,80 @@ function updateRatioHintUI() {
     }
 }
 
+function getTicketEntryMode(t) {
+    return (String((t && t.entry_type) || 'couple').trim().toLowerCase() === 'single') ? 'single' : 'couple';
+}
+
+function getTicketMinEffectivePrice(t) {
+    if (!t) return 0;
+    if (getTicketEntryMode(t) === 'single') {
+        return resolveUnitPrice(t.ticket_price, t.ticket_discount).effective;
+    }
+    const vals = [
+        resolveUnitPrice(t.ticket_cprice, t.ticket_cdiscount).effective,
+        resolveUnitPrice(t.ticket_fprice, t.ticket_fdiscount).effective,
+        resolveUnitPrice(t.ticket_mprice, t.ticket_mdiscount).effective
+    ];
+    return Math.min(...vals);
+}
+
+function renderEntryModeTabs() {
+    const card = document.getElementById('entryModeCard');
+    const container = document.getElementById('entryModeTabsContainer');
+    const secLabel = document.getElementById('ticketsSectionLabel');
+    if (secLabel) {
+        secLabel.innerText = selectedEntryMode === 'single'
+            ? 'SINGLE / SOLO TICKETS'
+            : 'COUPLE & GROUP TICKETS';
+    }
+    if (!card || !container) return;
+
+    const coupleCount = TICKET_LIST.filter(t => getTicketEntryMode(t) === 'couple').length;
+    const singleCount = TICKET_LIST.filter(t => getTicketEntryMode(t) === 'single').length;
+    hasCoupleTickets = coupleCount > 0;
+    hasSingleTickets = singleCount > 0;
+
+    if (!hasCoupleTickets || !hasSingleTickets) {
+        card.style.display = 'none';
+        return;
+    }
+
+    card.style.display = 'block';
+    container.innerHTML = `
+        <button type="button" class="cg-entry-mode-tab ${selectedEntryMode === 'couple' ? 'active' : ''}" onclick="onSelectEntryMode('couple')">
+            <div class="cg-entry-mode-tab-top">
+                <span class="cg-entry-mode-tab-title">Couple &amp; Group Tickets</span>
+                <span class="cg-entry-mode-tab-count">${coupleCount} ${coupleCount === 1 ? 'Pass' : 'Passes'}</span>
+            </div>
+            <span class="cg-entry-mode-tab-sub">Guestlist, VIP &amp; couple/female passes</span>
+        </button>
+        <button type="button" class="cg-entry-mode-tab ${selectedEntryMode === 'single' ? 'active' : ''}" onclick="onSelectEntryMode('single')">
+            <div class="cg-entry-mode-tab-top">
+                <span class="cg-entry-mode-tab-title">Single / Solo Tickets</span>
+                <span class="cg-entry-mode-tab-count">${singleCount} ${singleCount === 1 ? 'Pass' : 'Passes'}</span>
+            </div>
+            <span class="cg-entry-mode-tab-sub">Standalone single entry — no couple required</span>
+        </button>
+    `;
+}
+
+function onSelectEntryMode(mode) {
+    const norm = (mode === 'single') ? 'single' : 'couple';
+    if (norm === 'single' && !hasSingleTickets) return;
+    if (norm === 'couple' && !hasCoupleTickets) return;
+    selectedEntryMode = norm;
+    selectedTicket = null;
+    resetCounters();
+    renderEntryModeTabs();
+    rebuildSortedTimesForDate(selectedDateStr);
+    selectedTimeStr = findFirstAvailableTime(selectedDateStr);
+    renderTimes();
+    renderTickets();
+    if (selectedTimeStr && timeGroupedTickets[selectedTimeStr] && timeGroupedTickets[selectedTimeStr].length > 0) {
+        selectTicketTier(timeGroupedTickets[selectedTimeStr][0]);
+    }
+}
+
 // 1. Generate Dates (mirrors generateDateList in ticket.dart)
 function initDatesAndTimes() {
     const start = parseYMD(EVENT_SDATE);
@@ -1066,8 +1216,28 @@ function initDatesAndTimes() {
         }
     }
 
-    // Group tickets by ticket_stime and sort chronologically (mirrors groupTicketsByTime in ticket.dart)
-    rebuildSortedTimesForDate('');
+    // Determine initial entry mode (respect ?mode=single|couple and ?tid=...)
+    const params = new URLSearchParams(window.location.search);
+    const urlMode = String(params.get('mode') || '').trim().toLowerCase();
+    const urlTid = String(params.get('tid') || '').trim();
+    const coupleList = TICKET_LIST.filter(t => getTicketEntryMode(t) === 'couple');
+    const singleList = TICKET_LIST.filter(t => getTicketEntryMode(t) === 'single');
+    hasCoupleTickets = coupleList.length > 0;
+    hasSingleTickets = singleList.length > 0;
+
+    let preselectedTicket = null;
+    if (urlTid) {
+        preselectedTicket = TICKET_LIST.find(t => String(t.typeid) === urlTid) || null;
+    }
+    if (preselectedTicket) {
+        selectedEntryMode = getTicketEntryMode(preselectedTicket);
+    } else if (urlMode === 'single' && hasSingleTickets) {
+        selectedEntryMode = 'single';
+    } else if (urlMode === 'couple' && hasCoupleTickets) {
+        selectedEntryMode = 'couple';
+    } else {
+        selectedEntryMode = hasCoupleTickets ? 'couple' : 'single';
+    }
 
     // Auto-select today if present, else first non-past date
     const today = new Date();
@@ -1087,19 +1257,22 @@ function initDatesAndTimes() {
     }
 
     renderDates();
+    renderEntryModeTabs();
     if (selectedDateStr) {
-        // Apply independent chronological sorting for the selected date
         rebuildSortedTimesForDate(selectedDateStr);
-        // Auto-select first available non-past time slot
-        const firstValidTime = findFirstAvailableTime(selectedDateStr);
-        if (firstValidTime) {
-            selectedTimeStr = firstValidTime;
+        if (preselectedTicket && preselectedTicket.ticket_stime && timeGroupedTickets[preselectedTicket.ticket_stime]) {
+            selectedTimeStr = preselectedTicket.ticket_stime;
+        } else {
+            const firstValidTime = findFirstAvailableTime(selectedDateStr);
+            selectedTimeStr = firstValidTime || '';
         }
         renderTimes();
         renderTickets();
-        // Auto-select first ticket tier if available
-        if (selectedTimeStr && timeGroupedTickets[selectedTimeStr] && timeGroupedTickets[selectedTimeStr].length > 0) {
-            selectTicketTier(timeGroupedTickets[selectedTimeStr][0]);
+        const slotList = (selectedTimeStr && timeGroupedTickets[selectedTimeStr]) ? timeGroupedTickets[selectedTimeStr] : [];
+        if (preselectedTicket && slotList.some(t => String(t.typeid) === String(preselectedTicket.typeid))) {
+            selectTicketTier(slotList.find(t => String(t.typeid) === String(preselectedTicket.typeid)));
+        } else if (slotList.length > 0) {
+            selectTicketTier(slotList[0]);
         }
     }
 }
@@ -1108,6 +1281,10 @@ function rebuildSortedTimesForDate(dateYmd) {
     timeGroupedTickets = {};
     const rawTimes = [];
     TICKET_LIST.forEach(t => {
+        // Strictly separate Single / Solo tickets from Couple & Group tickets
+        if (getTicketEntryMode(t) !== selectedEntryMode) {
+            return;
+        }
         // If individual tickets carry a specific date, scope them to the selected date
         if (dateYmd && t.ticket_date && String(t.ticket_date).split(' ')[0] !== dateYmd) {
             return;
@@ -1120,6 +1297,14 @@ function rebuildSortedTimesForDate(dateYmd) {
         timeGroupedTickets[tm].push(t);
     });
     uniqueTimes = sortTimesChronologically(rawTimes, EVENT_STIME);
+    Object.keys(timeGroupedTickets).forEach(tm => {
+        timeGroupedTickets[tm].sort((a, b) => {
+            const pa = getTicketMinEffectivePrice(a);
+            const pb = getTicketMinEffectivePrice(b);
+            if (pa !== pb) return pa - pb;
+            return (parseInt(a.typeid, 10) || 0) - (parseInt(b.typeid, 10) || 0);
+        });
+    });
 }
 
 function isTimePastForDate(dateYmd, timeStr) {
