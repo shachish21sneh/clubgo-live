@@ -7,7 +7,7 @@ $uid = isset($data['uid']) ? (int)$data['uid'] : 0;
 
 $today = date("Y-m-d");
 
-$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address 
+$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, non_booking 
                             FROM tbl_event 
                             WHERE status = 1 AND sdate >= '$today'
                             ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
@@ -63,29 +63,46 @@ if ($eventlist && $eventlist->num_rows > 0) {
             }
         }
 
-        // Ticket Totals
-        $tRes = $event->query("SELECT eid, SUM(ticket_book) AS books FROM tbl_type_price WHERE eid IN ($eidString) GROUP BY eid");
+        // Ticket Totals & Starting Prices
+        $priceBuckets = [];
+        $tRes = $event->query("SELECT eid, ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid IN ($eidString)");
         if ($tRes) {
             while ($tr = $tRes->fetch_assoc()) {
-                $ticketsMap[(int)$tr['eid']] = (string)($tr['books'] ?? 0);
+                $eKey = (int)$tr['eid'];
+                $ticketsMap[$eKey] = (string)((int)($ticketsMap[$eKey] ?? 0) + (int)($tr['ticket_book'] ?? 0));
+                if ((int)($tr['status'] ?? 1) === 1) $priceBuckets[$eKey]['active'][] = $tr;
+                $priceBuckets[$eKey]['all'][] = $tr;
             }
+        }
+        $minPriceMap = [];
+        foreach ($priceBuckets as $eKey => $b) {
+            $minPriceMap[$eKey] = cg_event_min_display_price(!empty($b['active']) ? $b['active'] : ($b['all'] ?? []));
         }
     }
 
     foreach ($rawEvents as $ev) {
         $eid = (int)$ev['id'];
+        $minP = $minPriceMap[$eid] ?? null;
         $date = date_create($ev['sdate']);
         $v[] = [
-            'event_id'          => (string)$eid,
-            'priority'          => (int)($ev['priority'] ?? 0),
-            'event_title'       => $ev['title'],
-            'event_img'         => $ev['cover_img'] ?: $ev['img'],
-            'event_sdate'       => $date ? date_format($date, "d F") : '',
-            'event_address'     => $ev['address'] ?? '',
-            'IS_BOOKMARK'       => isset($userBookmarks[$eid]) ? 1 : 0,
-            'sponsore_list'     => $sponsorMap[$eid] ?? (object)[],
-            'member_list'       => $membersMap[$eid] ?? [],
-            'total_member_list' => $ticketsMap[$eid] ?? "0"
+            'event_id'              => (string)$eid,
+            'priority'              => (int)($ev['priority'] ?? 0),
+            'event_title'           => $ev['title'],
+            'event_img'             => $ev['cover_img'] ?: $ev['img'],
+            'non_booking'           => $ev['non_booking'] ?? '',
+            'event_sdate'           => $date ? date_format($date, "d F") : '',
+            'event_address'         => $ev['address'] ?? '',
+            'ticket_price'          => $minP ? cg_api_price_string($minP['effective']) : '0',
+            'ticket_original_price' => $minP ? cg_api_price_string($minP['original']) : '0',
+            'ticket_has_discount'   => $minP ? !empty($minP['has_discount']) : false,
+            'ticket_percent_off'    => $minP ? (int)($minP['percent_off'] ?? 0) : 0,
+            'ticket_is_free'        => $minP ? !empty($minP['is_free']) : true,
+            'ticket_free_label'     => $minP ? (string)($minP['free_label'] ?? '') : 'Free Entry',
+            'ticket_free_detail'    => $minP ? (string)($minP['free_detail'] ?? '') : '',
+            'IS_BOOKMARK'           => isset($userBookmarks[$eid]) ? 1 : 0,
+            'sponsore_list'         => $sponsorMap[$eid] ?? (object)[],
+            'member_list'           => $membersMap[$eid] ?? [],
+            'total_member_list'     => $ticketsMap[$eid] ?? "0"
         ];
     }
 }

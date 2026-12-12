@@ -58,13 +58,24 @@ if ($uid > 0) {
     }
 }
 
-// 3. Pre-fetch Ticket Booking Totals into memory map O(1) lookup
+// 3. Pre-fetch Ticket Booking Totals & Starting Prices into memory map O(1) lookup
 $eventTicketsMap = [];
-$tRes = $event->query("SELECT eid, SUM(ticket_book) AS books FROM tbl_type_price GROUP BY eid");
+$eventPriceRowsMap = [];
+$tRes = $event->query("SELECT eid, ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price");
 if ($tRes) {
     while ($tr = $tRes->fetch_assoc()) {
-        $eventTicketsMap[(int)$tr['eid']] = (string)($tr['books'] ?? 0);
+        $eKey = (int)$tr['eid'];
+        $eventTicketsMap[$eKey] = (string)((int)($eventTicketsMap[$eKey] ?? 0) + (int)($tr['ticket_book'] ?? 0));
+        if ((int)($tr['status'] ?? 1) === 1) {
+            $eventPriceRowsMap[$eKey]['active'][] = $tr;
+        }
+        $eventPriceRowsMap[$eKey]['all'][] = $tr;
     }
+}
+$eventMinPriceMap = [];
+foreach ($eventPriceRowsMap as $eKey => $buckets) {
+    $rowsToUse = !empty($buckets['active']) ? $buckets['active'] : ($buckets['all'] ?? []);
+    $eventMinPriceMap[$eKey] = cg_event_min_display_price($rowsToUse);
 }
 
 // 4. Pre-fetch Sponsors into memory map O(1) lookup
@@ -102,25 +113,34 @@ if ($mRes) {
 $eventCache = [];
 
 function getFastEventData($ev, $userBookmarks, $sponsorMap, $membersMap, $eventTicketsMap) {
-    global $eventCache;
+    global $eventCache, $eventMinPriceMap;
     $eid = (int)$ev['id'];
     if (isset($eventCache[$eid])) {
         return $eventCache[$eid];
     }
 
+    $minP = $eventMinPriceMap[$eid] ?? null;
     $date = date_create($ev['sdate']);
     $data = [
-        'event_id'          => (string)$eid,
-        'priority'          => (int)($ev['priority'] ?? 0),
-        'event_title'       => $ev['title'],
-        'event_img'         => $ev['cover_img'] ?: $ev['img'],
-        'is_booked'         => $ev['is_booked'] ?? 0,
-        'event_sdate'       => $date ? date_format($date, "d F") : '',
-        'event_address'     => $ev['address'] ?? '',
-        'IS_BOOKMARK'       => isset($userBookmarks[$eid]) ? 1 : 0,
-        'sponsore_list'     => $sponsorMap[$eid] ?? [],
-        'member_list'       => $membersMap[$eid] ?? [],
-        'total_member_list' => $eventTicketsMap[$eid] ?? "0"
+        'event_id'              => (string)$eid,
+        'priority'              => (int)($ev['priority'] ?? 0),
+        'event_title'           => $ev['title'],
+        'event_img'             => $ev['cover_img'] ?: $ev['img'],
+        'is_booked'             => $ev['is_booked'] ?? 0,
+        'non_booking'           => $ev['non_booking'] ?? '',
+        'event_sdate'           => $date ? date_format($date, "d F") : '',
+        'event_address'         => $ev['address'] ?? '',
+        'ticket_price'          => $minP ? cg_api_price_string($minP['effective']) : '0',
+        'ticket_original_price' => $minP ? cg_api_price_string($minP['original']) : '0',
+        'ticket_has_discount'   => $minP ? !empty($minP['has_discount']) : false,
+        'ticket_percent_off'    => $minP ? (int)($minP['percent_off'] ?? 0) : 0,
+        'ticket_is_free'        => $minP ? !empty($minP['is_free']) : true,
+        'ticket_free_label'     => $minP ? (string)($minP['free_label'] ?? '') : 'Free Entry',
+        'ticket_free_detail'    => $minP ? (string)($minP['free_detail'] ?? '') : '',
+        'IS_BOOKMARK'           => isset($userBookmarks[$eid]) ? 1 : 0,
+        'sponsore_list'         => $sponsorMap[$eid] ?? [],
+        'member_list'           => $membersMap[$eid] ?? [],
+        'total_member_list'     => $eventTicketsMap[$eid] ?? "0"
     ];
 
     $eventCache[$eid] = $data;
@@ -129,7 +149,7 @@ function getFastEventData($ev, $userBookmarks, $sponsorMap, $membersMap, $eventT
 
 // 6. Upcoming events (Current & Future only, sorted by priority ASC)
 $v = [];
-$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' AND event_status='Pending' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 20");
+$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked, non_booking FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' AND event_status='Pending' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 20");
 if ($eventlist) {
     while ($ev = $eventlist->fetch_assoc()) {
         $v[] = getFastEventData($ev, $userBookmarks, $sponsorMap, $membersMap, $eventTicketsMap);
@@ -138,7 +158,7 @@ if ($eventlist) {
 
 // 7. Trending events (Current & Future only, sorted by priority ASC)
 $sec = [];
-$eventlistc = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 5");
+$eventlistc = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked, non_booking FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 5");
 if ($eventlistc) {
     while ($evc = $eventlistc->fetch_assoc()) {
         $sec[] = getFastEventData($evc, $userBookmarks, $sponsorMap, $membersMap, $eventTicketsMap);
@@ -152,7 +172,7 @@ if ($lats != 0.0 && $longs != 0.0) {
         SELECT (((ACOS(SIN(($lats*PI()/180)) * SIN((latitude*PI()/180))
         + COS(($lats*PI()/180)) * COS((latitude*PI()/180))
         * COS((($longs-longtitude)*PI()/180))))*180/PI())*60*1.1515*1.609344) AS distance,
-        id, priority, title, img, address, sdate, stime, is_booked, etime, cover_img
+        id, priority, title, img, address, sdate, stime, is_booked, non_booking, etime, cover_img
         FROM tbl_event
         WHERE status=1 AND sdate >= '$timestamp'
         ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, distance ASC, sdate ASC LIMIT 10
@@ -160,7 +180,7 @@ if ($lats != 0.0 && $longs != 0.0) {
 } else {
     $eventlists = $event->query("
         SELECT 0 AS distance,
-        id, priority, title, img, address, sdate, stime, is_booked, etime, cover_img
+        id, priority, title, img, address, sdate, stime, is_booked, non_booking, etime, cover_img
         FROM tbl_event
         WHERE status=1 AND sdate >= '$timestamp'
         ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10
@@ -180,7 +200,7 @@ if ($eventlists) {
 $pop = [];
 $month = date("m");
 $year = date("Y");
-$eve = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' AND MONTH(sdate) = $month AND YEAR(sdate) = $year ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 15");
+$eve = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, is_booked, non_booking FROM tbl_event WHERE status=1 AND sdate >= '$timestamp' AND MONTH(sdate) = $month AND YEAR(sdate) = $year ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 15");
 if ($eve) {
     while ($e = $eve->fetch_assoc()) {
         $pop[] = getFastEventData($e, $userBookmarks, $sponsorMap, $membersMap, $eventTicketsMap);

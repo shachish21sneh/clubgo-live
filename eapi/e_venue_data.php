@@ -123,7 +123,7 @@ $row['similarvenue'] = $similarVenues;
 // 4. Hosted Events at Venue (Current & Future only)
 $se = [];
 $today = date("Y-m-d");
-$evResult = $event->query("SELECT id, priority, title, img, sdate, stime, address, payment_type, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND sdate >= '$today' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
+$evResult = $event->query("SELECT id, priority, title, img, sdate, stime, address, payment_type, non_booking, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND sdate >= '$today' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
 if ($evResult && $evResult->num_rows > 0) {
     // User bookmarks
     $userBookmarks = [];
@@ -147,21 +147,40 @@ if ($evResult && $evResult->num_rows > 0) {
         $members = [];
         if ($mRes) while ($mr = $mRes->fetch_assoc()) $members[] = $mr['pro_pic'];
 
-        $ticket = $event->query("SELECT SUM(ticket_book) as books FROM tbl_type_price WHERE eid = $eid")->fetch_assoc();
+        $ticketRows = [];
+        $ticketBooks = 0;
+        $tAllRes = $event->query("SELECT ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid = $eid");
+        $activeTicketRows = [];
+        if ($tAllRes) {
+            while ($tr = $tAllRes->fetch_assoc()) {
+                $ticketBooks += (int)($tr['ticket_book'] ?? 0);
+                if ((int)($tr['status'] ?? 1) === 1) $activeTicketRows[] = $tr;
+                $ticketRows[] = $tr;
+            }
+        }
+        $minP = cg_event_min_display_price(!empty($activeTicketRows) ? $activeTicketRows : $ticketRows);
 
         $se[] = [
-            'event_id'          => (string)$eid,
-            'priority'          => (int)($rownew['priority'] ?? 0),
-            'event_title'       => $rownew['title'],
-            'event_img'         => $rownew['img'],
-            'event_sdate'       => date("d M", strtotime($rownew['sdate'])),
-            'event_time'        => date("h:i A", strtotime($rownew['stime'])),
-            'event_address'     => $rownew['address'],
-            'payment_type'      => $rownew['payment_type'],
-            'category'          => $cTitles,
-            'IS_BOOKMARK'       => isset($userBookmarks[$eid]) ? 1 : 0,
-            'member_list'       => $members,
-            'total_member_list' => (int)($ticket['books'] ?? 0)
+            'event_id'              => (string)$eid,
+            'priority'              => (int)($rownew['priority'] ?? 0),
+            'event_title'           => $rownew['title'],
+            'event_img'             => $rownew['img'],
+            'event_sdate'           => date("d M", strtotime($rownew['sdate'])),
+            'event_time'            => date("h:i A", strtotime($rownew['stime'])),
+            'event_address'         => $rownew['address'],
+            'payment_type'          => $rownew['payment_type'],
+            'non_booking'           => $rownew['non_booking'] ?? '',
+            'ticket_price'          => $minP ? cg_api_price_string($minP['effective']) : '0',
+            'ticket_original_price' => $minP ? cg_api_price_string($minP['original']) : '0',
+            'ticket_has_discount'   => $minP ? !empty($minP['has_discount']) : false,
+            'ticket_percent_off'    => $minP ? (int)($minP['percent_off'] ?? 0) : 0,
+            'ticket_is_free'        => $minP ? !empty($minP['is_free']) : true,
+            'ticket_free_label'     => $minP ? (string)($minP['free_label'] ?? '') : 'Free Entry',
+            'ticket_free_detail'    => $minP ? (string)($minP['free_detail'] ?? '') : '',
+            'category'              => $cTitles,
+            'IS_BOOKMARK'           => isset($userBookmarks[$eid]) ? 1 : 0,
+            'member_list'           => $members,
+            'total_member_list'     => $ticketBooks
         ];
     }
 }
