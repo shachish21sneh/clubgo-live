@@ -1195,7 +1195,6 @@ function renderTickets() {
     const list = timeGroupedTickets[selectedTimeStr];
     container.innerHTML = list.map((t, idx) => {
         const isSelected = selectedTicket && selectedTicket.typeid === t.typeid;
-        const endLbl = t.ticket_etime ? (' - ' + formatTime12(t.ticket_etime)) : '';
         const soldOut = (t.tlimit > 0 && t.ticket_limit <= 0);
         const offerBadge = t.has_discount ? '<span class="cg-ticket-discount-tag">Discount</span>' : '';
         return `<button type="button" class="cg-ticket-pill-card ${isSelected ? 'active' : ''} ${soldOut ? 'disabled' : ''}"
@@ -1205,10 +1204,7 @@ function renderTickets() {
                         ${offerBadge}
                     </div>
                     ${t.ticket_details ? `<div class="cg-ticket-pill-sub">${escapeHtml(t.ticket_details)}</div>` : ''}
-                    <div class="cg-ticket-pill-meta">
-                        <span>${formatTime12(t.ticket_stime)}${endLbl}</span>
-                        ${soldOut ? '<span style="color:var(--danger);font-weight:700;">Sold Out</span>' : (t.ratio_enabled && (t.couple_ratio_display || t.couple_ratio) ? `<span>Ratio ${escapeHtml(t.couple_ratio_display || t.couple_ratio)}</span>` : '')}
-                    </div>
+                    ${soldOut ? '<div class="cg-ticket-pill-meta"><span style="color:var(--danger);font-weight:700;">Sold Out</span></div>' : ''}
                 </button>`;
     }).join('');
 }
