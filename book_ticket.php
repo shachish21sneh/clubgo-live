@@ -259,59 +259,80 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                     </div>
                 </div>
 
-                <!-- Step 4: GUEST SELECTION (Couple / Male / Female with Dynamic Ratio Validation) -->
+                <!-- Step 4: GUEST SELECTION (Single Ticket OR Couple / Male / Female with Dynamic Ratio Validation) -->
                 <div class="detail-info-card" id="guestCounterCard" style="display:none; padding:22px 24px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-                        <div class="cg-step-label" style="margin-bottom:0;">SELECT GUESTS</div>
+                        <div class="cg-step-label" style="margin-bottom:0;" id="guestCardHeading">SELECT GUESTS</div>
                         <span class="badge badge-primary" id="ratioRuleBadge" style="display:none;"></span>
                     </div>
 
-                    <div id="ratioHintNote" class="cg-ratio-hint">
-                        Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
-                    </div>
-
-                    <!-- Couple Row -->
-                    <div class="cg-guest-row">
-                        <div class="cg-guest-info">
-                            <div class="cg-guest-title">
-                                Couple <span class="cg-guest-price" id="couplePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                    <!-- Single Entry Mode (shown ONLY when entry_type === 'single') -->
+                    <div id="singleGuestContainer" style="display:none;">
+                        <div class="cg-guest-row" style="border-bottom:none; padding-bottom:0;">
+                            <div class="cg-guest-info">
+                                <div class="cg-guest-title">
+                                    <span id="singleGuestNameLabel">Single Entry</span>
+                                    <span class="cg-guest-price" id="singlePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                                </div>
+                                <div class="cg-guest-desc" id="singleDescLabel"></div>
                             </div>
-                            <div class="cg-guest-desc" id="coupleDescLabel"></div>
-                        </div>
-                        <div class="cg-counter-box">
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', -1)" aria-label="Remove Couple">−</button>
-                            <span class="cg-counter-val" id="coupleCounterVal">00</span>
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', 1)" aria-label="Add Couple">+</button>
-                        </div>
-                    </div>
-
-                    <!-- Male Row -->
-                    <div class="cg-guest-row">
-                        <div class="cg-guest-info">
-                            <div class="cg-guest-title">
-                                Male <span class="cg-guest-price" id="malePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                            <div class="cg-counter-box">
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('single', -1)" aria-label="Remove Single Ticket">−</button>
+                                <span class="cg-counter-val" id="singleCounterVal">00</span>
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('single', 1)" aria-label="Add Single Ticket">+</button>
                             </div>
-                            <div class="cg-guest-desc" id="maleDescLabel"></div>
-                        </div>
-                        <div class="cg-counter-box">
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('male', -1)" aria-label="Remove Male">−</button>
-                            <span class="cg-counter-val" id="maleCounterVal">00</span>
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('male', 1)" aria-label="Add Male">+</button>
                         </div>
                     </div>
 
-                    <!-- Female Row -->
-                    <div class="cg-guest-row" style="border-bottom:none; padding-bottom:0;">
-                        <div class="cg-guest-info">
-                            <div class="cg-guest-title">
-                                Female <span class="cg-guest-price" id="femalePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
-                            </div>
-                            <div class="cg-guest-desc" id="femaleDescLabel"></div>
+                    <!-- Couple Entry Mode (shown ONLY when entry_type === 'couple') -->
+                    <div id="coupleGuestContainer">
+                        <div id="ratioHintNote" class="cg-ratio-hint">
+                            Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
                         </div>
-                        <div class="cg-counter-box">
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('female', -1)" aria-label="Remove Female">−</button>
-                            <span class="cg-counter-val" id="femaleCounterVal">00</span>
-                            <button type="button" class="cg-circle-btn" onclick="handleCounter('female', 1)" aria-label="Add Female">+</button>
+
+                        <!-- Couple Row -->
+                        <div class="cg-guest-row">
+                            <div class="cg-guest-info">
+                                <div class="cg-guest-title">
+                                    Couple <span class="cg-guest-price" id="couplePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                                </div>
+                                <div class="cg-guest-desc" id="coupleDescLabel"></div>
+                            </div>
+                            <div class="cg-counter-box">
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', -1)" aria-label="Remove Couple">−</button>
+                                <span class="cg-counter-val" id="coupleCounterVal">00</span>
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('couple', 1)" aria-label="Add Couple">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Male Row -->
+                        <div class="cg-guest-row">
+                            <div class="cg-guest-info">
+                                <div class="cg-guest-title">
+                                    Male <span class="cg-guest-price" id="malePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                                </div>
+                                <div class="cg-guest-desc" id="maleDescLabel"></div>
+                            </div>
+                            <div class="cg-counter-box">
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('male', -1)" aria-label="Remove Male">−</button>
+                                <span class="cg-counter-val" id="maleCounterVal">00</span>
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('male', 1)" aria-label="Add Male">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Female Row -->
+                        <div class="cg-guest-row" style="border-bottom:none; padding-bottom:0;">
+                            <div class="cg-guest-info">
+                                <div class="cg-guest-title">
+                                    Female <span class="cg-guest-price" id="femalePriceLabel"><?php echo htmlspecialchars($currency); ?>0</span>
+                                </div>
+                                <div class="cg-guest-desc" id="femaleDescLabel"></div>
+                            </div>
+                            <div class="cg-counter-box">
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('female', -1)" aria-label="Remove Female">−</button>
+                                <span class="cg-counter-val" id="femaleCounterVal">00</span>
+                                <button type="button" class="cg-circle-btn" onclick="handleCounter('female', 1)" aria-label="Add Female">+</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -967,10 +988,27 @@ function addCoupleFromRatioModal() {
     handleCounter('couple', 1);
 }
 
+function isSingleEntrySelected() {
+    return !!(selectedTicket && String(selectedTicket.entry_type || '').trim().toLowerCase() === 'single');
+}
+
+function getSingleTicketLabel() {
+    if (!selectedTicket) return 'Single Entry';
+    const sName = String(selectedTicket.ticket_singlename || '').trim();
+    if (sName) return sName;
+    const tName = String(selectedTicket.ticket_name || '').trim();
+    return tName || 'Single Entry';
+}
+
 function updateRatioHintUI() {
     const badgeEl = document.getElementById('ratioRuleBadge');
     const hintEl = document.getElementById('ratioHintNote');
     if (!hintEl) return;
+
+    if (isSingleEntrySelected()) {
+        if (badgeEl) badgeEl.style.display = 'none';
+        return;
+    }
 
     if (!selectedTicket || !calc.ratioEnabled) {
         if (badgeEl) badgeEl.style.display = 'none';
@@ -1218,8 +1256,10 @@ function onSelectTicketIndex(idx) {
 
 function selectTicketTier(ticket) {
     selectedTicket = ticket;
-    const parsedRatio = parseRatio(ticket);
+    const isSingle = (String(ticket.entry_type || '').trim().toLowerCase() === 'single');
+    const parsedRatio = isSingle ? { enabled: false, cr: 0, minQ: 0, mr: 0, raw: '', display: '' } : parseRatio(ticket);
     calc = {
+        singleQty: 0,
         couples: 0,
         males: 0,
         females: 0,
@@ -1235,17 +1275,19 @@ function selectTicketTier(ticket) {
     appliedCoupon = null;
     updateCouponUI();
 
-    // Update guest price & description labels with original + discounted pricing
-    const isSingle = (ticket.entry_type === 'single');
+    const singleBox = document.getElementById('singleGuestContainer');
+    const coupleBox = document.getElementById('coupleGuestContainer');
+    const headingEl = document.getElementById('guestCardHeading');
+
+    // Update guest price & description labels based on entry_type (Single vs Couple)
     if (isSingle) {
         const singleUnit = resolveUnitPrice(ticket.ticket_price, ticket.ticket_discount);
-        const coupleUnit = resolveUnitPrice(singleUnit.original * 2, singleUnit.hasDiscount ? singleUnit.discount * 2 : 0);
-        document.getElementById('couplePriceLabel').innerHTML = renderUnitPriceHtml(coupleUnit, true);
-        document.getElementById('malePriceLabel').innerHTML = renderUnitPriceHtml(singleUnit, true);
-        document.getElementById('femalePriceLabel').innerHTML = renderUnitPriceHtml(singleUnit, true);
-        document.getElementById('coupleDescLabel').innerText = ticket.ticket_desc || '';
-        document.getElementById('maleDescLabel').innerText = ticket.ticket_desc || '';
-        document.getElementById('femaleDescLabel').innerText = ticket.ticket_desc || '';
+        document.getElementById('singleGuestNameLabel').innerText = getSingleTicketLabel();
+        document.getElementById('singlePriceLabel').innerHTML = renderUnitPriceHtml(singleUnit, true);
+        document.getElementById('singleDescLabel').innerText = ticket.ticket_desc || ticket.ticket_details || '';
+        if (singleBox) singleBox.style.display = 'block';
+        if (coupleBox) coupleBox.style.display = 'none';
+        if (headingEl) headingEl.innerText = 'SELECT TICKET QUANTITY';
     } else {
         const coupleUnit = resolveUnitPrice(ticket.ticket_cprice, ticket.ticket_cdiscount);
         const maleUnit = resolveUnitPrice(ticket.ticket_mprice, ticket.ticket_mdiscount);
@@ -1256,6 +1298,9 @@ function selectTicketTier(ticket) {
         document.getElementById('coupleDescLabel').innerText = ticket.ticket_cdesc || '';
         document.getElementById('maleDescLabel').innerText = ticket.ticket_mdesc || '';
         document.getElementById('femaleDescLabel').innerText = ticket.ticket_fdesc || '';
+        if (singleBox) singleBox.style.display = 'none';
+        if (coupleBox) coupleBox.style.display = 'block';
+        if (headingEl) headingEl.innerText = 'SELECT GUESTS';
     }
 
     document.getElementById('guestCounterCard').style.display = 'block';
@@ -1268,6 +1313,7 @@ function selectTicketTier(ticket) {
 }
 
 function resetCounters() {
+    calc.singleQty = 0;
     calc.couples = 0;
     calc.males = 0;
     calc.females = 0;
@@ -1278,10 +1324,25 @@ function resetCounters() {
     recalcPricing();
 }
 
-// Dynamic Couple & Male Stag Ratio Counter Logic
+// Dynamic Single Qty OR Couple & Male Stag Ratio Counter Logic
 function handleCounter(kind, delta) {
     if (!selectedTicket) {
         showBookingToast('Please select a ticket first.', 'error');
+        return;
+    }
+
+    if (kind === 'single') {
+        if (delta > 0) {
+            calc.singleQty = (calc.singleQty || 0) + 1;
+        } else if ((calc.singleQty || 0) > 0) {
+            calc.singleQty--;
+        }
+        updateCounterDisplay();
+        recalcPricing();
+        return;
+    }
+
+    if (isSingleEntrySelected()) {
         return;
     }
 
@@ -1342,10 +1403,19 @@ function pad2(n) {
 }
 
 function updateCounterDisplay() {
+    const sQty = calc.singleQty || 0;
+    const singleCounterEl = document.getElementById('singleCounterVal');
+    if (singleCounterEl) singleCounterEl.innerText = pad2(sQty);
     document.getElementById('coupleCounterVal').innerText = pad2(calc.couples);
     document.getElementById('maleCounterVal').innerText = pad2(calc.males);
     document.getElementById('femaleCounterVal').innerText = pad2(calc.females);
-    document.getElementById('sidebarGuestsVal').innerText = `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
+    if (isSingleEntrySelected()) {
+        document.getElementById('sidebarGuestsVal').innerText = sQty > 0
+            ? `${sQty} × ${getSingleTicketLabel()}`
+            : `0 × ${getSingleTicketLabel()}`;
+    } else {
+        document.getElementById('sidebarGuestsVal').innerText = `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
+    }
 }
 
 function recalcPricing() {
@@ -1354,9 +1424,9 @@ function recalcPricing() {
         ticketDiscountSavings = 0;
         subtotal = 0;
         totalTicketCount = 0;
-    } else if (selectedTicket.entry_type === 'single') {
+    } else if (isSingleEntrySelected()) {
         const singleUnit = resolveUnitPrice(selectedTicket.ticket_price, selectedTicket.ticket_discount);
-        totalTicketCount = (calc.couples * 2) + calc.males + calc.females;
+        totalTicketCount = calc.singleQty || 0;
         originalSubtotal = Math.round(totalTicketCount * singleUnit.original * 100) / 100;
         subtotal = Math.round(totalTicketCount * singleUnit.effective * 100) / 100;
         ticketDiscountSavings = Math.max(0, Math.round((originalSubtotal - subtotal) * 100) / 100);
@@ -1533,14 +1603,22 @@ function openBookingSummaryModal() {
         showBookingToast('Please select a time slot and ticket tier.', 'error');
         return;
     }
-    if (calc.couples === 0 && calc.males === 0 && calc.females === 0) {
-        showBookingToast('Please Select At Least One Ticket', 'error');
-        return;
-    }
-    const ratioCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
-    if (!ratioCheck.valid) {
-        openRatioPolicyModal(ratioCheck);
-        return;
+    const isSingle = isSingleEntrySelected();
+    if (isSingle) {
+        if ((calc.singleQty || 0) <= 0) {
+            showBookingToast('Please Select At Least One Ticket', 'error');
+            return;
+        }
+    } else {
+        if (calc.couples === 0 && calc.males === 0 && calc.females === 0) {
+            showBookingToast('Please Select At Least One Ticket', 'error');
+            return;
+        }
+        const ratioCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
+        if (!ratioCheck.valid) {
+            openRatioPolicyModal(ratioCheck);
+            return;
+        }
     }
     if (selectedTicket.tlimit > 0 && totalTicketCount > selectedTicket.ticket_limit) {
         showBookingToast(`Only ${selectedTicket.ticket_limit} pass(es) remaining for this tier.`, 'error');
@@ -1549,7 +1627,9 @@ function openBookingSummaryModal() {
 
     const selDateObj = parseYMD(selectedDateStr);
     document.getElementById('modalTicketType').innerText = selectedTicket.ticket_name;
-    document.getElementById('modalGuestsSummary').innerText = `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
+    document.getElementById('modalGuestsSummary').innerText = isSingle
+        ? `${calc.singleQty} × ${getSingleTicketLabel()}`
+        : `${calc.couples} Couples + ${calc.males} Male + ${calc.females} Female`;
     document.getElementById('modalSelectedDate').innerText = selDateObj ? formatDateChip(selDateObj) : selectedDateStr;
     document.getElementById('modalSelectedTime').innerText = formatTime12(selectedTimeStr);
     document.getElementById('modalLastEntryTime').innerText = formatTime12(selectedTicket.ticket_etime);
@@ -1586,15 +1666,17 @@ function submitFinalBooking() {
         return;
     }
 
+    const isSingle = isSingleEntrySelected();
     const payload = {
         action: 'book_ticket',
         eid: EVENT_ID,
         typeid: selectedTicket.typeid,
         select_date: selectedDateStr,
         arrival_time: selectedTimeStr,
-        guests_couple: calc.couples,
-        guests_male: calc.males,
-        guests_female: calc.females,
+        single_qty: isSingle ? (calc.singleQty || 0) : 0,
+        guests_couple: isSingle ? 0 : calc.couples,
+        guests_male: isSingle ? 0 : calc.males,
+        guests_female: isSingle ? 0 : calc.females,
         coupon_id: appliedCoupon ? appliedCoupon.id : 0,
         use_wallet: !!(document.getElementById('walletToggleSwitch')?.checked)
     };

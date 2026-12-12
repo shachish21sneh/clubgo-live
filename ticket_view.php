@@ -11,7 +11,7 @@ if (cg_is_legacy_php_request('ticket_view.php')) {
     cg_redirect_301(cg_ticket_url($tid, isset($_GET['confirmed']) && $_GET['confirmed'] == '1'));
 }
 
-$tQuery = $event->query("SELECT t.*, e.title as event_title, e.slug as event_slug, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time
+$tQuery = $event->query("SELECT t.*, e.title as event_title, e.slug as event_slug, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, e.latitude, e.longtitude, u.name as user_name, u.mobile as user_mobile, u.email as user_email, tp.end_time as tier_end_time, tp.start_time as tier_start_time, tp.entry_type as tier_entry_type, tp.single_name as tier_single_name
                          FROM tbl_ticket t
                          LEFT JOIN tbl_event e ON t.eid = e.id
                          LEFT JOIN tbl_user u ON t.uid = u.id
@@ -53,11 +53,18 @@ $startTimeStr = $startTimeRaw ? (date('g:i A', strtotime($startTimeRaw)) . ' onw
 $lastEntryRaw = !empty($ticket['tier_end_time']) ? $ticket['tier_end_time'] : ($ticket['etime'] ?? '');
 $lastEntryStr = $lastEntryRaw ? date('h:i A', strtotime($lastEntryRaw)) : '—';
 
-// Guests breakdown (mirrors finalticket.dart lines 503 & 531)
+// Guests breakdown (Single Pass vs Couple/Male/Female)
 $gc = (int)($ticket['guests_couple'] ?? 0);
 $gm = (int)($ticket['guests_male'] ?? 0);
 $gf = (int)($ticket['guests_female'] ?? 0);
-$guestsBreakdown = "{$gc} Couples + {$gm} Male + {$gf} Female";
+$isSingleBooking = (strtolower(trim((string)($ticket['tier_entry_type'] ?? ''))) === 'single')
+    || ($gc === 0 && $gm === 0 && $gf === 0);
+if ($isSingleBooking) {
+    $singleLbl = trim((string)($ticket['tier_single_name'] ?? '')) ?: (trim((string)($ticket['type'] ?? '')) ?: 'Single Entry');
+    $guestsBreakdown = (int)$ticket['total_ticket'] . ' × ' . $singleLbl;
+} else {
+    $guestsBreakdown = "{$gc} Couples + {$gm} Male + {$gf} Female";
+}
 
 // Google Maps Direction link (mirrors DirectionPage in finalticket.dart)
 $latVal = trim((string)($ticket['latitude'] ?? ''));

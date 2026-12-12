@@ -72,6 +72,7 @@ while($ev = $eventlist->fetch_assoc())
 		$tick['ratio_enabled'] = $ratioInfo['enabled'];
 		$tick['entry_type'] = $row['entry_type'];
 		$tick['ticket_singlename'] = $row['single_name'];
+		$tick['ticket_desc'] = trim((string)($row['description'] ?? ''));
 		$tick['has_discount'] = $tier['has_discount'];
 		
 		$tick['ticket_cprice']          = $tier['couple']['original'] > 0 ? cg_api_price_string($tier['couple']['original']) : 0;

@@ -426,6 +426,7 @@ if ($action === 'book_ticket') {
     $typeid = (int)($data['typeid'] ?? 0);
     $selectDate = trim($data['select_date'] ?? '');
     $arrivalTime = trim($data['arrival_time'] ?? '');
+    $singleQtyInput = max(0, (int)($data['single_qty'] ?? 0));
     $guestsCouple = max(0, (int)($data['guests_couple'] ?? 0));
     $guestsMale = max(0, (int)($data['guests_male'] ?? 0));
     $guestsFemale = max(0, (int)($data['guests_female'] ?? 0));
@@ -434,11 +435,6 @@ if ($action === 'book_ticket') {
 
     if ($eid <= 0 || $typeid <= 0) {
         echo json_encode(['status' => 'error', 'message' => 'Please select a valid event and ticket type.']);
-        exit;
-    }
-
-    if ($guestsCouple === 0 && $guestsMale === 0 && $guestsFemale === 0) {
-        echo json_encode(['status' => 'error', 'message' => 'Please select at least one ticket.']);
         exit;
     }
 
@@ -459,25 +455,47 @@ if ($action === 'book_ticket') {
         exit;
     }
 
-    // Validate Couple:Male Stag Ratio dynamically (including min & max stag qty)
-    $ratioCheck = cg_validate_guest_ratio($tp, $guestsCouple, $guestsMale);
-    if (!$ratioCheck['valid']) {
-        echo json_encode([
-            'status' => 'error',
-            'ratio_error' => true,
-            'ratio_title' => $ratioCheck['title'],
-            'ratio_scenario' => $ratioCheck['scenario'],
-            'couple_ratio' => $ratioCheck['ratio']['raw'],
-            'couple_ratio_display' => $ratioCheck['ratio']['display_ratio'],
-            'min_males_required' => $ratioCheck['min_males'],
-            'max_males_allowed' => $ratioCheck['max_males'],
-            'message' => $ratioCheck['message']
-        ]);
-        exit;
+    $isSingleTier = (strtolower(trim((string)($tp['entry_type'] ?? 'couple'))) === 'single');
+    $resolvedSingleQty = null;
+
+    if ($isSingleTier) {
+        $resolvedSingleQty = ($singleQtyInput > 0)
+            ? $singleQtyInput
+            : (($guestsCouple * 2) + $guestsMale + $guestsFemale);
+        if ($resolvedSingleQty <= 0) {
+            echo json_encode(['status' => 'error', 'message' => 'Please select at least one ticket.']);
+            exit;
+        }
+        // Single-user ticket never carries Couple/Male/Female split counts
+        $guestsCouple = 0;
+        $guestsMale = 0;
+        $guestsFemale = 0;
+    } else {
+        if ($guestsCouple === 0 && $guestsMale === 0 && $guestsFemale === 0) {
+            echo json_encode(['status' => 'error', 'message' => 'Please select at least one ticket.']);
+            exit;
+        }
+
+        // Validate Couple:Male Stag Ratio dynamically (including min & max stag qty)
+        $ratioCheck = cg_validate_guest_ratio($tp, $guestsCouple, $guestsMale);
+        if (!$ratioCheck['valid']) {
+            echo json_encode([
+                'status' => 'error',
+                'ratio_error' => true,
+                'ratio_title' => $ratioCheck['title'],
+                'ratio_scenario' => $ratioCheck['scenario'],
+                'couple_ratio' => $ratioCheck['ratio']['raw'],
+                'couple_ratio_display' => $ratioCheck['ratio']['display_ratio'],
+                'min_males_required' => $ratioCheck['min_males'],
+                'max_males_allowed' => $ratioCheck['max_males'],
+                'message' => $ratioCheck['message']
+            ]);
+            exit;
+        }
     }
 
     // Calculate Ticket Count & Discounted Subtotal via shared pricing engine
-    $calc = cg_calculate_booking_totals($tp, $guestsCouple, $guestsMale, $guestsFemale);
+    $calc = cg_calculate_booking_totals($tp, $guestsCouple, $guestsMale, $guestsFemale, $resolvedSingleQty);
     $totalTicket = $calc['total_ticket'];
     $basePrice = $calc['unit_base_price'];
     $originalSubtotal = $calc['original_subtotal'];

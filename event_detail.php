@@ -675,7 +675,25 @@ if (!empty($ev['similer_event'])) {
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <?php if (!$isSingle): ?>
+                                    <?php if ($isSingle): ?>
+                                    <?php
+                                        $singlePassLabel = trim((string)($tt['single_name'] ?? ''));
+                                        $singlePassDesc  = trim((string)($tt['description'] ?? ''));
+                                    ?>
+                                    <?php if ($singlePassLabel !== '' || $singlePassDesc !== ''): ?>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+                                        <?php if ($singlePassLabel !== ''): ?>
+                                            <span>Single Entry: <strong><?php echo htmlspecialchars($singlePassLabel); ?></strong></span>
+                                        <?php endif; ?>
+                                        <?php if ($singlePassLabel !== '' && $singlePassDesc !== ''): ?>
+                                            <span>•</span>
+                                        <?php endif; ?>
+                                        <?php if ($singlePassDesc !== ''): ?>
+                                            <span><?php echo htmlspecialchars($singlePassDesc); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php endif; ?>
+                                    <?php else: ?>
                                     <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
                                         <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free', true); ?></strong></span>
                                         <span>•</span>

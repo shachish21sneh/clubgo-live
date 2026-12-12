@@ -23,7 +23,7 @@ $completedTickets = [];
 $cancelledTickets = [];
 
 if ($uid > 0) {
-    $tRes = $event->query("SELECT t.*, e.title as event_title, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, tp.end_time as tier_end_time
+    $tRes = $event->query("SELECT t.*, e.title as event_title, e.img as event_img, e.cover_img as event_cover_img, e.sdate, e.stime, e.etime, e.place_name, e.address, tp.end_time as tier_end_time, tp.entry_type as tier_entry_type, tp.single_name as tier_single_name
                            FROM tbl_ticket t
                            LEFT JOIN tbl_event e ON t.eid = e.id
                            LEFT JOIN tbl_type_price tp ON t.typeid = tp.id
@@ -53,10 +53,14 @@ function renderTicketCard($t, $tabKind, $currency) {
     $gc = (int)($t['guests_couple'] ?? 0);
     $gm = (int)($t['guests_male'] ?? 0);
     $gf = (int)($t['guests_female'] ?? 0);
-    $hasGuestBreakdown = ($gc > 0 || $gm > 0 || $gf > 0);
-    $guestStr = $hasGuestBreakdown
-        ? ($gc . ' Couples + ' . $gm . ' Male + ' . $gf . ' Female')
-        : ((int)$t['total_ticket'] . ' Guest(s)');
+    $isSingleT = (strtolower(trim((string)($t['tier_entry_type'] ?? ''))) === 'single')
+        || ($gc === 0 && $gm === 0 && $gf === 0);
+    if ($isSingleT) {
+        $singleLbl = trim((string)($t['tier_single_name'] ?? '')) ?: (trim((string)($t['type'] ?? '')) ?: 'Guest(s)');
+        $guestStr = (int)$t['total_ticket'] . ' × ' . $singleLbl;
+    } else {
+        $guestStr = $gc . ' Couples + ' . $gm . ' Male + ' . $gf . ' Female';
+    }
     ?>
     <div class="cg-ticket-list-card">
         <div class="cg-ticket-list-top">

@@ -25,6 +25,7 @@ $transaction_id = isset($data['transaction_id']) ? (string)$data['transaction_id
 
 $select_date = isset($data['select_date']) ? (string)$data['select_date'] : '';
 $arrival_time = isset($data['arrival_time']) ? (string)$data['arrival_time'] : '';
+$single_qty_input = isset($data['single_qty']) ? max(0, (int)$data['single_qty']) : 0;
 $guests_couple = isset($data['guests_couple']) ? max(0, (int)$data['guests_couple']) : 0;
 $guests_male = isset($data['guests_male']) ? max(0, (int)$data['guests_male']) : 0;
 $guests_female = isset($data['guests_female']) ? max(0, (int)$data['guests_female']) : 0;
@@ -76,9 +77,21 @@ else
 	$calcUnitPrice = cg_parse_price($price);
 
 	if ($book) {
-		$guestSum = $guests_couple + $guests_male + $guests_female;
-		$singleQty = ($guestSum > 0) ? null : max(1, $total_ticket);
-		$calc = cg_calculate_booking_totals($book, $guests_couple, $guests_male, $guests_female, $singleQty);
+		$isSingleTier = (strtolower(trim((string)($book['entry_type'] ?? 'couple'))) === 'single');
+		if ($isSingleTier) {
+			$legacySum = ($guests_couple * 2) + $guests_male + $guests_female;
+			$singleQty = ($single_qty_input > 0)
+				? $single_qty_input
+				: (($legacySum > 0) ? $legacySum : max(1, $total_ticket));
+			$guests_couple = 0;
+			$guests_male = 0;
+			$guests_female = 0;
+			$calc = cg_calculate_booking_totals($book, 0, 0, 0, $singleQty);
+		} else {
+			$guestSum = $guests_couple + $guests_male + $guests_female;
+			$singleQty = ($guestSum > 0) ? null : max(1, $total_ticket);
+			$calc = cg_calculate_booking_totals($book, $guests_couple, $guests_male, $guests_female, $singleQty);
+		}
 		if ($calc['total_ticket'] > 0) {
 			$total_ticket = $calc['total_ticket'];
 			$calcSubtotal = $calc['subtotal'];
