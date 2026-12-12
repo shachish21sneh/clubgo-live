@@ -676,11 +676,9 @@ if (!empty($ev['similer_event'])) {
                                                 <?php endif; ?>
                                             </div>
                                         </div>
-                                        <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+                                        <div style="display:flex; flex-wrap:wrap; column-gap:14px; row-gap:4px; font-size:11px; color:var(--text-secondary); margin-top:6px;">
                                             <span>Couple: <strong><?php echo cg_render_price_html($tierPricing['couple'], $currency, 'Free', true); ?></strong></span>
-                                            <span>•</span>
                                             <span>Male: <strong><?php echo cg_render_price_html($tierPricing['male'], $currency, 'Free', true); ?></strong></span>
-                                            <span>•</span>
                                             <span>Female: <strong><?php echo cg_render_price_html($tierPricing['female'], $currency, 'Free', true); ?></strong></span>
                                         </div>
                                         <?php if (!empty(trim((string)($tt['details'] ?? '')))): ?>

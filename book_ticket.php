@@ -690,6 +690,12 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
         grid-template-columns: 1fr;
     }
 }
+.cg-pill-btn.active:hover,
+.cg-pill-btn.active:focus {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
 </style>
 <script>
 // Exact Mobile App TicketCalculator & Flow State (ported from TicketCalcuatore.dart + ticket.dart)
