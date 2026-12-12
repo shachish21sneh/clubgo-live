@@ -277,15 +277,15 @@ if (!function_exists('cg_ratio_stag_range_text')) {
         $maxQty = (int)($ratioInfo['max_stag_qty'] ?? 0);
 
         if ($maxQty <= 0) {
-            return 'no male stags';
+            return 'no single males';
         }
         if ($minQty > 0 && $minQty < $maxQty) {
-            return "{$minQty} to {$maxQty} male stags";
+            return "{$minQty} to {$maxQty} single male entries";
         }
         if ($minQty > 0 && $minQty === $maxQty) {
-            return 'exactly ' . $maxQty . ' ' . ($maxQty === 1 ? 'male stag' : 'male stags');
+            return $maxQty . ' single ' . ($maxQty === 1 ? 'male entry' : 'male entries');
         }
-        return 'up to ' . $maxQty . ' ' . ($maxQty === 1 ? 'male stag' : 'male stags');
+        return 'up to ' . $maxQty . ' single ' . ($maxQty === 1 ? 'male entry' : 'male entries');
     }
 }
 
@@ -323,7 +323,7 @@ if (!function_exists('cg_validate_guest_ratio')) {
         $maxQty = $ratio['max_stag_qty'];
         $display = $ratio['display_ratio'];
         $maxMales = cg_max_allowed_males($couples, $ratio);
-        $cWord = ($cr === 1) ? 'couple' : 'couples';
+        $cWord = ($cr === 1) ? 'Couple' : 'Couples';
         $rangeText = cg_ratio_stag_range_text($ratio);
 
         // Couple-only or female-only booking (0 male stags) is always permitted
@@ -346,8 +346,8 @@ if (!function_exists('cg_validate_guest_ratio')) {
                 'min_males' => 0,
                 'max_males' => 0,
                 'ratio'     => $ratio,
-                'title'     => 'Male Stag Entry Not Permitted',
-                'message'   => "Male stag entries are not permitted for this ticket tier (configured entry policy: {$cr}:0). Please select a Couple or Female pass instead.",
+                'title'     => 'Couples & Females Only',
+                'message'   => 'Single male entry is not available for this ticket. Please select a Couple or Female pass instead.',
             ];
         }
 
@@ -358,29 +358,28 @@ if (!function_exists('cg_validate_guest_ratio')) {
                 'min_males' => $minQty,
                 'max_males' => 0,
                 'ratio'     => $ratio,
-                'title'     => 'Couple Required for Male Stag Entry',
-                'message'   => "Male stag entry is allowed only with the required couple ratio ({$display}). You must have at least {$cr} {$cWord} with {$rangeText}, as per the event entry policy.",
+                'title'     => 'Couple Entry Required',
+                'message'   => "Single male entry is allowed with couples only. Please select at least {$cr} {$cWord} to add {$rangeText}.",
             ];
         }
 
         if ($minQty > 0 && $males < $minQty) {
-            $selMWord = ($males === 1) ? 'male stag' : 'male stags';
-            $minMWord = ($minQty === 1) ? 'male stag is' : 'male stags are';
+            $selCWord = ($couples === 1) ? 'Couple' : 'Couples';
+            $minMWord = ($minQty === 1) ? 'male entry' : 'male entries';
             return [
                 'valid'     => false,
                 'scenario'  => 'below_min',
                 'min_males' => $minQty,
                 'max_males' => $maxMales,
                 'ratio'     => $ratio,
-                'title'     => 'Minimum Male Stag Requirement Not Met',
-                'message'   => "Your selection of {$males} {$selMWord} is below the configured minimum ({$display}). At least {$minQty} {$minMWord} required (up to {$maxMales} allowed for {$couples} " . ($couples === 1 ? 'couple' : 'couples') . ") when booking male stags. Please add more male stags or set male stags to 0.",
+                'title'     => 'Minimum Male Entries Needed',
+                'message'   => "With {$couples} {$selCWord} selected, please add at least {$minQty} single {$minMWord} (up to {$maxMales} allowed), or keep single males at 0.",
             ];
         }
 
         if ($males > $maxMales) {
-            $selCWord = ($couples === 1) ? 'couple' : 'couples';
-            $selMWord = ($males === 1) ? 'male stag' : 'male stags';
-            $maxMWord = ($maxMales === 1) ? 'male stag is' : 'male stags are';
+            $selCWord = ($couples === 1) ? 'Couple' : 'Couples';
+            $maxMWord = ($maxMales === 1) ? 'male entry' : 'male entries';
 
             return [
                 'valid'     => false,
@@ -388,8 +387,8 @@ if (!function_exists('cg_validate_guest_ratio')) {
                 'min_males' => $minQty,
                 'max_males' => $maxMales,
                 'ratio'     => $ratio,
-                'title'     => 'Entry Ratio Limit Exceeded',
-                'message'   => "Your selection of {$males} {$selMWord} exceeds the permitted entry ratio ({$display}). With {$couples} {$selCWord}, a maximum of {$maxMales} {$maxMWord} allowed as per the event entry policy. Please reduce male stags or add more couples to proceed.",
+                'title'     => 'Single Male Limit Reached',
+                'message'   => "With {$couples} {$selCWord} selected, you can add up to {$maxMales} single {$maxMWord}. Please add another Couple to include more single males.",
             ];
         }
 
