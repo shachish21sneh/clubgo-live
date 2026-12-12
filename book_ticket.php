@@ -285,6 +285,10 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
 
                     <!-- Couple Entry Mode (shown ONLY when entry_type === 'couple') -->
                     <div id="coupleGuestContainer">
+                        <div id="ratioHintNote" class="cg-ratio-hint">
+                            Single male entry is allowed with couples only. Select a Couple pass for male entry.
+                        </div>
+
                         <!-- Couple Row -->
                         <div class="cg-guest-row">
                             <div class="cg-guest-info">
@@ -996,8 +1000,49 @@ function getSingleTicketLabel() {
 }
 
 function updateRatioHintUI() {
-    // Inline ratio badge and entry-policy hint banner intentionally omitted;
-    // dynamic ratio validation remains enforced via popup on guest selection & checkout.
+    const hintEl = document.getElementById('ratioHintNote');
+    if (!hintEl) return;
+
+    if (isSingleEntrySelected()) {
+        hintEl.style.display = 'none';
+        return;
+    }
+
+    hintEl.style.display = 'block';
+    if (!selectedTicket || !calc.ratioEnabled) {
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = '1 Male + 1 Female automatically pair into 1 Couple pass.';
+        return;
+    }
+
+    const cr = calc.coupleRatio;
+    const minQ = calc.minStagQty;
+    const mr = calc.maleRatio;
+    const cWord = cr === 1 ? 'Couple' : 'Couples';
+    const maxMales = getMaxAllowedMales(calc.couples, calc);
+    const currentCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
+
+    if (!currentCheck.valid) {
+        hintEl.className = currentCheck.scenario === 'below_min'
+            ? 'cg-ratio-hint cg-ratio-hint-warn'
+            : 'cg-ratio-hint cg-ratio-hint-error';
+        hintEl.innerText = currentCheck.message;
+    } else if (mr === 0) {
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = 'Couples & females only — single male entry is not available for this ticket.';
+    } else if (calc.couples < cr) {
+        hintEl.className = 'cg-ratio-hint';
+        hintEl.innerText = `Single male entry is allowed with couples only. Select at least ${cr} ${cWord} to add ${formatStagRangeText(minQ, mr)}.`;
+    } else if (calc.males >= maxMales) {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-warn';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — single male limit reached (${calc.males}/${maxMales}). Add another Couple to include more.`;
+    } else if (minQ > 0) {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add ${minQ} to ${maxMales} single males (${calc.males}/${maxMales} added).`;
+    } else {
+        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
+        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add up to ${maxMales} single ${maxMales === 1 ? 'male' : 'males'} (${calc.males}/${maxMales} added).`;
+    }
 }
 
 // 1. Generate Dates (mirrors generateDateList in ticket.dart)
