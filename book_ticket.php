@@ -263,7 +263,6 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                 <div class="detail-info-card" id="guestCounterCard" style="display:none; padding:22px 24px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                         <div class="cg-step-label" style="margin-bottom:0;" id="guestCardHeading">SELECT GUESTS</div>
-                        <span class="badge badge-primary" id="ratioRuleBadge" style="display:none;"></span>
                     </div>
 
                     <!-- Single Entry Mode (shown ONLY when entry_type === 'single') -->
@@ -286,10 +285,6 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
 
                     <!-- Couple Entry Mode (shown ONLY when entry_type === 'couple') -->
                     <div id="coupleGuestContainer">
-                        <div id="ratioHintNote" class="cg-ratio-hint">
-                            Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.
-                        </div>
-
                         <!-- Couple Row -->
                         <div class="cg-guest-row">
                             <div class="cg-guest-info">
@@ -1001,56 +996,8 @@ function getSingleTicketLabel() {
 }
 
 function updateRatioHintUI() {
-    const badgeEl = document.getElementById('ratioRuleBadge');
-    const hintEl = document.getElementById('ratioHintNote');
-    if (!hintEl) return;
-
-    if (isSingleEntrySelected()) {
-        if (badgeEl) badgeEl.style.display = 'none';
-        return;
-    }
-
-    if (!selectedTicket || !calc.ratioEnabled) {
-        if (badgeEl) badgeEl.style.display = 'none';
-        hintEl.className = 'cg-ratio-hint';
-        hintEl.innerText = 'Adding 1 Male + 1 Female automatically pairs them into 1 Couple pass.';
-        return;
-    }
-
-    const cr = calc.coupleRatio;
-    const minQ = calc.minStagQty;
-    const mr = calc.maleRatio;
-    const display = calc.displayRatio || `${cr}:${mr}`;
-    const cWord = cr === 1 ? 'Couple' : 'Couples';
-    const maxMales = getMaxAllowedMales(calc.couples, calc);
-    const currentCheck = validateRatioSelection(calc.couples, calc.males, calc, false);
-
-    if (badgeEl) {
-        badgeEl.style.display = 'inline-flex';
-        badgeEl.innerText = `Couple : Male Ratio ${display}`;
-    }
-
-    if (!currentCheck.valid) {
-        hintEl.className = currentCheck.scenario === 'below_min'
-            ? 'cg-ratio-hint cg-ratio-hint-warn'
-            : 'cg-ratio-hint cg-ratio-hint-error';
-        hintEl.innerText = currentCheck.message;
-    } else if (mr === 0) {
-        hintEl.className = 'cg-ratio-hint';
-        hintEl.innerText = `Entry policy (${cr}:0): Male stag entries are not permitted for this tier. Adding 1 Male + 1 Female pairs them into 1 Couple.`;
-    } else if (calc.couples < cr) {
-        hintEl.className = 'cg-ratio-hint';
-        hintEl.innerText = `Entry policy (${display}): Select at least ${cr} ${cWord} to allow ${formatStagRangeText(minQ, mr)}. Adding 1 Male + 1 Female automatically pairs them into 1 Couple.`;
-    } else if (calc.males >= maxMales) {
-        hintEl.className = 'cg-ratio-hint cg-ratio-hint-warn';
-        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — maximum Male Stags reached (${calc.males}/${maxMales} used for ${display} policy). Add another Couple to unlock more Male Stags.`;
-    } else if (minQ > 0) {
-        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
-        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — Male Stags allowed: ${minQ} to ${maxMales} (${calc.males}/${maxMales} used, policy ${display}).`;
-    } else {
-        hintEl.className = 'cg-ratio-hint cg-ratio-hint-ok';
-        hintEl.innerText = `${calc.couples} ${calc.couples === 1 ? 'Couple' : 'Couples'} selected — you can add up to ${maxMales} ${maxMales === 1 ? 'Male Stag' : 'Male Stags'} (${calc.males}/${maxMales} used, policy ${display}).`;
-    }
+    // Inline ratio badge and entry-policy hint banner intentionally omitted;
+    // dynamic ratio validation remains enforced via popup on guest selection & checkout.
 }
 
 // 1. Generate Dates (mirrors generateDateList in ticket.dart)
