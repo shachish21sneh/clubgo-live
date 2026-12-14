@@ -153,8 +153,8 @@ document.addEventListener('DOMContentLoaded', () => {
                   <a href="${item.url}" class="suggestion-item">
                     <img src="${img}" alt="${item.title}" class="suggestion-thumb">
                     <div style="min-width:0; flex:1;">
-                      <div style="font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.title}</div>
-                      <div style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.subtitle || ''} • <span class="badge badge-primary">${item.type}</span></div>
+                      <div style="font-weight:700; font-size:14px; line-height:1.3; word-break:break-word;">${item.title}</div>
+                      <div style="font-size:12px; color:var(--text-muted); line-height:1.35; word-break:break-word;">${item.subtitle || ''} • <span class="badge badge-primary">${item.type}</span></div>
                     </div>
                   </a>
                 `;

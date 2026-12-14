@@ -155,7 +155,7 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <div class="user-dropdown">
                         <div class="user-profile-trigger">
                             <img src="<?php echo htmlspecialchars(get_image_url($loggedInUser['pro_pic'] ?? 'images/profile/pic1.jpg')); ?>" alt="<?php echo htmlspecialchars($loggedInUser['name']); ?>">
-                            <span class="user-trigger-name" style="font-weight:600; font-size:13px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            <span class="user-trigger-name" style="font-weight:600; font-size:13px; white-space:nowrap;">
                                 <?php echo htmlspecialchars(explode(' ', $loggedInUser['name'])[0]); ?>
                             </span>
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>

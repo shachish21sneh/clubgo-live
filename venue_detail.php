@@ -401,7 +401,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                 </div>
                                 <div style="min-width:0;">
                                     <div style="font-weight:800; font-size:15px; color:var(--text-main);">Official Venue Menu</div>
-                                    <div style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:280px;">
+                                    <div style="font-size:12px; color:var(--text-muted); word-break:break-word;">
                                         <?php echo htmlspecialchars($venueMenuFile['filename']); ?>
                                     </div>
                                 </div>
