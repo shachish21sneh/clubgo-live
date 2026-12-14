@@ -23,6 +23,7 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                     $venue = $event->query("select * from tbl_veneu where loc_id=" . (int)$_GET['id'] . "")->fetch_assoc();
                     $existingMenu = cg_venue_menu_info($venue['menu_file'] ?? '');
                     $existingVenueMenuAlbums = cg_fetch_venue_menu_albums($event, (int)$venue['loc_id'], false)['albums'];
+                    $existingVenueGalleryItems = cg_fetch_venue_gallery_items($event, (int)$venue['loc_id'], false);
                 ?>
 
                     <div class="card">
@@ -321,15 +322,45 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                     </div>
                                 </div>
 
-                                <!-- Row 6: Image Upload & Menu Upload -->
+                                <!-- Row 6: Multi-Photo Venue Images & Menu Upload -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Image</label>
-                                            <input type="file" name="v_img" class="form-control">
-                                            <?php if (!empty($venue['loc_image'])) { ?>
-                                                <img src="<?= htmlspecialchars($venue['loc_image']); ?>" alt="Venue Image" class="img-thumbnail mt-2" width="100">
-                                            <?php } ?>
+                                            <div class="cg-ven-img-card" data-ven-img-card="edit" data-venue-id="<?= (int)$venue['loc_id']; ?>">
+                                                <div class="cg-ven-img-head">
+                                                    <label class="form-label mb-0 fw-bold">Venue Images</label>
+                                                    <span class="badge bg-secondary cg-ven-img-badge" style="font-size:10.5px;">Multi-photo</span>
+                                                </div>
+                                                <div class="cg-ven-img-grid" id="grid_venue_img">
+                                                    <?php if (!empty($venue['loc_image'])): ?>
+                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-ven-main-tile" id="venueMainPhotoTile">
+                                                        <img src="<?= htmlspecialchars($venue['loc_image']); ?>" alt="Main Venue Image"
+                                                            onclick='cgPreviewAlbumImage(<?= json_encode($venue["loc_image"]); ?>, "Main Venue Image")'>
+                                                        <span class="cg-ven-main-tag">Main</span>
+                                                    </div>
+                                                    <?php endif; ?>
+                                                    <?php foreach ($existingVenueGalleryItems as $vgIt): ?>
+                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-adm-thumb-tile" data-gal-id="<?= (int)$vgIt['id']; ?>">
+                                                        <img src="<?= htmlspecialchars($vgIt['img']); ?>" alt="Venue Gallery Photo"
+                                                            onclick='cgPreviewAlbumImage(<?= json_encode($vgIt["img"]); ?>, "Venue Photo")'>
+                                                        <button type="button" class="cg-ven-tile-star" title="Set as Main venue image"
+                                                            onclick="cgSetVenueMainImage(this, <?= (int)$venue['loc_id']; ?>, <?= (int)$vgIt['id']; ?>)">&#9733;</button>
+                                                        <button type="button" class="cg-ven-tile-del" title="Delete photo"
+                                                            onclick="cgDeleteExistingAlbumPhoto(this, 'venue_gallery', <?= (int)$vgIt['id']; ?>, <?= (int)$venue['loc_id']; ?>)">&times;</button>
+                                                    </div>
+                                                    <?php endforeach; ?>
+                                                    <?php if (empty($venue['loc_image']) && empty($existingVenueGalleryItems)): ?>
+                                                    <div class="cg-ven-img-empty">Select 1 or multiple venue images</div>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div>
+                                                    <input type="file" id="inp_venue_img" name="v_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;">
+                                                    <label for="inp_venue_img" class="btn btn-outline-primary btn-sm cg-ven-picker-btn mb-0">
+                                                        <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                                    </label>
+                                                    <small class="text-muted d-block mt-1" style="font-size:11.5px;">Select 1 or multiple photos (JPG, PNG, WEBP). Click &#9733; on any gallery photo to make it the Main cover.</small>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
@@ -742,12 +773,26 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                             </div>
                         </div>
 
-                        <!-- Row 7: Image & Upload Menu -->
+                        <!-- Row 7: Multi-Photo Venue Images & Upload Menu -->
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Image</label>
-                                    <input type="file" name="v_img" class="form-control" required>
+                                    <div class="cg-ven-img-card" data-ven-img-card="add" data-venue-id="0">
+                                        <div class="cg-ven-img-head">
+                                            <label class="form-label mb-0 fw-bold">Venue Images <span class="text-danger">*</span></label>
+                                            <span class="badge bg-secondary cg-ven-img-badge" style="font-size:10.5px;">Multi-photo</span>
+                                        </div>
+                                        <div class="cg-ven-img-grid" id="grid_venue_img">
+                                            <div class="cg-ven-img-empty">Select 1 or multiple venue images</div>
+                                        </div>
+                                        <div>
+                                            <input type="file" id="inp_venue_img" name="v_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;" data-required-add="1">
+                                            <label for="inp_venue_img" class="btn btn-outline-primary btn-sm cg-ven-picker-btn mb-0">
+                                                <i class="fa fa-plus-circle me-1"></i> Select Photos
+                                            </label>
+                                            <small class="text-muted d-block mt-1" style="font-size:11.5px;">1st photo becomes Main venue cover; extra photos are added to Venue Gallery (Website &amp; App).</small>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -819,6 +864,117 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 </div>
 
 <?php include 'include/footer.php'; ?>
+
+<style>
+.cg-ven-img-card {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.cg-ven-img-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.cg-ven-img-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 76px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+}
+.cg-ven-img-tile {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+}
+.cg-ven-img-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+}
+.cg-ven-tile-del {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(220, 38, 38, 0.92);
+    color: #fff;
+    font-size: 11px;
+    line-height: 19px;
+    text-align: center;
+    padding: 0;
+    cursor: pointer;
+}
+.cg-ven-tile-star {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fbbf24;
+    font-size: 11px;
+    line-height: 19px;
+    text-align: center;
+    padding: 0;
+    cursor: pointer;
+}
+.cg-ven-tile-star:hover {
+    background: #e91e63;
+    color: #ffffff;
+}
+.cg-ven-main-tag {
+    position: absolute;
+    left: 2px;
+    bottom: 2px;
+    background: rgba(233, 30, 99, 0.9);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+.cg-ven-img-empty {
+    width: 100%;
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #64748b;
+    text-align: center;
+}
+.cg-ven-picker-btn {
+    width: 100%;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.cg-ven-picker-btn:hover {
+    color: #ffffff !important;
+}
+</style>
 
 <!-- Admin Venue Menu Preview Modal -->
 <div class="modal fade" id="adminVenueMenuModal" tabindex="-1" aria-hidden="true">
@@ -1020,7 +1176,163 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                 }
             });
 
+            window.cgSetVenueMainImage = function (btn, venueId, itemId) {
+                if (!venueId || !itemId) return;
+                btn.disabled = true;
+                $.ajax({
+                    type: 'POST',
+                    url: 'include/event.php',
+                    data: { type: 'set_venue_main_image', venue_id: venueId, item_id: itemId },
+                    success: function (data) {
+                        var res = (typeof data === 'object' && data !== null) ? data : (function () { try { return JSON.parse(data); } catch (e) { return null; } })();
+                        if (res && res.Result === 'true') {
+                            var mainTile = document.getElementById('venueMainPhotoTile');
+                            var galTile = btn.closest('.cg-ven-img-tile');
+                            if (mainTile && res.new_main) {
+                                var mImg = mainTile.querySelector('img');
+                                if (mImg) {
+                                    mImg.src = res.new_main;
+                                    mImg.onclick = function () { cgPreviewAlbumImage(res.new_main, 'Main Venue Image'); };
+                                }
+                            }
+                            if (galTile) {
+                                if (res.old_main && res.old_main !== res.new_main) {
+                                    var gImg = galTile.querySelector('img');
+                                    if (gImg) {
+                                        gImg.src = res.old_main;
+                                        gImg.onclick = function () { cgPreviewAlbumImage(res.old_main, 'Venue Photo'); };
+                                    }
+                                    btn.disabled = false;
+                                } else {
+                                    galTile.remove();
+                                }
+                            }
+                            if (window.notifyAdmin) {
+                                window.notifyAdmin('success', res.title || 'Main Photo Updated', res.message || 'Main venue image updated.');
+                            }
+                        } else {
+                            btn.disabled = false;
+                            if (window.notifyAdmin) {
+                                window.notifyAdmin('error', 'Error', (res && res.message) || 'Could not update main image.');
+                            }
+                        }
+                    },
+                    error: function () {
+                        btn.disabled = false;
+                        if (window.notifyAdmin) {
+                            window.notifyAdmin('error', 'Request Failed', 'Could not update main image.');
+                        }
+                    }
+                });
+            };
+
+            // Multi-Photo Venue Images cumulative picker & preview
+            (function initVenueMultiImagePicker() {
+                var input = document.getElementById('inp_venue_img');
+                var grid = document.getElementById('grid_venue_img');
+                var card = document.querySelector('.cg-ven-img-card');
+                if (!input || !grid || !card) return;
+
+                var badge = card.querySelector('.cg-ven-img-badge');
+                var isAddMode = card.getAttribute('data-ven-img-card') === 'add';
+                var storedFiles = [];
+                var objUrls = [];
+                var ALLOWED_IMG = ['jpg', 'jpeg', 'png', 'webp'];
+                var MAX_IMG = 10 * 1024 * 1024;
+
+                function syncInput() {
+                    if (typeof DataTransfer !== 'undefined') {
+                        var dt = new DataTransfer();
+                        storedFiles.forEach(function (f) { dt.items.add(f); });
+                        input.files = dt.files;
+                    }
+                }
+
+                function renderNewTiles() {
+                    objUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+                    objUrls = [];
+                    grid.querySelectorAll('.cg-ven-new-tile').forEach(function (el) { el.remove(); });
+
+                    var existingCount = grid.querySelectorAll('.cg-ven-img-existing').length;
+                    var emptyEl = grid.querySelector('.cg-ven-img-empty');
+                    if (existingCount === 0 && storedFiles.length === 0) {
+                        if (!emptyEl) {
+                            var d = document.createElement('div');
+                            d.className = 'cg-ven-img-empty';
+                            d.textContent = 'Select 1 or multiple venue images';
+                            grid.appendChild(d);
+                        }
+                    } else if (emptyEl) {
+                        emptyEl.remove();
+                    }
+
+                    storedFiles.forEach(function (file, idx) {
+                        var url = URL.createObjectURL(file);
+                        objUrls.push(url);
+                        var tile = document.createElement('div');
+                        tile.className = 'cg-ven-img-tile cg-ven-new-tile';
+                        var showMainTag = (isAddMode || existingCount === 0) && idx === 0;
+                        tile.innerHTML = '<img src="' + escHtml(url) + '" alt="' + escHtml(file.name) + '">'
+                            + (showMainTag ? '<span class="cg-ven-main-tag">Main</span>' : '')
+                            + '<button type="button" class="cg-ven-tile-del" title="Remove">&times;</button>';
+                        tile.querySelector('img').addEventListener('click', function () {
+                            if (window.cgPreviewAlbumImage) {
+                                window.cgPreviewAlbumImage(url, 'Venue Image — ' + file.name);
+                            }
+                        });
+                        tile.querySelector('.cg-ven-tile-del').addEventListener('click', function () {
+                            storedFiles.splice(idx, 1);
+                            syncInput();
+                            renderNewTiles();
+                        });
+                        grid.appendChild(tile);
+                    });
+
+                    if (badge) {
+                        if (storedFiles.length > 0) {
+                            badge.textContent = '+' + storedFiles.length + ' new';
+                            badge.className = 'badge bg-success cg-ven-img-badge';
+                        } else {
+                            var totalEx = grid.querySelectorAll('.cg-ven-img-existing').length;
+                            badge.textContent = totalEx > 0 ? (totalEx + ' photo' + (totalEx === 1 ? '' : 's')) : 'Multi-photo';
+                            badge.className = 'badge bg-secondary cg-ven-img-badge';
+                        }
+                    }
+                }
+
+                input.addEventListener('change', function () {
+                    var picked = Array.prototype.slice.call(input.files || []);
+                    var skipped = [];
+                    picked.forEach(function (f) {
+                        var ext = (f.name && f.name.indexOf('.') !== -1) ? f.name.split('.').pop().toLowerCase() : '';
+                        if (ALLOWED_IMG.indexOf(ext) === -1) {
+                            skipped.push('"' + f.name + '" (unsupported format)');
+                            return;
+                        }
+                        if (f.size > MAX_IMG) {
+                            skipped.push('"' + f.name + '" (exceeds 10 MB)');
+                            return;
+                        }
+                        storedFiles.push(f);
+                    });
+                    syncInput();
+                    renderNewTiles();
+                    if (skipped.length > 0 && window.notifyAdmin) {
+                        window.notifyAdmin('warning', 'Some files skipped', skipped.join(', '));
+                    }
+                });
+
+                renderNewTiles();
+            })();
+
             window.beforeAdminFormSubmit = function ($form) {
+                var venImgIn = $form.find('#inp_venue_img[data-required-add="1"]')[0];
+                if (venImgIn && (!venImgIn.files || venImgIn.files.length === 0)) {
+                    if (window.notifyAdmin) {
+                        window.notifyAdmin('error', 'Venue Image Required', 'Please select at least one venue image.');
+                    }
+                    return false;
+                }
                 var menuIn = $form.find('#venueMenuFileInput')[0];
                 if (menuIn && menuIn.files && menuIn.files[0]) {
                     var res = validateSelectedMenuFile(menuIn.files[0]);

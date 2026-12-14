@@ -186,11 +186,26 @@ if ($evResult && $evResult->num_rows > 0) {
 }
 $row['similar_events'] = $se;
 
-// 5. Venue Gallery
+// 5. Venue Images & Gallery (Main image + banner + all tbl_venue_gallery images, deduplicated)
 $g = [];
-$gal = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid = $loc_id AND status = 1");
-if ($gal) while ($row1 = $gal->fetch_assoc()) $g[] = $row1['img'];
+$venueImagesAll = [];
+$addUniqueVenueImg = function (array &$arr, $p) {
+    $clean = trim((string)$p);
+    if ($clean !== '' && !in_array($clean, $arr, true)) {
+        $arr[] = $clean;
+    }
+};
+$addUniqueVenueImg($venueImagesAll, $row['loc_image'] ?? '');
+$addUniqueVenueImg($venueImagesAll, $row['banner_image'] ?? '');
+$gal = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid = $loc_id AND status = 1 ORDER BY id ASC");
+if ($gal) {
+    while ($row1 = $gal->fetch_assoc()) {
+        $addUniqueVenueImg($g, $row1['img'] ?? '');
+        $addUniqueVenueImg($venueImagesAll, $row1['img'] ?? '');
+    }
+}
 $row['gallery'] = $g;
+$row['venue_images'] = $venueImagesAll;
 
 // 6. Venue Menu (Flat backward-compatible list + Grouped Category Albums)
 $venueMenuData = cg_fetch_venue_menu_albums($event, $loc_id, true);

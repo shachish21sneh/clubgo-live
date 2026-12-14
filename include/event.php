@@ -341,6 +341,41 @@ if (isset($_POST['type'])) {
 				}
 			}
 		}
+	} else if ($_POST['type'] == 'set_venue_main_image') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");
+		} else {
+			$vid = (int)($_POST['venue_id'] ?? 0);
+			$galId = (int)($_POST['item_id'] ?? 0);
+			if ($vid <= 0 || $galId <= 0) {
+				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Request", "message" => "Missing venue or image ID.");
+			} else {
+				$vRow = $event->query("SELECT loc_image FROM tbl_veneu WHERE loc_id=$vid LIMIT 1")->fetch_assoc();
+				$gRow = $event->query("SELECT id, img FROM tbl_venue_gallery WHERE id=$galId AND vid=$vid LIMIT 1")->fetch_assoc();
+				if (!$vRow || !$gRow) {
+					$returnArr = array("ResponseCode" => "404", "Result" => "false", "title" => "Not Found", "message" => "Venue image not found.");
+				} else {
+					$oldMain = trim((string)($vRow['loc_image'] ?? ''));
+					$newMain = trim((string)($gRow['img'] ?? ''));
+					$escNew = $event->real_escape_string($newMain);
+					$event->query("UPDATE tbl_veneu SET loc_image='$escNew' WHERE loc_id=$vid");
+					if ($oldMain !== '' && $oldMain !== $newMain) {
+						$escOld = $event->real_escape_string($oldMain);
+						$event->query("UPDATE tbl_venue_gallery SET img='$escOld' WHERE id=$galId");
+					} else {
+						$event->query("DELETE FROM tbl_venue_gallery WHERE id=$galId");
+					}
+					$returnArr = array(
+						"ResponseCode" => "200",
+						"Result"       => "true",
+						"title"        => "Main Photo Updated",
+						"message"      => "Selected photo is now the main venue image.",
+						"new_main"     => $newMain,
+						"old_main"     => $oldMain,
+					);
+				}
+			}
+		}
 	} else if ($_POST['type'] == 'get_venue_menu_preview') {
 		if (empty($_SESSION['eventname'])) {
 			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");
@@ -381,6 +416,12 @@ if (isset($_POST['type'])) {
 				if ($r) {
 					$oldImg = (string)($r['img'] ?? '');
 					$deleted = (bool)$event->query("DELETE FROM tbl_gallery WHERE id=$itemId");
+				}
+			} elseif ($entityType === 'venue_gallery' && $itemId > 0) {
+				$r = $event->query("SELECT img FROM tbl_venue_gallery WHERE id=$itemId LIMIT 1")->fetch_assoc();
+				if ($r) {
+					$oldImg = (string)($r['img'] ?? '');
+					$deleted = (bool)$event->query("DELETE FROM tbl_venue_gallery WHERE id=$itemId");
 				}
 			} elseif ($entityType === 'event_cover' && $itemId > 0) {
 				$r = $event->query("SELECT img FROM tbl_cover WHERE id=$itemId LIMIT 1")->fetch_assoc();
@@ -1969,20 +2010,43 @@ if (isset($_POST['type'])) {
 			// Add this to your INSERT query for tbl_veneu
 		}
 
-		// Handling image upload
-		if (!empty($_FILES['v_img']['name'])) {
-
-			$target_dirs = dirname(dirname(__FILE__)) . "/images/venue/";
-			$urls = "images/venue/";
-			$temps = explode(".", $_FILES["v_img"]["name"]);
-			$newfilenames = uniqid() . round(microtime(true)) . '.' . end($temps);
-			$target_file = $target_dirs . basename($newfilenames);
-			$urls = $urls . basename($newfilenames);
-			move_uploaded_file($_FILES["v_img"]["tmp_name"], $target_file);
-			$image = $urls;
-		} else {
-			$image = "";
+		// Handling single or multiple venue images (1st -> loc_image, extras -> tbl_venue_gallery)
+		$venueUploadedPaths = [];
+		if (!empty($_FILES['v_img'])) {
+			$vImgFiles = cg_normalize_files_array($_FILES['v_img']);
+			foreach ($vImgFiles as $vf) {
+				$chk = cg_validate_album_image($vf);
+				if (!$chk['valid']) {
+					foreach ($venueUploadedPaths as $p) {
+						cg_delete_album_image_file($p);
+					}
+					$returnArr = array(
+						"ResponseCode" => "400",
+						"Result" => "false",
+						"title" => "Invalid Venue Image",
+						"message" => $chk['message'] ?? "Invalid venue image uploaded."
+					);
+					echo json_encode($returnArr);
+					exit;
+				}
+				$up = cg_handle_album_image_upload($vf, 'images/venue/', 'venue');
+				if (!$up['ok']) {
+					foreach ($venueUploadedPaths as $p) {
+						cg_delete_album_image_file($p);
+					}
+					$returnArr = array(
+						"ResponseCode" => "400",
+						"Result" => "false",
+						"title" => "Upload Error",
+						"message" => $up['message'] ?? "Could not upload venue image."
+					);
+					echo json_encode($returnArr);
+					exit;
+				}
+				$venueUploadedPaths[] = $up['path'];
+			}
 		}
+		$image = !empty($venueUploadedPaths[0]) ? $event->real_escape_string($venueUploadedPaths[0]) : "";
 
 		// Handling secure menu upload (PDF, JPG, JPEG, PNG <= 10 MB)
 		$menuFilePath = "";
@@ -2063,6 +2127,16 @@ if (isset($_POST['type'])) {
 		$newVenueId = (int)$h->eventinsertdata_id($field_values, $data_values, $table);
 
 		if ($newVenueId > 0) {
+			// Save additional uploaded venue images (2nd..Nth) into tbl_venue_gallery
+			for ($vi = 1; $vi < count($venueUploadedPaths); $vi++) {
+				$vGalPath = $venueUploadedPaths[$vi];
+				$stVg = $event->prepare("INSERT INTO tbl_venue_gallery (img, status, vid) VALUES (?, 1, ?)");
+				if ($stVg) {
+					$stVg->bind_param('si', $vGalPath, $newVenueId);
+					$stVg->execute();
+					$stVg->close();
+				}
+			}
 			$venMenuUp = cg_process_categorized_album_uploads($event, 'venue_menu', $newVenueId, 'menu_album', $_POST, $_FILES);
 			if (!$venMenuUp['ok']) {
 				$returnArr = array("ResponseCode" => "400", "Result" => "false", "title" => "Invalid Menu Photo", "message" => $venMenuUp['message'] ?? "Invalid menu photo.");
@@ -2130,18 +2204,57 @@ if (isset($_POST['type'])) {
 			$loc_days_json = $event->real_escape_string(json_encode($days_data));
 			// Add this to your UPDATE query for tbl_veneu
 		}
-		// Handling image upload
-		if (!empty($_FILES['v_img']['name'])) {
-			$target_dirs = dirname(dirname(__FILE__)) . "/images/venue/";
-			$urls = "images/venue/";
-			$temps = explode(".", $_FILES["v_img"]["name"]);
-			$newfilenames = uniqid() . round(microtime(true)) . '.' . end($temps);
-			$target_file = $target_dirs . basename($newfilenames);
-			$urls = $urls . basename($newfilenames);
-			move_uploaded_file($_FILES["v_img"]["tmp_name"], $target_file);
-			$image = $urls;
-		} else {
-			$image = ""; // Keep the existing image if no new image is uploaded
+		// Handling single or multiple venue images on Edit
+		$venueEditUploadedPaths = [];
+		if (!empty($_FILES['v_img'])) {
+			$vImgFiles = cg_normalize_files_array($_FILES['v_img']);
+			foreach ($vImgFiles as $vf) {
+				$chk = cg_validate_album_image($vf);
+				if (!$chk['valid']) {
+					foreach ($venueEditUploadedPaths as $p) {
+						cg_delete_album_image_file($p);
+					}
+					$returnArr = array(
+						"ResponseCode" => "400",
+						"Result" => "false",
+						"title" => "Invalid Venue Image",
+						"message" => $chk['message'] ?? "Invalid venue image uploaded."
+					);
+					echo json_encode($returnArr);
+					exit;
+				}
+				$up = cg_handle_album_image_upload($vf, 'images/venue/', 'venue');
+				if (!$up['ok']) {
+					foreach ($venueEditUploadedPaths as $p) {
+						cg_delete_album_image_file($p);
+					}
+					$returnArr = array(
+						"ResponseCode" => "400",
+						"Result" => "false",
+						"title" => "Upload Error",
+						"message" => $up['message'] ?? "Could not upload venue image."
+					);
+					echo json_encode($returnArr);
+					exit;
+				}
+				$venueEditUploadedPaths[] = $up['path'];
+			}
+		}
+
+		// Handle secure venue menu & existing main image lookup
+		$existingVenueRow = $event->query("SELECT loc_image, menu_file FROM tbl_veneu WHERE loc_id=$id LIMIT 1")->fetch_assoc();
+		$existingMainVenueImg = trim((string)($existingVenueRow['loc_image'] ?? ''));
+		$image = "";
+		$extraGalleryStartIdx = 0;
+		if (!empty($venueEditUploadedPaths)) {
+			if ($existingMainVenueImg === '') {
+				// No existing main image: use 1st uploaded image as main, extras to gallery
+				$image = $event->real_escape_string($venueEditUploadedPaths[0]);
+				$extraGalleryStartIdx = 1;
+			} else {
+				// Preserve existing main image and add all newly uploaded images to tbl_venue_gallery
+				$extraGalleryStartIdx = 0;
+			}
 		}
 
 		$table = "tbl_veneu";
@@ -2181,7 +2294,6 @@ if (isset($_POST['type'])) {
 		}
 
 		// Handle secure venue menu upload / replace / delete
-		$existingVenueRow = $event->query("SELECT menu_file FROM tbl_veneu WHERE loc_id=$id LIMIT 1")->fetch_assoc();
 		$oldMenuFile = (string)($existingVenueRow['menu_file'] ?? '');
 		$newMenuFile = '';
 		$shouldDeleteOldMenu = false;
@@ -2211,6 +2323,16 @@ if (isset($_POST['type'])) {
 		$check = $h->eventupdateData($fields, $table, $where);
 
 		if ($check == 1) {
+			// Save newly uploaded venue images into tbl_venue_gallery
+			for ($vi = $extraGalleryStartIdx; $vi < count($venueEditUploadedPaths); $vi++) {
+				$vGalPath = $venueEditUploadedPaths[$vi];
+				$stVg = $event->prepare("INSERT INTO tbl_venue_gallery (img, status, vid) VALUES (?, 1, ?)");
+				if ($stVg) {
+					$stVg->bind_param('si', $vGalPath, $id);
+					$stVg->execute();
+					$stVg->close();
+				}
+			}
 			if ($shouldDeleteOldMenu) {
 				cg_delete_venue_menu_file($oldMenuFile);
 			}

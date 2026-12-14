@@ -136,12 +136,17 @@ $venueGallery = [];
 if (!empty($venue['loc_image'])) $venueGallery[] = $venue['loc_image'];
 if (!empty($venue['banner_image']) && !in_array($venue['banner_image'], $venueGallery)) $venueGallery[] = $venue['banner_image'];
 
-$vgRes = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid=$vid AND status=1");
+$vgRes = $event->query("SELECT img FROM tbl_venue_gallery WHERE vid=$vid AND status=1 ORDER BY id ASC");
 if ($vgRes) {
     while ($vg = $vgRes->fetch_assoc()) {
         if (!empty($vg['img']) && !in_array($vg['img'], $venueGallery)) $venueGallery[] = $vg['img'];
     }
 }
+
+$venuePhotoViewerPayload = !empty($venueGallery) ? [[
+    'category' => 'Venue Photos',
+    'images'   => array_map(function ($img) { return get_image_url($img); }, $venueGallery),
+]] : [];
 
 // Uploaded Official Venue Menu File (PDF or Image from tbl_veneu.menu_file)
 $venueMenuFile = cg_venue_menu_info($venue['menu_file'] ?? '');
@@ -232,14 +237,23 @@ if (!empty($venue['loc_similer_venue'])) {
             <!-- Left Main Content -->
             <div class="detail-main">
                 <!-- Gallery Cover -->
-                <div class="detail-gallery" style="cursor:pointer;" onclick="openVenueLightbox(document.getElementById('mainVenueImg').src)">
-                    <img src="<?php echo htmlspecialchars(get_image_url($venueGallery[0] ?? $venue['loc_image'])); ?>" alt="<?php echo htmlspecialchars($venue['loc_title']); ?>" id="mainVenueImg">
+                <div class="detail-gallery" style="cursor:pointer; position:relative;" onclick="openVenuePhotoViewer()">
+                    <img src="<?php echo htmlspecialchars(get_image_url($venueGallery[0] ?? $venue['loc_image'])); ?>" alt="<?php echo htmlspecialchars($venue['loc_title']); ?>" id="mainVenueImg" data-idx="0">
+                    <?php if (count($venueGallery) > 1): ?>
+                    <span style="position:absolute; right:14px; bottom:14px; background:rgba(15,23,42,0.82); color:#fff; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; backdrop-filter:blur(6px);">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <?php echo count($venueGallery); ?> Photos
+                    </span>
+                    <?php endif; ?>
                 </div>
 
                 <?php if (count($venueGallery) > 1): ?>
-                <div class="cg-thumb-strip">
-                    <?php foreach ($venueGallery as $vgImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($vgImg)); ?>" alt="Venue photo" class="cg-thumb-item" onclick="document.getElementById('mainVenueImg').src = this.src;">
+                <div class="cg-thumb-strip" id="venueThumbStrip">
+                    <?php foreach ($venueGallery as $vgIdx => $vgImg): ?>
+                    <img src="<?php echo htmlspecialchars(get_image_url($vgImg)); ?>" alt="Venue photo <?php echo $vgIdx + 1; ?>"
+                        class="cg-thumb-item <?php echo $vgIdx === 0 ? 'active' : ''; ?>"
+                        style="<?php echo $vgIdx === 0 ? 'border-color:var(--primary);' : ''; ?>"
+                        onclick="selectVenueHeroThumb(this, <?php echo $vgIdx; ?>)">
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
@@ -300,6 +314,30 @@ if (!empty($venue['loc_similer_venue'])) {
                     </div>
                     <?php endif; ?>
                 </div>
+
+                <!-- Venue Photos Gallery Card (shown when multiple venue photos exist) -->
+                <?php if (count($venueGallery) > 1): ?>
+                <div class="detail-info-card" id="secVenuePhotos">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
+                        <h3 style="font-size:20px; font-weight:800; margin:0;">Venue Photos</h3>
+                        <button type="button" class="btn btn-secondary btn-sm btn-pill" onclick="openVenuePhotoViewer(0)">
+                            View All (<?php echo count($venueGallery); ?>)
+                        </button>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px;">
+                        <?php foreach ($venueGallery as $vpIdx => $vpImg): ?>
+                        <button type="button" onclick="openVenuePhotoViewer(<?php echo $vpIdx; ?>)"
+                            style="position:relative; border:1px solid var(--border); border-radius:12px; overflow:hidden; aspect-ratio:4/3; padding:0; background:#0f172a; cursor:pointer; display:block; width:100%;">
+                            <img src="<?php echo htmlspecialchars(get_image_url($vpImg)); ?>"
+                                alt="<?php echo htmlspecialchars($venue['loc_title'] . ' Photo ' . ($vpIdx + 1)); ?>"
+                                loading="lazy"
+                                style="width:100%; height:100%; object-fit:cover; display:block; transition:transform 0.25s ease;"
+                                onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                        </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
 
                 <!-- Venue Menu Section (Zomato-style Stacked Category Albums + Optional PDF/Doc) -->
                 <?php if (!empty($venueMenuFile['exists']) || !empty($venueMenuAlbums)): ?>
@@ -664,7 +702,37 @@ if (!empty($venue['loc_similer_venue'])) {
 
 <?php require_once 'includes/album_viewer_modal.php'; ?>
 <script>
+window.__cgVenuePhotoAlbums = <?php echo json_encode($venuePhotoViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgVenueMenuAlbums = <?php echo json_encode($venueMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+function selectVenueHeroThumb(thumbEl, idx) {
+    const main = document.getElementById('mainVenueImg');
+    if (main && thumbEl && thumbEl.src) {
+        main.src = thumbEl.src;
+        main.setAttribute('data-idx', String(idx || 0));
+    }
+    const strip = document.getElementById('venueThumbStrip');
+    if (strip) {
+        strip.querySelectorAll('.cg-thumb-item').forEach(function (el) {
+            el.classList.remove('active');
+            el.style.borderColor = '';
+        });
+    }
+    if (thumbEl) {
+        thumbEl.classList.add('active');
+        thumbEl.style.borderColor = 'var(--primary)';
+    }
+}
+
+function openVenuePhotoViewer(startIdx) {
+    const main = document.getElementById('mainVenueImg');
+    const idx = (typeof startIdx === 'number') ? startIdx : (main ? parseInt(main.getAttribute('data-idx') || '0', 10) : 0);
+    if (window.__cgVenuePhotoAlbums && window.__cgVenuePhotoAlbums.length && typeof cgOpenAlbumViewer === 'function') {
+        cgOpenAlbumViewer(window.__cgVenuePhotoAlbums, 0, isNaN(idx) ? 0 : idx, 'Venue Photos', 'photo');
+    } else if (main && main.src) {
+        openVenueLightbox(main.src);
+    }
+}
+
 function openVenueLightbox(src) {
     const img = document.getElementById('venueLightboxImg');
     if (img && src) {

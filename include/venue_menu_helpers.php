@@ -1260,3 +1260,27 @@ if (!function_exists('cg_get_venue_menu_preview_payload')) {
         ];
     }
 }
+
+if (!function_exists('cg_fetch_venue_gallery_items')) {
+    /**
+     * Fetch existing extra gallery photos (`tbl_venue_gallery`) for a venue.
+     */
+    function cg_fetch_venue_gallery_items($conn, $vid, $activeOnly = false) {
+        $vid = (int)$vid;
+        $items = [];
+        if ($vid <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return $items;
+        }
+        $statusSql = $activeOnly ? "AND status = 1" : "";
+        $res = @$conn->query("SELECT id, img FROM tbl_venue_gallery WHERE vid = $vid $statusSql ORDER BY id ASC");
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $p = trim((string)($r['img'] ?? ''));
+                if ($p !== '') {
+                    $items[] = ['id' => (int)$r['id'], 'img' => $p];
+                }
+            }
+        }
+        return $items;
+    }
+}
