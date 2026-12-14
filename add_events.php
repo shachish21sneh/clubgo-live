@@ -455,15 +455,16 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <label class="form-label mb-0">Event Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
                                                 <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
                                             </div>
-                                            <div class="cg-em-multi-grid" id="grid_cat_img">
+                                            <div class="cg-em-multi-grid" id="grid_cat_img" data-empty-text="Select 1 or multiple event images">
                                                 <?php if (!empty($data['img'])): ?>
-                                                <div class="cg-em-tile cg-em-existing">
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" id="eventMainPhotoTile">
                                                     <img src="<?php echo htmlspecialchars($data['img']); ?>" alt="Event Image" onclick='cgPreviewAlbumImage(<?php echo json_encode($data["img"]); ?>, "Event Primary Image")'>
                                                     <span class="cg-em-primary-tag">Main</span>
+                                                    <button type="button" class="cg-em-tile-del" title="Delete main event image" onclick="cgDeleteExistingAlbumPhoto(this, 'event_main', 0, <?php echo $editId; ?>)">&times;</button>
                                                 </div>
                                                 <?php endif; ?>
                                                 <?php foreach ($existingEventGalleryItems as $gIt): ?>
-                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" data-item-id="<?php echo (int)$gIt['id']; ?>">
                                                     <img src="<?php echo htmlspecialchars($gIt['img']); ?>" alt="Event Gallery" onclick='cgPreviewAlbumImage(<?php echo json_encode($gIt["img"]); ?>, "Event Image")'>
                                                     <button type="button" class="cg-em-tile-del" title="Delete photo" onclick="cgDeleteExistingAlbumPhoto(this, 'event_gallery', <?php echo (int)$gIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
                                                 </div>
@@ -489,15 +490,16 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <label class="form-label mb-0">Cover Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
                                                 <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
                                             </div>
-                                            <div class="cg-em-multi-grid" id="grid_cover_img">
+                                            <div class="cg-em-multi-grid" id="grid_cover_img" data-empty-text="Select 1 or multiple cover photos">
                                                 <?php if (!empty($data['cover_img'])): ?>
-                                                <div class="cg-em-tile cg-em-existing">
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" id="eventCoverMainTile">
                                                     <img src="<?php echo htmlspecialchars($data['cover_img']); ?>" alt="Cover Image" onclick='cgPreviewAlbumImage(<?php echo json_encode($data["cover_img"]); ?>, "Primary Cover Image")'>
                                                     <span class="cg-em-primary-tag">Main</span>
+                                                    <button type="button" class="cg-em-tile-del" title="Delete main cover image" onclick="cgDeleteExistingAlbumPhoto(this, 'event_cover_main', 0, <?php echo $editId; ?>)">&times;</button>
                                                 </div>
                                                 <?php endif; ?>
                                                 <?php foreach ($existingEventCoverItems as $cIt): ?>
-                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" data-item-id="<?php echo (int)$cIt['id']; ?>">
                                                     <img src="<?php echo htmlspecialchars($cIt['img']); ?>" alt="Cover Photo" onclick='cgPreviewAlbumImage(<?php echo json_encode($cIt["img"]); ?>, "Cover Image")'>
                                                     <button type="button" class="cg-em-tile-del" title="Delete cover" onclick="cgDeleteExistingAlbumPhoto(this, 'event_cover', <?php echo (int)$cIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
                                                 </div>
@@ -523,10 +525,10 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <label class="form-label mb-0">Dress Code (Optional)</label>
                                                 <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
                                             </div>
-                                            <div class="cg-em-multi-grid" id="grid_dress_img">
+                                            <div class="cg-em-multi-grid" id="grid_dress_img" data-empty-text="Optional: select multiple dress code photos">
                                                 <?php if (!empty($existingEventDressData['flat'])): ?>
                                                     <?php foreach ($existingEventDressData['flat'] as $dIt): ?>
-                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" data-dress-id="<?php echo (int)$dIt['id']; ?>">
                                                         <img src="<?php echo htmlspecialchars($dIt['dress_img']); ?>" alt="Dress Code" onclick='cgPreviewAlbumImage(<?php echo json_encode($dIt["dress_img"]); ?>, <?php echo json_encode("Dress Code — " . ($dIt["dress_title"] ?? "")); ?>)'>
                                                         <button type="button" class="cg-em-tile-del" title="Delete photo" onclick="cgDeleteExistingAlbumPhoto(this, 'event_dress', <?php echo (int)$dIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
                                                     </div>
@@ -552,10 +554,10 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <label class="form-label mb-0">Floor Plan (Optional)</label>
                                                 <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
                                             </div>
-                                            <div class="cg-em-multi-grid" id="grid_floor_img">
+                                            <div class="cg-em-multi-grid" id="grid_floor_img" data-empty-text="Optional: select multiple floor plan photos">
                                                 <?php if (!empty($existingEventFloorItems)): ?>
                                                     <?php foreach ($existingEventFloorItems as $fIt): ?>
-                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile">
+                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" data-item-id="<?php echo (int)$fIt['id']; ?>">
                                                         <img src="<?php echo htmlspecialchars($fIt['img']); ?>" alt="Floor Plan" onclick='cgPreviewAlbumImage(<?php echo json_encode($fIt["img"]); ?>, "Floor Plan")'>
                                                         <button type="button" class="cg-em-tile-del" title="Delete floor plan" onclick="cgDeleteExistingAlbumPhoto(this, 'event_floor', <?php echo (int)$fIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
                                                     </div>

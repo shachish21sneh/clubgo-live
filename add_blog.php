@@ -129,14 +129,17 @@ if ($curCat !== '' && !in_array($curCat, $defaultCats, true)) {
                                     <div class="col-md-4 mb-3">
                                         <div class="adm-upload-card">
                                             <label class="mb-0">Cover Image <?php echo $isEdit ? '(Optional to replace)' : ''; ?></label>
-                                            <div class="adm-upload-preview" id="blogCoverPreview">
+                                            <div class="adm-upload-preview" id="blogCoverPreview" style="position:relative;">
                                                 <?php if (!empty($blog['cover_img'])): ?>
                                                     <img src="<?php echo htmlspecialchars(get_image_url($blog['cover_img'])); ?>" alt="Blog Cover">
+                                                    <button type="button" title="Delete cover image"
+                                                        onclick="deleteBlogCover(this, <?php echo (int)($blog['id'] ?? 0); ?>)"
+                                                        style="position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; border:none; background:rgba(220,38,38,0.92); color:#fff; font-size:14px; line-height:24px; text-align:center; padding:0; cursor:pointer; z-index:4;">&times;</button>
                                                 <?php else: ?>
                                                     <span class="adm-upload-empty"><i class="fas fa-image me-1"></i>Recommended 1200×675</span>
                                                 <?php endif; ?>
                                             </div>
-                                            <input type="file" name="cover_img" accept="image/*" onchange="previewBlogCover(this)">
+                                            <input type="file" id="blogCoverInput" name="cover_img" accept="image/*" onchange="previewBlogCover(this)">
                                         </div>
                                     </div>
                                     <div class="col-md-8">
@@ -198,10 +201,46 @@ function previewBlogCover(input) {
         var reader = new FileReader();
         reader.onload = function (e) {
             var box = document.getElementById('blogCoverPreview');
-            if (box) box.innerHTML = '<img src="' + e.target.result + '" alt="Preview">';
+            if (box) {
+                box.innerHTML = '<img src="' + e.target.result + '" alt="Preview">'
+                    + '<button type="button" title="Remove selected image" onclick="clearBlogCoverSelection()" '
+                    + 'style="position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; border:none; background:rgba(220,38,38,0.92); color:#fff; font-size:14px; line-height:24px; text-align:center; padding:0; cursor:pointer; z-index:4;">&times;</button>';
+            }
         };
         reader.readAsDataURL(input.files[0]);
     }
+}
+
+function clearBlogCoverSelection() {
+    var inp = document.getElementById('blogCoverInput');
+    if (inp) inp.value = '';
+    var box = document.getElementById('blogCoverPreview');
+    if (box) box.innerHTML = '<span class="adm-upload-empty"><i class="fas fa-image me-1"></i>Recommended 1200×675</span>';
+}
+
+function deleteBlogCover(btn, blogId) {
+    if (!blogId) { clearBlogCoverSelection(); return; }
+    if (!confirm('Delete this cover image?')) return;
+    btn.disabled = true;
+    $.ajax({
+        type: 'POST',
+        url: 'include/event.php',
+        data: { type: 'delete_album_photo', entity_type: 'blog_cover', item_id: 0, entity_id: blogId },
+        success: function (data) {
+            var res = (typeof data === 'object' && data !== null) ? data : (function () { try { return JSON.parse(data); } catch (e) { return null; } })();
+            if (res && res.Result === 'true') {
+                clearBlogCoverSelection();
+                if (window.notifyAdmin) window.notifyAdmin('success', 'Photo Removed', res.message || 'Cover image deleted.');
+            } else {
+                btn.disabled = false;
+                if (window.notifyAdmin) window.notifyAdmin('error', 'Error', (res && res.message) || 'Could not delete cover image.');
+            }
+        },
+        error: function () {
+            btn.disabled = false;
+            if (window.notifyAdmin) window.notifyAdmin('error', 'Request Failed', 'Could not delete cover image.');
+        }
+    });
 }
 </script>
 

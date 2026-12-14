@@ -215,7 +215,7 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
     };
 
     window.cgDeleteExistingAlbumPhoto = function (btn, entityType, itemId, entityId) {
-        if (!confirm('Delete this photo from the album?')) return;
+        if (!confirm('Delete this photo?')) return;
         btn.disabled = true;
         $.ajax({
             type: 'POST',
@@ -229,16 +229,19 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
             success: function (data) {
                 var res = (typeof data === 'object' && data !== null) ? data : (function () { try { return JSON.parse(data); } catch (e) { return null; } })();
                 if (res && res.Result === 'true') {
-                    var tile = btn.closest('.cg-adm-thumb-tile');
+                    var tile = btn.closest('.cg-adm-thumb-tile') || btn.closest('.cg-em-tile') || btn.closest('.cg-ven-img-tile');
                     var catGroup = btn.closest('.cg-adm-existing-cat');
                     var widgetWrap = btn.closest('.cg-adm-album-wrap');
-                    if (tile) tile.remove();
-                    if (catGroup) {
-                        var rem = catGroup.querySelectorAll('.cg-adm-thumb-tile').length;
-                        var badge = catGroup.querySelector('.cg-existing-cnt-badge');
+                    var multiGrid = btn.closest('.cg-em-multi-grid');
+                    var venGrid = btn.closest('.cg-ven-img-grid');
+
+                    function syncCatGroup(cg) {
+                        if (!cg) return;
+                        var rem = cg.querySelectorAll('.cg-adm-thumb-tile').length;
+                        var badge = cg.querySelector('.cg-existing-cnt-badge');
                         if (rem === 0) {
-                            var parentBox = catGroup.closest('.cg-adm-existing-box');
-                            catGroup.remove();
+                            var parentBox = cg.closest('.cg-adm-existing-box');
+                            cg.remove();
                             if (parentBox && parentBox.querySelectorAll('.cg-adm-existing-cat').length === 0) {
                                 parentBox.remove();
                             }
@@ -247,11 +250,74 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                             badge.textContent = rem + ' ' + unit + (rem === 1 ? '' : 's');
                         }
                     }
+
+                    function refreshGridState(gridEl, isVenue) {
+                        if (!gridEl) return;
+                        var selector = isVenue ? '.cg-ven-img-tile' : '.cg-em-tile';
+                        var remaining = gridEl.querySelectorAll(selector).length;
+                        var emptyCls = isVenue ? 'cg-ven-img-empty' : 'cg-em-empty';
+                        var emptyEl = gridEl.querySelector('.' + emptyCls);
+                        if (remaining === 0) {
+                            if (!emptyEl) {
+                                var d = document.createElement('div');
+                                d.className = emptyCls;
+                                d.textContent = gridEl.getAttribute('data-empty-text') || 'Select 1 or multiple photos';
+                                gridEl.appendChild(d);
+                            } else {
+                                emptyEl.style.display = 'flex';
+                            }
+                        }
+                        if (isVenue) {
+                            var card = gridEl.closest('.cg-ven-img-card');
+                            var vBadge = card ? card.querySelector('.cg-ven-img-badge') : null;
+                            if (vBadge && !gridEl.querySelector('.cg-ven-new-tile')) {
+                                var totalEx = gridEl.querySelectorAll('.cg-ven-img-existing').length;
+                                vBadge.textContent = totalEx > 0 ? (totalEx + ' photo' + (totalEx === 1 ? '' : 's')) : 'Multi-photo';
+                                vBadge.className = 'badge bg-secondary cg-ven-img-badge';
+                            }
+                        }
+                    }
+
+                    var promotedId = parseInt(res.promoted_id || '0', 10) || 0;
+                    var promotedSrc = res.promoted_url || res.promoted_img || '';
+
+                    if (promotedId > 0 && promotedSrc && tile) {
+                        // Main photo was deleted and next gallery/cover photo was auto-promoted to Main
+                        var mainImg = tile.querySelector('img');
+                        if (mainImg) {
+                            mainImg.src = promotedSrc;
+                            mainImg.onclick = function () { cgPreviewAlbumImage(promotedSrc, 'Main Image'); };
+                        }
+                        btn.disabled = false;
+                        var parentGrid = venGrid || multiGrid || tile.parentElement;
+                        if (parentGrid) {
+                            var promotedTile = parentGrid.querySelector('[data-item-id="' + promotedId + '"], [data-gal-id="' + promotedId + '"]');
+                            if (promotedTile) promotedTile.remove();
+                        }
+                    } else {
+                        if (tile) tile.remove();
+                    }
+
+                    // Keep Dress Code top card and Dress Code Albums section in sync when deleting
+                    if (entityType === 'event_dress') {
+                        document.querySelectorAll('[data-dress-id="' + itemId + '"]').forEach(function (mirrorTile) {
+                            var mCat = mirrorTile.closest('.cg-adm-existing-cat');
+                            var mGrid = mirrorTile.closest('.cg-em-multi-grid');
+                            mirrorTile.remove();
+                            syncCatGroup(mCat);
+                            refreshGridState(mGrid, false);
+                        });
+                    }
+
+                    syncCatGroup(catGroup);
+                    refreshGridState(multiGrid, false);
+                    refreshGridState(venGrid, true);
+
                     if (widgetWrap) {
                         widgetWrap.dispatchEvent(new CustomEvent('cg:album-updated', { bubbles: true }));
                     }
                     if (window.notifyAdmin) {
-                        window.notifyAdmin('success', 'Photo Removed', res.message || 'Deleted from album.');
+                        window.notifyAdmin('success', 'Photo Removed', res.message || 'Deleted successfully.');
                     }
                 } else {
                     btn.disabled = false;
@@ -494,7 +560,7 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                     $imgUrl = function_exists('get_image_url') ? get_image_url($it['img'], '') : $it['img'];
                     $itemId = (int)($it['id'] ?? 0);
                 ?>
-                <div class="cg-adm-thumb-tile">
+                <div class="cg-adm-thumb-tile"<?php echo $entityType === 'event_dress' ? ' data-dress-id="' . $itemId . '"' : ''; ?>>
                     <img src="<?php echo htmlspecialchars($imgUrl); ?>"
                         alt="<?php echo htmlspecialchars($alb['category']); ?>"
                         onclick='cgPreviewAlbumImage(<?php echo json_encode($imgUrl); ?>, <?php echo json_encode($alb["category"]); ?>)'>

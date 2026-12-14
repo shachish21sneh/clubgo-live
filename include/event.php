@@ -398,8 +398,67 @@ if (isset($_POST['type'])) {
 			$entityId   = (int)($_POST['entity_id'] ?? 0);
 			$deleted    = false;
 			$oldImg     = '';
+			$promotedId = 0;
+			$promotedImg = '';
 
-			if ($entityType === 'venue_menu' && $itemId > 0) {
+			if ($entityType === 'venue_main' && $entityId > 0) {
+				$vRow = $event->query("SELECT loc_image FROM tbl_veneu WHERE loc_id=$entityId LIMIT 1")->fetch_assoc();
+				if ($vRow && !empty($vRow['loc_image'])) {
+					$oldImg = trim((string)$vRow['loc_image']);
+					$nextGal = $event->query("SELECT id, img FROM tbl_venue_gallery WHERE vid=$entityId ORDER BY id ASC LIMIT 1")->fetch_assoc();
+					if ($nextGal && !empty($nextGal['img'])) {
+						$promotedId  = (int)$nextGal['id'];
+						$promotedImg = trim((string)$nextGal['img']);
+						$escProm = $event->real_escape_string($promotedImg);
+						$deleted = (bool)$event->query("UPDATE tbl_veneu SET loc_image='$escProm' WHERE loc_id=$entityId");
+						if ($deleted) {
+							$event->query("DELETE FROM tbl_venue_gallery WHERE id=$promotedId");
+						}
+					} else {
+						$deleted = (bool)$event->query("UPDATE tbl_veneu SET loc_image='' WHERE loc_id=$entityId");
+					}
+				}
+			} elseif ($entityType === 'event_main' && $entityId > 0) {
+				$eRow = $event->query("SELECT img FROM tbl_event WHERE id=$entityId LIMIT 1")->fetch_assoc();
+				if ($eRow && !empty($eRow['img'])) {
+					$oldImg = trim((string)$eRow['img']);
+					$nextGal = $event->query("SELECT id, img FROM tbl_gallery WHERE eid=$entityId ORDER BY id ASC LIMIT 1")->fetch_assoc();
+					if ($nextGal && !empty($nextGal['img'])) {
+						$promotedId  = (int)$nextGal['id'];
+						$promotedImg = trim((string)$nextGal['img']);
+						$escProm = $event->real_escape_string($promotedImg);
+						$deleted = (bool)$event->query("UPDATE tbl_event SET img='$escProm' WHERE id=$entityId");
+						if ($deleted) {
+							$event->query("DELETE FROM tbl_gallery WHERE id=$promotedId");
+						}
+					} else {
+						$deleted = (bool)$event->query("UPDATE tbl_event SET img='' WHERE id=$entityId");
+					}
+				}
+			} elseif ($entityType === 'event_cover_main' && $entityId > 0) {
+				$eRow = $event->query("SELECT cover_img FROM tbl_event WHERE id=$entityId LIMIT 1")->fetch_assoc();
+				if ($eRow && !empty($eRow['cover_img'])) {
+					$oldImg = trim((string)$eRow['cover_img']);
+					$nextCov = $event->query("SELECT id, img FROM tbl_cover WHERE eid=$entityId ORDER BY id ASC LIMIT 1")->fetch_assoc();
+					if ($nextCov && !empty($nextCov['img'])) {
+						$promotedId  = (int)$nextCov['id'];
+						$promotedImg = trim((string)$nextCov['img']);
+						$escProm = $event->real_escape_string($promotedImg);
+						$deleted = (bool)$event->query("UPDATE tbl_event SET cover_img='$escProm' WHERE id=$entityId");
+						if ($deleted) {
+							$event->query("DELETE FROM tbl_cover WHERE id=$promotedId");
+						}
+					} else {
+						$deleted = (bool)$event->query("UPDATE tbl_event SET cover_img='' WHERE id=$entityId");
+					}
+				}
+			} elseif ($entityType === 'blog_cover' && $entityId > 0) {
+				$bRow = $event->query("SELECT cover_img FROM tbl_blog WHERE id=$entityId LIMIT 1")->fetch_assoc();
+				if ($bRow && !empty($bRow['cover_img'])) {
+					$oldImg = trim((string)$bRow['cover_img']);
+					$deleted = (bool)$event->query("UPDATE tbl_blog SET cover_img='' WHERE id=$entityId");
+				}
+			} elseif ($entityType === 'venue_menu' && $itemId > 0) {
 				$r = $event->query("SELECT img FROM tbl_venue_menu WHERE id=$itemId LIMIT 1")->fetch_assoc();
 				if ($r) {
 					$oldImg = (string)($r['img'] ?? '');
@@ -479,9 +538,36 @@ if (isset($_POST['type'])) {
 
 			if ($deleted) {
 				if ($oldImg !== '') {
-					cg_delete_album_image_file($oldImg);
+					// Only remove file from disk if no other DB record still references the same path
+					$escCheck = $event->real_escape_string($oldImg);
+					$stillUsed = false;
+					$refChecks = [
+						"SELECT 1 FROM tbl_event WHERE img='$escCheck' OR cover_img='$escCheck' OR dress_img='$escCheck' OR floor_img='$escCheck' LIMIT 1",
+						"SELECT 1 FROM tbl_veneu WHERE loc_image='$escCheck' OR banner_image='$escCheck' LIMIT 1",
+						"SELECT 1 FROM tbl_gallery WHERE img='$escCheck' LIMIT 1",
+						"SELECT 1 FROM tbl_cover WHERE img='$escCheck' LIMIT 1",
+						"SELECT 1 FROM tbl_venue_gallery WHERE img='$escCheck' LIMIT 1",
+					];
+					foreach ($refChecks as $refSql) {
+						$rc = @$event->query($refSql);
+						if ($rc && $rc->num_rows > 0) {
+							$stillUsed = true;
+							break;
+						}
+					}
+					if (!$stillUsed) {
+						cg_delete_album_image_file($oldImg);
+					}
 				}
-				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Photo Deleted", "message" => "Album photo removed successfully.");
+				$returnArr = array(
+					"ResponseCode" => "200",
+					"Result"       => "true",
+					"title"        => "Photo Deleted",
+					"message"      => $promotedImg !== '' ? "Main photo removed and next photo promoted to Main." : "Photo removed successfully.",
+					"promoted_id"  => $promotedId,
+					"promoted_img" => $promotedImg,
+					"promoted_url" => $promotedImg !== '' && function_exists('get_image_url') ? get_image_url($promotedImg, '') : $promotedImg,
+				);
 			} else {
 				$returnArr = array("ResponseCode" => "404", "Result" => "false", "title" => "Not Found", "message" => "Album photo not found or already deleted.");
 			}

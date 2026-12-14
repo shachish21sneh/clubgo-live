@@ -397,16 +397,18 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                                     <label class="form-label mb-0 fw-bold">Venue Images</label>
                                                     <span class="badge bg-secondary cg-ven-img-badge" style="font-size:10.5px;">Multi-photo</span>
                                                 </div>
-                                                <div class="cg-ven-img-grid" id="grid_venue_img">
+                                                <div class="cg-ven-img-grid" id="grid_venue_img" data-empty-text="Select 1 or multiple venue images">
                                                     <?php if (!empty($venue['loc_image'])): ?>
-                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-ven-main-tile" id="venueMainPhotoTile">
+                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-adm-thumb-tile cg-ven-main-tile" id="venueMainPhotoTile">
                                                         <img src="<?= htmlspecialchars($venue['loc_image']); ?>" alt="Main Venue Image"
                                                             onclick='cgPreviewAlbumImage(<?= json_encode($venue["loc_image"]); ?>, "Main Venue Image")'>
                                                         <span class="cg-ven-main-tag">Main</span>
+                                                        <button type="button" class="cg-ven-tile-del" title="Delete main photo"
+                                                            onclick="cgDeleteExistingAlbumPhoto(this, 'venue_main', 0, <?= (int)$venue['loc_id']; ?>)">&times;</button>
                                                     </div>
                                                     <?php endif; ?>
                                                     <?php foreach ($existingVenueGalleryItems as $vgIt): ?>
-                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-adm-thumb-tile" data-gal-id="<?= (int)$vgIt['id']; ?>">
+                                                    <div class="cg-ven-img-tile cg-ven-img-existing cg-adm-thumb-tile" data-gal-id="<?= (int)$vgIt['id']; ?>" data-item-id="<?= (int)$vgIt['id']; ?>">
                                                         <img src="<?= htmlspecialchars($vgIt['img']); ?>" alt="Venue Gallery Photo"
                                                             onclick='cgPreviewAlbumImage(<?= json_encode($vgIt["img"]); ?>, "Venue Photo")'>
                                                         <button type="button" class="cg-ven-tile-star" title="Set as Main venue image"
