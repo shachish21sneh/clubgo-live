@@ -46,6 +46,7 @@ if ($uid > 0) {
 }
 
 // 3. Fast indexed query sorted by Priority ASC (1 at top, 2 second...)
+cg_ensure_venue_location_columns($event);
 $query = "SELECT v.*, c.name AS cityName 
           FROM tbl_veneu v 
           LEFT JOIN tbl_city c ON v.loc_city_id = c.id 
@@ -92,13 +93,18 @@ if ($venuelist) {
             }
         }
 
+        $vLoc = cg_resolve_venue_location($venue);
         $v[] = [
             "venue_id"          => $venue['loc_id'],
             "priority"          => (int)($venue['priority'] ?? 0),
             "venue_title"       => $venue['loc_title'],
+            "place_name"        => $vLoc['place_name'],
             "venue_image"       => $venue['loc_image'],
             "venue_description" => $venue['loc_description'],
-            "venue_address"     => $venue['loc_customer_headlines'],
+            "venue_address"     => $vLoc['address'] !== '' ? $vLoc['address'] : $venue['loc_customer_headlines'],
+            "loc_address"       => $vLoc['address'],
+            "latitude"          => $vLoc['latitude'],
+            "longtitude"        => $vLoc['longtitude'],
             "venue_category"    => $venue['loc_category_id'],
             "venue_days"        => $venue['loc_days'],
             "venue_start_time"  => $venue['loc_start_time'],

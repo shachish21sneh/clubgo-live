@@ -993,13 +993,14 @@ if (!function_exists('cg_fetch_event_complete_media')) {
         $locId = (int)($ev['loc_id'] ?? 0);
 
         cg_ensure_venue_menu_column($conn);
+        cg_ensure_venue_location_columns($conn);
         cg_ensure_dress_code_tables($conn);
         cg_ensure_event_floor_plan_table($conn);
 
         // 1. Linked Venue record
         $venueRow = null;
         if ($locId > 0 && $conn instanceof mysqli) {
-            $vr = @$conn->query("SELECT loc_id, loc_title, slug, loc_image, banner_image, menu_file FROM tbl_veneu WHERE loc_id = $locId LIMIT 1");
+            $vr = @$conn->query("SELECT loc_id, loc_title, slug, place_name, loc_address, latitude, longtitude, loc_open_close, loc_image, banner_image, menu_file FROM tbl_veneu WHERE loc_id = $locId LIMIT 1");
             if ($vr && $vr->num_rows > 0) {
                 $venueRow = $vr->fetch_assoc();
             }
@@ -1282,5 +1283,185 @@ if (!function_exists('cg_fetch_venue_gallery_items')) {
             }
         }
         return $items;
+    }
+}
+
+if (!function_exists('cg_ensure_venue_location_columns')) {
+    /**
+     * Idempotently ensure `place_name`, `loc_address`, `latitude`, `longtitude`
+     * columns exist on `tbl_veneu` so venues store structured location + coordinates
+     * and events can automatically inherit them when a venue is selected.
+     */
+    function cg_ensure_venue_location_columns($conn) {
+        static $checked = false;
+        if ($checked || !$conn || !($conn instanceof mysqli)) {
+            return;
+        }
+        $checked = true;
+        try {
+            $cols = [
+                'place_name'  => "ALTER TABLE tbl_veneu ADD COLUMN place_name VARCHAR(255) NULL DEFAULT NULL AFTER loc_title",
+                'loc_address' => "ALTER TABLE tbl_veneu ADD COLUMN loc_address TEXT NULL DEFAULT NULL AFTER place_name",
+                'latitude'    => "ALTER TABLE tbl_veneu ADD COLUMN latitude VARCHAR(64) NULL DEFAULT NULL AFTER loc_address",
+                'longtitude'  => "ALTER TABLE tbl_veneu ADD COLUMN longtitude VARCHAR(64) NULL DEFAULT NULL AFTER latitude",
+            ];
+            foreach ($cols as $colName => $ddl) {
+                $res = @$conn->query("SHOW COLUMNS FROM tbl_veneu LIKE '$colName'");
+                if (!$res || $res->num_rows === 0) {
+                    @$conn->query($ddl);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('cg_ensure_venue_location_columns warning: ' . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('cg_is_valid_lat_lng')) {
+    function cg_is_valid_lat_lng($lat, $lng) {
+        $latStr = trim((string)$lat);
+        $lngStr = trim((string)$lng);
+        if ($latStr === '' || $lngStr === '' || !is_numeric($latStr) || !is_numeric($lngStr)) {
+            return false;
+        }
+        $latF = (float)$latStr;
+        $lngF = (float)$lngStr;
+        if ($latF < -90.0 || $latF > 90.0 || $lngF < -180.0 || $lngF > 180.0) {
+            return false;
+        }
+        if (abs($latF) < 0.00001 && abs($lngF) < 0.00001) {
+            return false;
+        }
+        return true;
+    }
+}
+
+if (!function_exists('cg_resolve_venue_location')) {
+    /**
+     * Resolve normalized location fields for a `tbl_veneu` row.
+     */
+    function cg_resolve_venue_location(array $venueRow) {
+        $locTitle = trim((string)($venueRow['loc_title'] ?? ''));
+        $placeName = trim((string)($venueRow['place_name'] ?? ''));
+        $address = trim((string)($venueRow['loc_address'] ?? ''));
+        if ($address === '') {
+            $rawOpenClose = trim((string)($venueRow['loc_open_close'] ?? ''));
+            $looksLikeHours = ($rawOpenClose !== '' && preg_match('/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}\s*(am|pm))\b/i', $rawOpenClose));
+            if ($rawOpenClose !== '' && !$looksLikeHours) {
+                $address = $rawOpenClose;
+            }
+        }
+        $lat = trim((string)($venueRow['latitude'] ?? ''));
+        $lng = trim((string)($venueRow['longtitude'] ?? ''));
+        $hasCoords = cg_is_valid_lat_lng($lat, $lng);
+
+        $effectivePlace = ($placeName !== '') ? $placeName : $locTitle;
+        $cityName = trim((string)($venueRow['city_name'] ?? ($venueRow['cityName'] ?? '')));
+        $mapQuery = $hasCoords
+            ? ($lat . ',' . $lng)
+            : ($address !== '' ? $address : trim($effectivePlace . ($cityName !== '' ? (', ' . $cityName) : ''), ', '));
+
+        return [
+            'place_name'   => $effectivePlace,
+            'raw_place'    => $placeName,
+            'address'      => $address,
+            'latitude'     => $hasCoords ? $lat : '',
+            'longtitude'   => $hasCoords ? $lng : '',
+            'has_coords'   => $hasCoords,
+            'map_query'    => $mapQuery,
+        ];
+    }
+}
+
+if (!function_exists('cg_resolve_event_location')) {
+    /**
+     * Resolve an event's effective location with automatic fallback to its linked venue:
+     * Priority: Event's own saved field -> Linked Venue's saved field -> Venue title.
+     */
+    function cg_resolve_event_location($conn, array $eventRow, $venueRow = null) {
+        static $venueCache = [];
+
+        $evPlace = trim((string)($eventRow['place_name'] ?? ''));
+        $evAddr  = trim((string)($eventRow['address'] ?? ''));
+        $evLat   = trim((string)($eventRow['latitude'] ?? ''));
+        $evLng   = trim((string)($eventRow['longtitude'] ?? ''));
+        $evHasCoords = cg_is_valid_lat_lng($evLat, $evLng);
+
+        $locId = (int)($eventRow['loc_id'] ?? 0);
+        $vRow = is_array($venueRow) ? $venueRow : null;
+
+        $needsVenue = ($evPlace === '' || $evAddr === '' || !$evHasCoords);
+        if ($needsVenue && $vRow === null && $locId > 0 && $conn && ($conn instanceof mysqli)) {
+            if (array_key_exists($locId, $venueCache)) {
+                $vRow = $venueCache[$locId];
+            } else {
+                cg_ensure_venue_location_columns($conn);
+                $res = @$conn->query("SELECT loc_id, loc_title, slug, place_name, loc_address, latitude, longtitude, loc_open_close FROM tbl_veneu WHERE loc_id = $locId LIMIT 1");
+                $vRow = ($res && $res->num_rows > 0) ? $res->fetch_assoc() : null;
+                $venueCache[$locId] = $vRow;
+            }
+        }
+
+        if (is_array($vRow)) {
+            $vLoc = cg_resolve_venue_location($vRow);
+            if ($evPlace === '' && $vLoc['place_name'] !== '') {
+                $evPlace = $vLoc['place_name'];
+            }
+            if ($evAddr === '' && $vLoc['address'] !== '') {
+                $evAddr = $vLoc['address'];
+            }
+            if (!$evHasCoords && $vLoc['has_coords']) {
+                $evLat = $vLoc['latitude'];
+                $evLng = $vLoc['longtitude'];
+                $evHasCoords = true;
+            }
+        }
+
+        $mapQuery = $evHasCoords ? ($evLat . ',' . $evLng) : ($evAddr !== '' ? $evAddr : $evPlace);
+
+        return [
+            'place_name' => $evPlace,
+            'address'    => $evAddr,
+            'latitude'   => $evHasCoords ? $evLat : $evLat,
+            'longtitude' => $evHasCoords ? $evLng : $evLng,
+            'has_coords' => $evHasCoords,
+            'map_query'  => $mapQuery,
+            'venue_row'  => $vRow,
+        ];
+    }
+}
+
+if (!function_exists('cg_fill_event_location_from_venue')) {
+    /**
+     * Fill any blank event location fields from the linked venue on save.
+     * Explicit admin-entered event values always take precedence.
+     */
+    function cg_fill_event_location_from_venue($conn, $locId, &$placeName, &$address, &$latitude, &$longtitude) {
+        $locId = (int)$locId;
+        if ($locId <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return;
+        }
+        $pTrim = trim((string)$placeName);
+        $aTrim = trim((string)$address);
+        $hasCoords = cg_is_valid_lat_lng($latitude, $longtitude);
+        if ($pTrim !== '' && $aTrim !== '' && $hasCoords) {
+            return;
+        }
+        cg_ensure_venue_location_columns($conn);
+        $res = @$conn->query("SELECT loc_id, loc_title, place_name, loc_address, latitude, longtitude, loc_open_close FROM tbl_veneu WHERE loc_id = $locId LIMIT 1");
+        if (!$res || $res->num_rows === 0) {
+            return;
+        }
+        $vLoc = cg_resolve_venue_location($res->fetch_assoc());
+        if ($pTrim === '' && $vLoc['place_name'] !== '') {
+            $placeName = $vLoc['place_name'];
+        }
+        if ($aTrim === '' && $vLoc['address'] !== '') {
+            $address = $vLoc['address'];
+        }
+        if (!$hasCoords && $vLoc['has_coords']) {
+            $latitude = $vLoc['latitude'];
+            $longtitude = $vLoc['longtitude'];
+        }
     }
 }

@@ -52,16 +52,20 @@ if (!$ev) {
 }
 
 $eid = (int)$ev['id'];
+cg_ensure_venue_location_columns($event);
 $evVenueRow = null;
 if (!empty($ev['loc_id'])) {
-    $evVenueRes = $event->query("SELECT loc_id, loc_title, slug FROM tbl_veneu WHERE loc_id=" . (int)$ev['loc_id'] . " LIMIT 1");
+    $evVenueRes = $event->query("SELECT loc_id, loc_title, slug, place_name, loc_address, latitude, longtitude, loc_open_close FROM tbl_veneu WHERE loc_id=" . (int)$ev['loc_id'] . " LIMIT 1");
     if ($evVenueRes && $evVenueRes->num_rows > 0) {
         $evVenueRow = $evVenueRes->fetch_assoc();
     }
 }
+$evLoc = cg_resolve_event_location($event, $ev, $evVenueRow);
+$evEffectivePlace = $evLoc['place_name'];
+$evEffectiveAddr  = $evLoc['address'];
 $cleanEvTitle = cg_strip_phone_numbers($ev['title']);
 $plainEvDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($ev['description'] ?? ''))));
-$evFallbackDesc = $plainEvDesc !== '' ? mb_substr(cg_strip_phone_numbers($plainEvDesc), 0, 155) : ('Book tickets & guestlist for ' . $cleanEvTitle . ' at ' . ($ev['place_name'] ?: 'ClubGo') . '.');
+$evFallbackDesc = $plainEvDesc !== '' ? mb_substr(cg_strip_phone_numbers($plainEvDesc), 0, 155) : ('Book tickets & guestlist for ' . $cleanEvTitle . ' at ' . ($evEffectivePlace ?: 'ClubGo') . '.');
 $evFallbackImg = !empty($ev['cover_img']) ? get_image_url($ev['cover_img']) : (!empty($ev['img']) ? get_image_url($ev['img']) : '');
 $seoMeta = cg_build_seo_meta($ev, [
     'title'       => $cleanEvTitle . ' - ' . ($set['webname'] ?? 'ClubGo'),
@@ -84,8 +88,8 @@ require_once 'includes/header.php'; ?>
     'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
     'location' => [
         '@type' => 'Place',
-        'name' => $ev['place_name'] ?: 'ClubGo Venue',
-        'address' => $ev['address'] ?: ($ev['place_name'] ?: 'New Delhi, India'),
+        'name' => $evEffectivePlace ?: 'ClubGo Venue',
+        'address' => $evEffectiveAddr ?: ($evEffectivePlace ?: 'New Delhi, India'),
     ],
     'url' => $seoMeta['canonical'],
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
@@ -216,11 +220,11 @@ if ($currentUid > 0) {
     $isBookmarked = ($fCheck && $fCheck->num_rows > 0);
 }
 
-// Google Maps Direction URL
-$latVal = trim((string)($ev['latitude'] ?? ''));
-$lngVal = trim((string)($ev['longtitude'] ?? ''));
-$hasCoords = ($latVal !== '' && $lngVal !== '' && (float)$latVal != 0 && (float)$lngVal != 0);
-$mapQuery = $hasCoords ? ($latVal . ',' . $lngVal) : ($ev['address'] ?: $ev['place_name']);
+// Google Maps Direction URL (Event location -> fallback to Linked Venue location)
+$latVal = trim((string)($evLoc['latitude'] ?? ''));
+$lngVal = trim((string)($evLoc['longtitude'] ?? ''));
+$hasCoords = !empty($evLoc['has_coords']);
+$mapQuery = (string)($evLoc['map_query'] ?? '');
 $mapUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode($mapQuery);
 
 // Similar Events (Current & Future only)
@@ -314,14 +318,14 @@ if (!empty($ev['similer_event'])) {
                                 <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location & Venue</div>
                                 <div style="font-weight:700; font-size:14px;">
                                     <?php if (!empty($evVenueRow)): ?>
-                                        <a href="<?php echo htmlspecialchars(cg_venue_url($evVenueRow)); ?>" style="color:var(--primary);"><?php echo htmlspecialchars($ev['place_name'] ?: $evVenueRow['loc_title']); ?></a>
+                                        <a href="<?php echo htmlspecialchars(cg_venue_url($evVenueRow)); ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace ?: $evVenueRow['loc_title']); ?></a>
                                     <?php elseif (!empty($ev['loc_id'])): ?>
-                                        <a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?></a>
+                                        <a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace ?: 'Venue Details'); ?></a>
                                     <?php else: ?>
-                                        <?php echo htmlspecialchars($ev['place_name'] ?: 'Venue Details'); ?>
+                                        <?php echo htmlspecialchars($evEffectivePlace ?: 'Venue Details'); ?>
                                     <?php endif; ?>
                                 </div>
-                                <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;"><?php echo htmlspecialchars($ev['address'] ?: ''); ?></div>
+                                <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;"><?php echo htmlspecialchars($evEffectiveAddr ?: ''); ?></div>
                                 <?php if (!empty($mapQuery)): ?>
                                 <a href="<?php echo htmlspecialchars($mapUrl); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary);">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>

@@ -13,7 +13,7 @@ if ($cid <= 0) {
 
 $today = date("Y-m-d");
 
-$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address, non_booking FROM tbl_event WHERE status=1 AND sdate >= '$today' AND FIND_IN_SET('$cid', cid) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
+$eventlist = $event->query("SELECT id, loc_id, priority, title, img, cover_img, sdate, place_name, address, non_booking FROM tbl_event WHERE status=1 AND sdate >= '$today' AND FIND_IN_SET('$cid', cid) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
 
 $v = [];
 if ($eventlist && $eventlist->num_rows > 0) {
@@ -70,6 +70,7 @@ if ($eventlist && $eventlist->num_rows > 0) {
         $eid = (int)$ev['id'];
         $minP = $minPriceMap[$eid] ?? null;
         $date = date_create($ev['sdate']);
+        $evLoc = cg_resolve_event_location($event, $ev);
         $v[] = [
             'event_id'              => (string)$eid,
             'priority'              => (int)($ev['priority'] ?? 0),
@@ -77,7 +78,7 @@ if ($eventlist && $eventlist->num_rows > 0) {
             'event_img'             => $ev['cover_img'] ?: $ev['img'],
             'non_booking'           => $ev['non_booking'] ?? '',
             'event_sdate'           => $date ? date_format($date, "d F") : '',
-            'event_address'         => $ev['address'] ?? '',
+            'event_address'         => $evLoc['address'] !== '' ? $evLoc['address'] : $evLoc['place_name'],
             'ticket_price'          => $minP ? cg_api_price_string($minP['effective']) : '0',
             'ticket_original_price' => $minP ? cg_api_price_string($minP['original']) : '0',
             'ticket_has_discount'   => $minP ? !empty($minP['has_discount']) : false,

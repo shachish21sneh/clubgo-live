@@ -13,7 +13,7 @@ if (empty($title)) {
 
 $today = date("Y-m-d");
 $escaped = $event->real_escape_string($title);
-$eventlist = $event->query("SELECT id, priority, title, img, cover_img, sdate, address FROM tbl_event WHERE status=1 AND sdate >= '$today' AND title LIKE '%$escaped%' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
+$eventlist = $event->query("SELECT id, loc_id, priority, title, img, cover_img, sdate, place_name, address FROM tbl_event WHERE status=1 AND sdate >= '$today' AND title LIKE '%$escaped%' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 50");
 
 $v = [];
 if ($eventlist && $eventlist->num_rows > 0) {
@@ -79,13 +79,14 @@ if ($eventlist && $eventlist->num_rows > 0) {
     foreach ($rawEvents as $ev) {
         $eid = (int)$ev['id'];
         $date = date_create($ev['sdate']);
+        $evLoc = cg_resolve_event_location($event, $ev);
         $v[] = [
             'event_id'          => (string)$eid,
             'priority'          => (int)($ev['priority'] ?? 0),
             'event_title'       => $ev['title'],
             'event_img'         => $ev['cover_img'] ?: $ev['img'],
             'event_sdate'       => $date ? date_format($date, "d F") : '',
-            'event_address'     => $ev['address'] ?? '',
+            'event_address'     => $evLoc['address'] !== '' ? $evLoc['address'] : $evLoc['place_name'],
             'IS_BOOKMARK'       => isset($userBookmarks[$eid]) ? 1 : 0,
             'sponsore_list'     => $sponsorMap[$eid] ?? (object)[],
             'member_list'       => $membersMap[$eid] ?? [],

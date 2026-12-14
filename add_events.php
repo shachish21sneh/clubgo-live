@@ -19,9 +19,17 @@ $selectedVenId = (int)($data['loc_id'] ?? 0);
 $selectedSimIds = !empty($data['similer_event']) ? array_filter(array_map('trim', explode(',', (string)$data['similer_event']))) : [];
 $selectedCatIds = !empty($data['cid']) ? array_filter(array_map('trim', explode(',', (string)$data['cid']))) : [];
 
+cg_ensure_venue_location_columns($event);
 $venuesList = [];
-$vRes = $event->query("SELECT loc_id, loc_title, loc_open_close FROM tbl_veneu ORDER BY loc_title ASC");
+$vRes = $event->query("SELECT loc_id, loc_title, place_name, loc_address, latitude, longtitude, loc_open_close FROM tbl_veneu ORDER BY loc_title ASC");
 if ($vRes) while ($v = $vRes->fetch_assoc()) $venuesList[] = $v;
+
+$evLocInit = $isEdit ? cg_resolve_event_location($event, $data) : [
+    'place_name' => '',
+    'address'    => '',
+    'latitude'   => '',
+    'longtitude' => '',
+];
 
 $similarList = [];
 $simSql = $isEdit
@@ -188,13 +196,14 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <option value="">Select Venue</option>
                                                 <?php foreach ($venuesList as $venue):
                                                     $isSel = ((int)$venue['loc_id'] === $selectedVenId) ? 'selected' : '';
-                                                    $rawOpenClose = trim((string)($venue['loc_open_close'] ?? ''));
-                                                    $looksLikeHours = ($rawOpenClose !== '' && preg_match('/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}\s*(am|pm))\b/i', $rawOpenClose));
-                                                    $vAddr = ($rawOpenClose !== '' && !$looksLikeHours) ? $rawOpenClose : $venue['loc_title'];
+                                                    $vLoc = cg_resolve_venue_location($venue);
                                                 ?>
                                                 <option value="<?php echo (int)$venue['loc_id']; ?>"
-                                                    data-address="<?php echo htmlspecialchars($vAddr, ENT_QUOTES); ?>"
-                                                    data-place-name="<?php echo htmlspecialchars($venue['loc_title'], ENT_QUOTES); ?>" <?php echo $isSel; ?>>
+                                                    data-venue-title="<?php echo htmlspecialchars($venue['loc_title'], ENT_QUOTES); ?>"
+                                                    data-place-name="<?php echo htmlspecialchars($vLoc['place_name'], ENT_QUOTES); ?>"
+                                                    data-address="<?php echo htmlspecialchars($vLoc['address'], ENT_QUOTES); ?>"
+                                                    data-lat="<?php echo htmlspecialchars($vLoc['latitude'], ENT_QUOTES); ?>"
+                                                    data-lng="<?php echo htmlspecialchars($vLoc['longtitude'], ENT_QUOTES); ?>" <?php echo $isSel; ?>>
                                                     <?php echo htmlspecialchars($venue['loc_title']); ?>
                                                 </option>
                                                 <?php endforeach; ?>
@@ -228,7 +237,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                             <label class="form-label">Place Name <span class="text-danger">*</span></label>
                                             <div class="input-group">
                                                 <input type="text" class="form-control" name="pname" id="eventPlaceName"
-                                                    value="<?php echo htmlspecialchars($data['place_name'] ?? '', ENT_QUOTES); ?>"
+                                                    value="<?php echo htmlspecialchars($evLocInit['place_name'] ?? '', ENT_QUOTES); ?>"
                                                     placeholder="Enter Place Name or search &amp; click Find Place" autocomplete="off" required>
                                                 <button type="button" id="searchPlaceBtn" class="btn btn-outline-secondary"
                                                     style="border-color:#cbd5e1; color:#0f172a; background:#f8fafc; font-weight:600; white-space:nowrap;"
@@ -245,7 +254,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                         <div class="form-group mb-3">
                                             <label class="form-label">Latitude <span class="text-danger">*</span></label>
                                             <input type="text" class="form-control" name="latitude" id="eventLatitude"
-                                                value="<?php echo htmlspecialchars($data['latitude'] ?? '', ENT_QUOTES); ?>"
+                                                value="<?php echo htmlspecialchars($evLocInit['latitude'] ?? '', ENT_QUOTES); ?>"
                                                 placeholder="e.g. 28.5494" required>
                                         </div>
                                     </div>
@@ -253,7 +262,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                         <div class="form-group mb-3">
                                             <label class="form-label">Longitude <span class="text-danger">*</span></label>
                                             <input type="text" class="form-control" name="longtitude" id="eventLongitude"
-                                                value="<?php echo htmlspecialchars($data['longtitude'] ?? '', ENT_QUOTES); ?>"
+                                                value="<?php echo htmlspecialchars($evLocInit['longtitude'] ?? '', ENT_QUOTES); ?>"
                                                 placeholder="e.g. 77.2515" required>
                                         </div>
                                     </div>
@@ -274,7 +283,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                                 <label class="form-label mb-0">Full Address <span class="text-danger">*</span></label>
                                                 <small class="text-muted">Auto-filled from Latitude &amp; Longitude (you can edit manually anytime)</small>
                                             </div>
-                                            <textarea class="form-control" rows="2" name="address" id="eventAddress" placeholder="Enter Latitude & Longitude to auto-fetch complete venue address, or type manually" required><?php echo htmlspecialchars($data['address'] ?? ''); ?></textarea>
+                                            <textarea class="form-control" rows="2" name="address" id="eventAddress" placeholder="Enter Latitude & Longitude to auto-fetch complete venue address, or type manually" required><?php echo htmlspecialchars($evLocInit['address'] ?? ''); ?></textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -1002,18 +1011,53 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
 
         $("#venueDropdown").change(function () {
             var selectedOption = $(this).find(":selected");
-            var placeName = selectedOption.data("place-name") || "";
-            var address = selectedOption.data("address") || placeName;
-            if (selectedOption.val()) {
+            var vid = (selectedOption.val() || "").trim();
+            var venueTitle = (selectedOption.attr("data-venue-title") || "").trim();
+            var placeName = (selectedOption.attr("data-place-name") || venueTitle).trim();
+            var address = (selectedOption.attr("data-address") || "").trim();
+            var lat = (selectedOption.attr("data-lat") || "").trim();
+            var lng = (selectedOption.attr("data-lng") || "").trim();
+
+            clearTimeout(geocodeTimer);
+            resetGeoFeedback();
+
+            if (vid) {
                 $placeInput.val(placeName).prop("readonly", false);
+                $latInput.val(lat).prop("readonly", false);
+                $lngInput.val(lng).prop("readonly", false);
                 $addrInput.val(address).prop("readonly", false);
+
+                if (lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+                    lastFetchedKey = Number(lat).toFixed(6) + "," + Number(lng).toFixed(6);
+                    if (address !== "") {
+                        showGeoStatus(
+                            "success",
+                            '<i class="fa fa-check-circle me-1"></i>Loaded Place Name, Coordinates &amp; Full Address from <strong>' + escapeHtml(venueTitle || placeName) + '</strong> — you can edit any field below if needed for this event.'
+                        );
+                    } else {
+                        fetchAddressFromCoords(false);
+                    }
+                } else if (address !== "") {
+                    lastFetchedKey = "";
+                    showGeoStatus(
+                        "success",
+                        '<i class="fa fa-check-circle me-1"></i>Loaded Place Name &amp; Address from <strong>' + escapeHtml(venueTitle || placeName) + '</strong> — you can edit or click <strong>Find Place</strong> to add coordinates.'
+                    );
+                } else {
+                    lastFetchedKey = "";
+                    showGeoStatus(
+                        "warning",
+                        '<i class="fa fa-info-circle me-1"></i><strong>' + escapeHtml(venueTitle || placeName) + '</strong> does not have a saved address/coordinates yet. Click <strong>Find Place</strong> or enter Latitude &amp; Longitude below (or save the address in Venue Management).'
+                    );
+                }
             } else {
                 $placeInput.val("").prop("readonly", false);
+                $latInput.val("").prop("readonly", false);
+                $lngInput.val("").prop("readonly", false);
                 $addrInput.val("").prop("readonly", false);
+                lastFetchedKey = "";
             }
-            lastFetchedKey = "";
-            resetGeoFeedback();
-            loadVenueMenuForEvent(selectedOption.val());
+            loadVenueMenuForEvent(vid);
         });
 
         // =====================================================================

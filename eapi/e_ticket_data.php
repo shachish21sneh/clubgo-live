@@ -24,10 +24,11 @@ else
 	
 	$date=date_create($eve['sdate']);
 	$datav['start_time'] = date_format($date,"l").','.date_format($date,"M d").' - '.date("g:i A", strtotime($eve['stime'])).' - '.date("g:i A", strtotime($eve['etime']));
-	$datav['event_address'] = $eve['address'];
-	$datav['event_address_title'] = $eve['place_name'];
-	$datav['event_latitude'] = $eve['latitude'];
-	$datav['event_longtitude'] = $eve['longtitude'];
+	$evLoc = cg_resolve_event_location($event, $eve);
+	$datav['event_address'] = $evLoc['address'];
+	$datav['event_address_title'] = $evLoc['place_name'];
+	$datav['event_latitude'] = $evLoc['latitude'];
+	$datav['event_longtitude'] = $evLoc['longtitude'];
 	$spon = $event->query("select * from tbl_sponsore where eid=".$ticket['eid']." and status=1");
 $sponsore = array();
 $s = array();

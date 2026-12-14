@@ -868,7 +868,7 @@ if (isset($_POST['type'])) {
 		ensureUtf8mb4Schema($event);
 
 		$title = $event->real_escape_string($_POST['title'] ?? '');
-		$address = $event->real_escape_string($_POST['address'] ?? '');
+		$rawAddress = trim((string)($_POST['address'] ?? ''));
 		$description = $event->real_escape_string($_POST['cdesc'] ?? '');
 		$disclaimer = $event->real_escape_string($_POST['disclaimer'] ?? '');
 		$menudescription = $event->real_escape_string($_POST['menudesc'] ?? '');
@@ -876,14 +876,14 @@ if (isset($_POST['type'])) {
 		$terms = $event->real_escape_string($_POST['terms'] ?? '');
 
 		$status = $_POST['status'] ?? '1';
-		$place_name = $event->real_escape_string($_POST['pname'] ?? '');
+		$rawPlaceName = trim((string)($_POST['pname'] ?? ''));
 		$sdate = $_POST['sdate'] ?? '';
 		$edate = $_POST['edate'] ?? '';
 		$stime = $_POST['stime'] ?? '';
 		$etime = $_POST['etime'] ?? '';
 		//$cid = $_POST['cid'];
-		$latitude = $event->real_escape_string($_POST['latitude'] ?? '');
-		$longtitude = $event->real_escape_string($_POST['longtitude'] ?? '');
+		$rawLatitude = trim((string)($_POST['latitude'] ?? ''));
+		$rawLongtitude = trim((string)($_POST['longtitude'] ?? ''));
 		$cid = isset($_POST['cid']) ? implode(',', (array)$_POST['cid']) : '';
 		$price_status = $event->real_escape_string($_POST['price_status'] ?? 'F');
 		$non_booking = $event->real_escape_string($_POST['non_booking'] ?? 'FALSE');
@@ -893,6 +893,11 @@ if (isset($_POST['type'])) {
 		if ($loc_id == "") {
 			$loc_id = 0;
 		}
+		cg_fill_event_location_from_venue($event, (int)$loc_id, $rawPlaceName, $rawAddress, $rawLatitude, $rawLongtitude);
+		$address = $event->real_escape_string($rawAddress);
+		$place_name = $event->real_escape_string($rawPlaceName);
+		$latitude = $event->real_escape_string($rawLatitude);
+		$longtitude = $event->real_escape_string($rawLongtitude);
 		$similar_events = isset($_POST['smiler_event_id']) ? implode(',', (array)$_POST['smiler_event_id']) : '';
 
 		cg_ensure_dress_code_tables($event);
@@ -1020,14 +1025,14 @@ if (isset($_POST['type'])) {
 		ensureUtf8mb4Schema($event);
 		$title = $event->real_escape_string($_POST['title'] ?? '');
 		$id = (int)($_POST['id'] ?? 0);
-		$address = $event->real_escape_string($_POST['address'] ?? '');
+		$rawAddress = trim((string)($_POST['address'] ?? ''));
 		$description = $event->real_escape_string($_POST['cdesc'] ?? '');
 		$disclaimer = $event->real_escape_string($_POST['disclaimer'] ?? '');
 		$menudescription = $event->real_escape_string($_POST['menudesc'] ?? '');
 		$headline_json = $event->real_escape_string($_POST['headline_list_json'] ?? '');
 		$terms = $event->real_escape_string($_POST['terms'] ?? '');
 		$status = $_POST['status'] ?? '1';
-		$place_name = $event->real_escape_string($_POST['pname'] ?? '');
+		$rawPlaceName = trim((string)($_POST['pname'] ?? ''));
 		$sdate = $_POST['sdate'] ?? '';
 		$edate = $_POST['edate'] ?? '';
 		$stime = $_POST['stime'] ?? '';
@@ -1037,8 +1042,13 @@ if (isset($_POST['type'])) {
 		if ($loc_id == "") {
 			$loc_id = 0;
 		}
-		$latitude = $event->real_escape_string($_POST['latitude'] ?? '');
-		$longtitude = $event->real_escape_string($_POST['longtitude'] ?? '');
+		$rawLatitude = trim((string)($_POST['latitude'] ?? ''));
+		$rawLongtitude = trim((string)($_POST['longtitude'] ?? ''));
+		cg_fill_event_location_from_venue($event, (int)$loc_id, $rawPlaceName, $rawAddress, $rawLatitude, $rawLongtitude);
+		$address = $event->real_escape_string($rawAddress);
+		$place_name = $event->real_escape_string($rawPlaceName);
+		$latitude = $event->real_escape_string($rawLatitude);
+		$longtitude = $event->real_escape_string($rawLongtitude);
 		$cid = isset($_POST['cid']) ? implode(',', (array)$_POST['cid']) : '';
 
 		$price_status = $event->real_escape_string($_POST['price_status'] ?? 'F');
@@ -1964,8 +1974,17 @@ if (isset($_POST['type'])) {
 		try {
 		ensureUtf8mb4Schema($event);
 		cg_ensure_venue_menu_column($event);
+		cg_ensure_venue_location_columns($event);
 		$ctitle = $event->real_escape_string($_POST['title'] ?? '');
 		$vdesc = $event->real_escape_string($_POST['vdesc'] ?? '');
+		$v_place_name_raw = trim((string)($_POST['pname'] ?? ''));
+		if ($v_place_name_raw === '') {
+			$v_place_name_raw = trim((string)($_POST['title'] ?? ''));
+		}
+		$v_place_name = $event->real_escape_string($v_place_name_raw);
+		$v_address = $event->real_escape_string(trim((string)($_POST['loc_address'] ?? '')));
+		$v_latitude = $event->real_escape_string(trim((string)($_POST['latitude'] ?? '')));
+		$v_longtitude = $event->real_escape_string(trim((string)($_POST['longtitude'] ?? '')));
 
 		//$loc_open_close = $event->real_escape_string($_POST['loc_open_close']);
 		$loc_open_close = "";
@@ -2074,6 +2093,10 @@ if (isset($_POST['type'])) {
 		$seoEsc = cg_extract_seo_post($event)['escaped'];
 		$field_values = array_merge(array(
 			"loc_title",
+			"place_name",
+			"loc_address",
+			"latitude",
+			"longtitude",
 			"slug",
 			"priority",
 			"loc_description",
@@ -2099,6 +2122,10 @@ if (isset($_POST['type'])) {
 		), array_keys($seoEsc));
 		$data_values = array_merge(array(
 			"$ctitle",
+			"$v_place_name",
+			"$v_address",
+			"$v_latitude",
+			"$v_longtitude",
 			"$venueSlug",
 			"$venuePriority",
 			"$vdesc",
@@ -2157,10 +2184,19 @@ if (isset($_POST['type'])) {
 		try {
 		ensureUtf8mb4Schema($event);
 		cg_ensure_venue_menu_column($event);
+		cg_ensure_venue_location_columns($event);
 		$id = (int)($_POST['venue_id'] ?? 0);
 
 		$ctitle = $event->real_escape_string($_POST['title'] ?? '');
 		$vdesc = $event->real_escape_string($_POST['vdesc'] ?? '');
+		$v_place_name_raw = trim((string)($_POST['pname'] ?? ''));
+		if ($v_place_name_raw === '') {
+			$v_place_name_raw = trim((string)($_POST['title'] ?? ''));
+		}
+		$v_place_name = $event->real_escape_string($v_place_name_raw);
+		$v_address = $event->real_escape_string(trim((string)($_POST['loc_address'] ?? '')));
+		$v_latitude = $event->real_escape_string(trim((string)($_POST['latitude'] ?? '')));
+		$v_longtitude = $event->real_escape_string(trim((string)($_POST['longtitude'] ?? '')));
 
 		//$loc_open_close = $event->real_escape_string($_POST['loc_open_close']);
 		$loc_open_close = "";
@@ -2262,6 +2298,10 @@ if (isset($_POST['type'])) {
 		$venueSlug = cg_unique_slug($event, 'tbl_veneu', 'loc_id', $vSlugSeed, (int)$id);
 		$fields = array_merge(array(
 			"loc_title" => $ctitle,
+			"place_name" => $v_place_name,
+			"loc_address" => $v_address,
+			"latitude" => $v_latitude,
+			"longtitude" => $v_longtitude,
 			"slug" => $venueSlug,
 			"loc_description" => $vdesc,
 			"loc_open_close" => $loc_open_close,

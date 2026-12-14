@@ -16,6 +16,7 @@ if ($loc_id <= 0) {
 
 // 1. Fetch Venue Record
 cg_ensure_venue_menu_column($event);
+cg_ensure_venue_location_columns($event);
 $stmt = $event->prepare("SELECT v.*, c.name AS cityName FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id = ? AND v.loc_status = 'A' LIMIT 1");
 $stmt->bind_param("i", $loc_id);
 $stmt->execute();
@@ -27,6 +28,12 @@ if (!$result || $result->num_rows === 0) {
 }
 
 $row = $result->fetch_assoc();
+$venueLoc = cg_resolve_venue_location($row);
+$row['place_name'] = $venueLoc['place_name'];
+$row['loc_address'] = $venueLoc['address'];
+$row['address'] = $venueLoc['address'];
+$row['latitude'] = $venueLoc['latitude'];
+$row['longtitude'] = $venueLoc['longtitude'];
 
 // 2. Pre-load taxonomy maps
 $cuisinesMap = [];
@@ -160,6 +167,7 @@ if ($evResult && $evResult->num_rows > 0) {
         }
         $minP = cg_event_min_display_price(!empty($activeTicketRows) ? $activeTicketRows : $ticketRows);
 
+        $seLoc = cg_resolve_event_location($event, $rownew, $row);
         $se[] = [
             'event_id'              => (string)$eid,
             'priority'              => (int)($rownew['priority'] ?? 0),
@@ -167,7 +175,7 @@ if ($evResult && $evResult->num_rows > 0) {
             'event_img'             => $rownew['img'],
             'event_sdate'           => date("d M", strtotime($rownew['sdate'])),
             'event_time'            => date("h:i A", strtotime($rownew['stime'])),
-            'event_address'         => $rownew['address'],
+            'event_address'         => $seLoc['address'] !== '' ? $seLoc['address'] : $seLoc['place_name'],
             'payment_type'          => $rownew['payment_type'],
             'non_booking'           => $rownew['non_booking'] ?? '',
             'ticket_price'          => $minP ? cg_api_price_string($minP['effective']) : '0',

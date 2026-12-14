@@ -2,6 +2,7 @@
 require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 cg_ensure_venue_menu_column($event);
+cg_ensure_venue_location_columns($event);
 
 $reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
 $vid = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -53,6 +54,7 @@ if (!$venue) {
 }
 
 $vid = (int)$venue['loc_id'];
+$venueLoc = cg_resolve_venue_location($venue);
 $plainVenueDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string)($venue['loc_description'] ?? ''))));
 $venFallbackDesc = $plainVenueDesc !== '' ? mb_substr($plainVenueDesc, 0, 155) : ('Book VIP tables, guestlist & events at ' . $venue['loc_title'] . ' in ' . ($venue['city_name'] ?? 'Delhi') . ' on ClubGo.');
 $venFallbackImg = !empty($venue['loc_image']) ? get_image_url($venue['loc_image']) : '';
@@ -63,9 +65,8 @@ $seoMeta = cg_build_seo_meta($venue, [
     'image'       => $venFallbackImg,
     'type'        => 'website',
 ]);
-require_once 'includes/header.php'; ?>
-<script type="application/ld+json">
-<?php echo json_encode([
+require_once 'includes/header.php';
+$venueJsonLd = [
     '@context' => 'https://schema.org',
     '@type' => 'NightClub',
     'name' => $venue['loc_title'],
@@ -73,12 +74,22 @@ require_once 'includes/header.php'; ?>
     'image' => $seoMeta['og_image'] ?: $venFallbackImg,
     'address' => [
         '@type' => 'PostalAddress',
-        'streetAddress' => $venue['loc_customer_headlines'] ?: $venue['loc_title'],
+        'streetAddress' => $venueLoc['address'] !== '' ? $venueLoc['address'] : ($venue['loc_customer_headlines'] ?: $venue['loc_title']),
         'addressLocality' => $venue['city_name'] ?? 'New Delhi',
         'addressCountry' => 'IN',
     ],
     'url' => $seoMeta['canonical'],
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
+];
+if ($venueLoc['has_coords']) {
+    $venueJsonLd['geo'] = [
+        '@type' => 'GeoCoordinates',
+        'latitude' => (float)$venueLoc['latitude'],
+        'longitude' => (float)$venueLoc['longtitude'],
+    ];
+}
+?>
+<script type="application/ld+json">
+<?php echo json_encode($venueJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
 </script>
 <?php
 
@@ -294,11 +305,23 @@ if (!empty($venue['loc_similer_venue'])) {
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </div>
-                            <div>
-                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">City & Location</div>
-                                <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($venue['city_name'] ?? 'DelhiNCR'); ?></div>
-                                <a href="https://www.google.com/maps/search/?api=1&query=<?php echo urlencode($venue['loc_title'] . ', ' . ($venue['city_name'] ?? '')); ?>" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:700; color:var(--primary);">
-                                    Open in Google Maps →
+                            <div style="flex:1; min-width:0;">
+                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">City &amp; Location</div>
+                                <div style="font-weight:700; font-size:14px;">
+                                    <?php
+                                    $vMetaPrimary = ($venueLoc['raw_place'] !== '') ? $venueLoc['raw_place'] : ($venue['city_name'] ?? 'DelhiNCR');
+                                    echo htmlspecialchars($vMetaPrimary);
+                                    if ($venueLoc['raw_place'] !== '' && !empty($venue['city_name']) && stripos($vMetaPrimary, $venue['city_name']) === false) {
+                                        echo ' <span style="font-weight:600; color:var(--text-muted);">• ' . htmlspecialchars($venue['city_name']) . '</span>';
+                                    }
+                                    ?>
+                                </div>
+                                <?php if ($venueLoc['address'] !== ''): ?>
+                                <div style="font-size:13px; color:var(--text-muted); margin:3px 0 6px; line-height:1.45;"><?php echo htmlspecialchars($venueLoc['address']); ?></div>
+                                <?php endif; ?>
+                                <a href="https://www.google.com/maps/search/?api=1&query=<?php echo urlencode($venueLoc['map_query']); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary);">
+                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                                    Get Direction →
                                 </a>
                             </div>
                         </div>

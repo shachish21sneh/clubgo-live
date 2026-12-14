@@ -130,6 +130,7 @@ if ($mRes) {
 }
 
 $date = date_create($ev['sdate']);
+$evLoc = cg_resolve_event_location($event, $ev);
 $v = [[
     'event_id'            => (string)$ev['id'],
     'priority'            => (int)($ev['priority'] ?? 0),
@@ -138,10 +139,10 @@ $v = [[
     'event_cover_img'     => $cover_img,
     'event_sdate'         => $date ? date_format($date, "d F, Y") : '',
     'event_time_day'      => ($date ? date_format($date, "l") : '') . ', ' . date("g:i A", strtotime($ev['stime'])) . ' TO ' . date("g:i A", strtotime($ev['etime'])),
-    'event_address_title' => $ev['place_name'] ?? '',
-    'event_address'       => $ev['address'] ?? '',
-    'event_latitude'      => $ev['latitude'] ?? '',
-    'event_longtitude'    => $ev['longtitude'] ?? '',
+    'event_address_title' => $evLoc['place_name'],
+    'event_address'       => $evLoc['address'],
+    'event_latitude'      => $evLoc['latitude'],
+    'event_longtitude'    => $evLoc['longtitude'],
     'event_about'         => $ev['description'] ?? '',
     'payment_type'        => $ev['payment_type'],
     'non_booking'         => $ev['non_booking'] ?? '',
@@ -234,18 +235,19 @@ if (!empty($ev['similer_event'])) {
     $simIds = array_map('intval', explode(',', $ev['similer_event']));
     $simString = implode(',', array_filter($simIds));
     if (!empty($simString)) {
-        $simQuery = $event->query("SELECT id, priority, title, img, sdate, stime, address, payment_type, cid FROM tbl_event WHERE status = 1 AND sdate >= '$today' AND id IN ($simString) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 6");
+        $simQuery = $event->query("SELECT id, loc_id, priority, title, img, sdate, stime, place_name, address, payment_type, cid FROM tbl_event WHERE status = 1 AND sdate >= '$today' AND id IN ($simString) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 6");
         if ($simQuery) {
             while ($sim = $simQuery->fetch_assoc()) {
                 $sDate = date_create($sim['sdate']);
                 $sTime = date_create($sim['stime']);
+                $simLoc = cg_resolve_event_location($event, $sim);
                 $se[] = [
                     'event_id'          => (string)$sim['id'],
                     'priority'          => (int)($sim['priority'] ?? 0),
                     'event_title'       => $sim['title'],
                     'event_img'         => $sim['img'],
                     'event_sdate'       => $sDate ? date_format($sDate, "d M") : '',
-                    'event_address'     => $sim['address'] ?? '',
+                    'event_address'     => $simLoc['address'] !== '' ? $simLoc['address'] : $simLoc['place_name'],
                     'payment_type'      => $sim['payment_type'],
                     'event_time'        => $sTime ? date_format($sTime, "h:i A") : '',
                     'category'          => [],

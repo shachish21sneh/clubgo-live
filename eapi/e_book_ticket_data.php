@@ -33,10 +33,11 @@ else
 	$date=date_create($eventlist['sdate']);
 	$nav['event_sdate'] = date_format($date,"d F, Y");
 	$nav['event_time_day'] = date_format($date,"l").','.date("g:i A", strtotime($eventlist['stime'])).' TO '.date("g:i A", strtotime($eventlist['etime']));
-	$nav['event_address_title'] = $eventlist['place_name'];
-	$nav['event_address'] = $eventlist['address'];
-	$nav['event_latitude'] = $eventlist['latitude'];
-	$nav['event_longtitude'] = $eventlist['longtitude'];
+	$evLoc = cg_resolve_event_location($event, $eventlist);
+	$nav['event_address_title'] = $evLoc['place_name'];
+	$nav['event_address'] = $evLoc['address'];
+	$nav['event_latitude'] = $evLoc['latitude'];
+	$nav['event_longtitude'] = $evLoc['longtitude'];
 	$nav['event_about'] = $eventlist['description'];
 	$tpRows = array();
 	$tpRes = $event->query("select entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price from tbl_type_price where eid=".(int)$tdata['eid']." and status=1");

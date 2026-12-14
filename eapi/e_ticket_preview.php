@@ -27,10 +27,11 @@ else
 	$date=date_create($eve['sdate']);
 	$datav['event_sdate'] = date_format($date,"d F, Y");
 	$datav['start_time'] = date("g:i A", strtotime($eve['stime']));
-	$datav['event_address'] = $eve['address'];
-	$datav['event_address_title'] = $eve['place_name'];
-	$datav['event_latitude'] = $eve['latitude'];
-	$datav['event_longtitude'] = $eve['longtitude'];
+	$evLoc = cg_resolve_event_location($event, $eve);
+	$datav['event_address'] = $evLoc['address'];
+	$datav['event_address_title'] = $evLoc['place_name'];
+	$datav['event_latitude'] = $evLoc['latitude'];
+	$datav['event_longtitude'] = $evLoc['longtitude'];
 	$datav["userdata"]=$user;
 	$datav["eventdata"]=$eve;
 	$datav["ticketdata"]=$ticket;
