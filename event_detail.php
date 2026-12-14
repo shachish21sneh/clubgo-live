@@ -530,26 +530,36 @@ if (!empty($ev['similer_event'])) {
                 </div>
                 <?php endif; ?>
 
-                <!-- Section: Terms & Conditions -->
-                <div class="detail-info-card" id="secTerms" style="scroll-margin-top:90px;">
-                    <h3 style="font-size:19px; font-weight:800; margin-bottom:12px;">Entry Policy &amp; Terms</h3>
-                    <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
-                        <?php if (!empty($ev['term_and_condition'])): ?>
-                            <?php echo $ev['term_and_condition']; ?>
-                        <?php else: ?>
-                            <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
-                                <li>Valid physical Govt ID proof is mandatory for age verification (21+).</li>
-                                <li>Club management reserves the right of admission.</li>
-                                <li>Stag entries are subject to venue profile screening at entry gate.</li>
-                                <li>Tickets once purchased are non-refundable.</li>
-                            </ul>
-                        <?php endif; ?>
+                <!-- Section: Terms & Conditions (Collapsible Dropdown — Hidden by Default) -->
+                <div class="detail-info-card cg-terms-accordion" id="secTerms" style="scroll-margin-top:90px;">
+                    <button type="button" class="cg-terms-toggle" id="termsToggleBtn" aria-expanded="false" aria-controls="termsBodyContent" onclick="toggleEventTerms()">
+                        <span class="cg-terms-toggle-left">
+                            <span class="cg-terms-toggle-title">Entry Policy &amp; Terms</span>
+                            <span class="cg-terms-toggle-sub" id="termsToggleHint">Click to view terms &amp; conditions</span>
+                        </span>
+                        <span class="cg-terms-chevron" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </span>
+                    </button>
+                    <div id="termsBodyContent" class="cg-terms-body" hidden>
+                        <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                            <?php if (!empty($ev['term_and_condition'])): ?>
+                                <?php echo $ev['term_and_condition']; ?>
+                            <?php else: ?>
+                                <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
+                                    <li>Valid physical Govt ID proof is mandatory for age verification (21+).</li>
+                                    <li>Club management reserves the right of admission.</li>
+                                    <li>Stag entries are subject to venue profile screening at entry gate.</li>
+                                    <li>Tickets once purchased are non-refundable.</li>
+                                </ul>
+                            <?php endif; ?>
 
-                        <?php if (!empty($ev['disclaimer'])): ?>
-                            <div style="margin-top:16px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:13px;">
-                                <strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?>
-                            </div>
-                        <?php endif; ?>
+                            <?php if (!empty($ev['disclaimer'])): ?>
+                                <div style="margin-top:16px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:13px;">
+                                    <strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
 
@@ -837,6 +847,78 @@ if (!empty($ev['similer_event'])) {
 </div>
 
 <?php require_once 'includes/album_viewer_modal.php'; ?>
+<style>
+.cg-terms-accordion {
+    padding: 0 !important;
+    overflow: hidden;
+}
+.cg-terms-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 20px 24px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s ease;
+}
+.cg-terms-toggle:hover {
+    background: var(--bg-alt);
+}
+.cg-terms-toggle-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.cg-terms-toggle-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+.cg-terms-toggle-sub {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+.cg-terms-chevron {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--bg-alt);
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.22s ease, background 0.18s ease, color 0.18s ease;
+}
+.cg-terms-toggle[aria-expanded="true"] .cg-terms-chevron {
+    transform: rotate(180deg);
+    background: rgba(233, 30, 99, 0.1);
+    color: var(--primary);
+}
+.cg-terms-body {
+    padding: 0 24px 22px 24px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+}
+@media (max-width: 640px) {
+    .cg-terms-toggle {
+        padding: 16px 18px;
+    }
+    .cg-terms-toggle-title {
+        font-size: 17px;
+    }
+    .cg-terms-body {
+        padding: 14px 18px 18px 18px;
+    }
+}
+</style>
 <script>
 window.__cgAllGalleryAlbums = <?php echo json_encode($allGalleryViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventPhotoAlbums = <?php echo json_encode($eventPhotoAlbumsViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
@@ -844,7 +926,27 @@ window.__cgEventMenuAlbums = <?php echo json_encode($eventMenuViewerPayload, JSO
 window.__cgEventDressAlbums = <?php echo json_encode($eventDressViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgEventFloorAlbums = <?php echo json_encode($eventFloorViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 
+function toggleEventTerms(forceOpen) {
+    const btn = document.getElementById('termsToggleBtn');
+    const body = document.getElementById('termsBodyContent');
+    const hint = document.getElementById('termsToggleHint');
+    if (!btn || !body) return;
+    const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : body.hasAttribute('hidden');
+    if (shouldOpen) {
+        body.removeAttribute('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        if (hint) hint.textContent = 'Click to hide terms & conditions';
+    } else {
+        body.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+        if (hint) hint.textContent = 'Click to view terms & conditions';
+    }
+}
+
 function jumpToEventSection(sectionId, btnEl) {
+    if (sectionId === 'secTerms') {
+        toggleEventTerms(true);
+    }
     const nav = document.getElementById('evSectionNav');
     if (nav) {
         nav.querySelectorAll('.cg-sec-jump-btn').forEach(function (b) { b.classList.remove('active'); });
