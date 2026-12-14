@@ -571,7 +571,7 @@ if (!empty($venue['loc_similer_venue'])) {
                         <div class="event-card">
                             <div class="event-card-media">
                                 <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>" style="display:block; width:100%; height:100%;">
-                                    <img src="<?php echo htmlspecialchars(get_image_url(!empty($vev['cover_img']) ? $vev['cover_img'] : $vev['img'])); ?>" alt="<?php echo htmlspecialchars($vev['title']); ?>">
+                                    <img src="<?php echo htmlspecialchars(get_image_url(!empty($vev['cover_img']) ? $vev['cover_img'] : $vev['img'])); ?>" alt="<?php echo htmlspecialchars(cg_strip_phone_numbers($vev['title'] ?? '')); ?>">
                                 </a>
                                 <div class="event-date-badge">
                                     <span class="month"><?php echo $date ? date_format($date, 'M') : ''; ?></span>

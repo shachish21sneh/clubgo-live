@@ -836,7 +836,7 @@ if (!empty($ev['similer_event'])) {
     </div>
     <?php if ($isNonBooking): ?>
         <button type="button" class="btn btn-primary btn-pill cg-mobile-book-btn" onclick="openModal('rsvpModal')">RSVP Now</button>
-    <?php elseif (!empty($tickets)): ?>
+    <?php elseif (!empty($ticketTypes)): ?>
         <a href="<?php echo htmlspecialchars(cg_book_url($ev)); ?>" class="btn btn-primary btn-pill cg-mobile-book-btn">Buy Ticket</a>
     <?php else: ?>
         <button type="button" class="btn btn-secondary btn-pill cg-mobile-book-btn" disabled>Sold Out</button>
