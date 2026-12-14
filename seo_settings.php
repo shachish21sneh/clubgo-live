@@ -26,11 +26,11 @@ $activePage = $seoPages[$activeKey] ?? [
 ];
 
 $urlMap = [
-    'home'   => 'https://www.clubgo.in/v2/',
-    'events' => 'https://www.clubgo.in/v2/events',
-    'offers' => 'https://www.clubgo.in/v2/offers',
-    'venues' => 'https://www.clubgo.in/v2/venues',
-    'blog'   => 'https://www.clubgo.in/v2/news',
+    'home'   => cg_absolute_url(''),
+    'events' => cg_absolute_url('events'),
+    'offers' => cg_absolute_url('offers'),
+    'venues' => cg_absolute_url('venues'),
+    'blog'   => cg_absolute_url('news'),
 ];
 
 // Quick SEO coverage stats
@@ -113,7 +113,7 @@ $pgSeoCnt  = (int)$event->query("SELECT COUNT(*) FROM tbl_page WHERE status=1")-
                                     </a>
                                 <?php endforeach; ?>
                             </div>
-                            <a href="<?php echo htmlspecialchars($urlMap[$activeKey] ?? 'https://www.clubgo.in/v2/'); ?>" target="_blank" class="btn btn-outline-primary btn-sm adm-filter-apply">
+                            <a href="<?php echo htmlspecialchars($urlMap[$activeKey] ?? cg_absolute_url('')); ?>" target="_blank" class="btn btn-outline-primary btn-sm adm-filter-apply">
                                 <i class="fas fa-external-link-alt"></i> Open Page
                             </a>
                         </div>
@@ -126,7 +126,7 @@ $pgSeoCnt  = (int)$event->query("SELECT COUNT(*) FROM tbl_page WHERE status=1")-
                             $seoRow = $activePage;
                             $seoConfig = [
                                 'show_slug'     => false,
-                                'url_prefix'    => $urlMap[$activeKey] ?? 'https://www.clubgo.in/v2/',
+                                'url_prefix'    => $urlMap[$activeKey] ?? cg_absolute_url(''),
                                 'default_title' => $activePage['meta_title'] ?: ($activePage['page_label'] . ' - ClubGo'),
                                 'default_desc'  => $activePage['meta_description'] ?: 'Discover top nightlife events and venues on ClubGo.',
                             ];

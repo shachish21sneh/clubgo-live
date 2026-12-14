@@ -55,7 +55,7 @@ include 'include/sidebar.php';
                 $seoRow = $data ?? [];
                 $seoConfig = [
                   'show_slug'     => false,
-                  'url_prefix'    => 'https://www.clubgo.in/v2/venues/',
+                  'url_prefix'    => cg_absolute_url('venues/'),
                   'default_title' => !empty($data['name']) ? ($data['name'] . ' Venues & Clubs - ClubGo') : 'Venue Category - ClubGo',
                   'default_desc'  => 'Discover top nightclubs, lounges & party destinations on ClubGo.',
                 ];
@@ -103,7 +103,7 @@ include 'include/sidebar.php';
                 $seoRow = [];
                 $seoConfig = [
                   'show_slug'     => false,
-                  'url_prefix'    => 'https://www.clubgo.in/v2/venues/',
+                  'url_prefix'    => cg_absolute_url('venues/'),
                   'default_title' => 'Venue Category - ClubGo',
                   'default_desc'  => 'Discover top nightclubs, lounges & party destinations on ClubGo.',
                 ];

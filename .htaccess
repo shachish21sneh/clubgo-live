@@ -1,7 +1,36 @@
-# ClubGo SEO URLs & Performance
+# ClubGo Root Domain, Mobile App /v2/eapi/ Compatibility, SEO URLs & Performance
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+
+  # Block public access to Git metadata
+  RewriteRule ^\.git(?:/|$) - [F,L]
+
+  # Preserve Authorization header for API requests
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Enforce https://www.clubgo.in on GET/HEAD (never redirect POST API calls)
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{HTTP_HOST} ^clubgo\.in$ [NC]
+  RewriteRule ^ https://www.clubgo.in%{REQUEST_URI} [L,R=301]
+
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?clubgo\.in$ [NC]
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Keep Mobile App API base URL (https://www.clubgo.in/v2/eapi/) & media (/v2/images/) live with ZERO redirect
+  RewriteRule ^v2/eapi/(.*)$ eapi/$1 [L,QSA]
+  RewriteRule ^v2/images/(.*)$ images/$1 [L,QSA]
+
+  # 301 redirect legacy /v2 website & admin URLs to root (excluding /v2/eapi and /v2/images)
+  RewriteCond %{REQUEST_URI} !^/v2/(?:eapi|images)(?:/|$) [NC]
+  RewriteRule ^v2/?$ / [L,R=301]
+
+  RewriteCond %{REQUEST_URI} !^/v2/(?:eapi|images)(?:/|$) [NC]
+  RewriteRule ^v2/(.+)$ /$1 [L,R=301]
 
   # Clean SEO Website URLs (no .php extensions or numeric IDs)
   RewriteCond %{REQUEST_FILENAME} !-f

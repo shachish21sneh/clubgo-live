@@ -67,6 +67,7 @@ if (!function_exists('cg_base_path')) {
         $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '/');
         $scriptDir = str_replace('\\', '/', $scriptDir);
         $scriptDir = rtrim($scriptDir, '/');
+        $scriptDir = (string)preg_replace('#/(?:eapi|include|includes)$#i', '', $scriptDir);
         return ($scriptDir === '' || $scriptDir === '.') ? '/' : ($scriptDir . '/');
     }
 }

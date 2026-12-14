@@ -72,7 +72,7 @@ include 'include/sidebar.php';
 										$seoRow = $data ?? [];
 										$seoConfig = [
 											'show_slug'     => false,
-											'url_prefix'    => 'https://www.clubgo.in/v2/events/category/',
+											'url_prefix'    => cg_absolute_url('events/category/'),
 											'default_title' => !empty($data['title']) ? ($data['title'] . ' Events & Parties - ClubGo') : 'Category Events - ClubGo',
 											'default_desc'  => 'Book passes, VIP tables & guestlist for top parties on ClubGo.',
 										];
@@ -137,7 +137,7 @@ include 'include/sidebar.php';
 										$seoRow = [];
 										$seoConfig = [
 											'show_slug'     => false,
-											'url_prefix'    => 'https://www.clubgo.in/v2/events/category/',
+											'url_prefix'    => cg_absolute_url('events/category/'),
 											'default_title' => 'Category Events & Parties - ClubGo',
 											'default_desc'  => 'Book passes, VIP tables & guestlist for top parties on ClubGo.',
 										];

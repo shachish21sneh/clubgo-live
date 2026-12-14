@@ -3,14 +3,14 @@
  * Reusable Admin SEO & Social Meta Fields Section
  * Usage:
  *   $seoRow = $data ?? [];
- *   $seoConfig = ['show_slug' => true, 'url_prefix' => 'https://www.clubgo.in/v2/event/', 'default_title' => ..., 'default_desc' => ...];
+ *   $seoConfig = ['show_slug' => true, 'url_prefix' => 'https://www.clubgo.in/event/', 'default_title' => ..., 'default_desc' => ...];
  *   include 'include/seo_form_fields.php';
  */
 $seoRow    = isset($seoRow) && is_array($seoRow) ? $seoRow : [];
 $seoConfig = isset($seoConfig) && is_array($seoConfig) ? $seoConfig : [];
 
 $_seoShowSlug  = !empty($seoConfig['show_slug']);
-$_seoUrlPrefix = (string)($seoConfig['url_prefix'] ?? 'https://www.clubgo.in/v2/');
+$_seoUrlPrefix = (string)($seoConfig['url_prefix'] ?? (function_exists('cg_absolute_url') ? cg_absolute_url('') : 'https://www.clubgo.in/'));
 $_seoDefTitle  = (string)($seoConfig['default_title'] ?? 'ClubGo — Nightlife, Events & Clubs');
 $_seoDefDesc   = (string)($seoConfig['default_desc'] ?? 'Discover and book top parties, club guestlists, and nightlife experiences on ClubGo.');
 

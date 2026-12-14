@@ -407,7 +407,7 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                 $seoRow = $venue ?? [];
                                 $seoConfig = [
                                     'show_slug'     => true,
-                                    'url_prefix'    => 'https://www.clubgo.in/v2/venue/',
+                                    'url_prefix'    => cg_absolute_url('venue/'),
                                     'default_title' => !empty($venue['loc_title']) ? ($venue['loc_title'] . ' - ClubGo') : 'Venue Name - ClubGo',
                                     'default_desc'  => !empty($venue['loc_description']) ? mb_substr(trim(strip_tags((string)$venue['loc_description'])), 0, 155) : 'Explore club timings, menu, gallery & upcoming parties on ClubGo.',
                                 ];
@@ -784,7 +784,7 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                         $seoRow = [];
                         $seoConfig = [
                             'show_slug'     => true,
-                            'url_prefix'    => 'https://www.clubgo.in/v2/venue/',
+                            'url_prefix'    => cg_absolute_url('venue/'),
                             'default_title' => 'Club & Venue Name - ClubGo',
                             'default_desc'  => 'Explore club timings, menu, gallery & upcoming parties on ClubGo.',
                         ];

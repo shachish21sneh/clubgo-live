@@ -683,7 +683,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             $seoRow = $data ?? [];
                             $seoConfig = [
                                 'show_slug'     => true,
-                                'url_prefix'    => 'https://www.clubgo.in/v2/event/',
+                                'url_prefix'    => cg_absolute_url('event/'),
                                 'default_title' => !empty($data['title']) ? ($data['title'] . ' - ClubGo') : 'Event Name - ClubGo',
                                 'default_desc'  => !empty($data['description']) ? mb_substr(trim(strip_tags((string)$data['description'])), 0, 155) : 'Book passes, VIP tables & free guestlist on ClubGo.',
                             ];

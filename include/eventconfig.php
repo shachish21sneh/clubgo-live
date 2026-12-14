@@ -41,7 +41,7 @@ require_once __DIR__ . '/venue_menu_helpers.php';
 require_once __DIR__ . '/geocode_helpers.php';
 
 if (!defined('IMAGE_SERVER_URL')) {
-    define('IMAGE_SERVER_URL', 'https://www.clubgo.in/v2/');
+    define('IMAGE_SERVER_URL', 'https://www.clubgo.in/');
 }
 
 if (!function_exists('get_image_url')) {

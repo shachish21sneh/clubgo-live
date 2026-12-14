@@ -1,12 +1,14 @@
 User-agent: *
 Allow: /
-Disallow: /v2/admin.php
-Disallow: /v2/dashboard.php
-Disallow: /v2/include/
+Disallow: /admin.php
+Disallow: /dashboard.php
+Disallow: /include/
+Disallow: /eapi/
 Disallow: /v2/eapi/
-Disallow: /v2/list_*.php
-Disallow: /v2/add_*.php
-Disallow: /v2/seo_settings.php
-Disallow: /v2/setting.php
+Disallow: /old/
+Disallow: /list_*.php
+Disallow: /add_*.php
+Disallow: /seo_settings.php
+Disallow: /setting.php
 
-Sitemap: https://www.clubgo.in/v2/sitemap.xml
+Sitemap: https://www.clubgo.in/sitemap.xml

@@ -56,7 +56,7 @@ include 'include/sidebar.php';
 										$seoRow = $data ?? [];
 										$seoConfig = [
 											'show_slug'     => false,
-											'url_prefix'    => 'https://www.clubgo.in/v2/page/',
+											'url_prefix'    => cg_absolute_url('page/'),
 											'default_title' => !empty($data['title']) ? (trim($data['title']) . ' - ClubGo') : 'Page Title - ClubGo',
 											'default_desc'  => !empty($data['description']) ? mb_substr(trim(strip_tags((string)$data['description'])), 0, 155) : 'ClubGo information page.',
 										];
@@ -112,7 +112,7 @@ include 'include/sidebar.php';
 										$seoRow = [];
 										$seoConfig = [
 											'show_slug'     => false,
-											'url_prefix'    => 'https://www.clubgo.in/v2/page/',
+											'url_prefix'    => cg_absolute_url('page/'),
 											'default_title' => 'Page Title - ClubGo',
 											'default_desc'  => 'ClubGo information page.',
 										];

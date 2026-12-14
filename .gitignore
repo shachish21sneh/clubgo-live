@@ -8,3 +8,10 @@ Thumbs.db
 firebase/*-firebase-adminsdk-*.json
 firebase/*.json
 !firebase/*.example.json
+old/
+.well-known/
+cgi-bin/
+error_log
+eapi/error_log
+firebase/error_log
+db/*.sql.gz
