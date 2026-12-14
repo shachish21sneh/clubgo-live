@@ -727,7 +727,7 @@ function openVenuePhotoViewer(startIdx) {
     const main = document.getElementById('mainVenueImg');
     const idx = (typeof startIdx === 'number') ? startIdx : (main ? parseInt(main.getAttribute('data-idx') || '0', 10) : 0);
     if (window.__cgVenuePhotoAlbums && window.__cgVenuePhotoAlbums.length && typeof cgOpenAlbumViewer === 'function') {
-        cgOpenAlbumViewer(window.__cgVenuePhotoAlbums, 0, isNaN(idx) ? 0 : idx, 'Venue Photos', 'photo');
+        cgOpenAlbumViewer(window.__cgVenuePhotoAlbums, 0, isNaN(idx) ? 0 : idx, 'Photos', 'photo');
     } else if (main && main.src) {
         openVenueLightbox(main.src);
     }
