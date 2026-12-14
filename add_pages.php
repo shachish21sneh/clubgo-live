@@ -38,7 +38,7 @@ include 'include/sidebar.php';
 										
 										<div class="form-group mb-3">
                                             <label>Page Description</label>
-                                           <textarea class="form-control" rows="5" id="cdesc" name="cdesc" style="resize: none;"><?php echo $data['description'];?></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="300" rows="5" id="cdesc" name="cdesc" placeholder="Write formatted page content..."><?php echo htmlspecialchars($data['description'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         </div>
                                        
 										 <div class="form-group mb-3">
@@ -94,7 +94,7 @@ include 'include/sidebar.php';
 										
 										<div class="form-group mb-3">
                                             <label>Page Description</label>
-                                            <textarea class="form-control" rows="5" id="cdesc" name="cdesc" style="resize: none;"></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="300" rows="5" id="cdesc" name="cdesc" placeholder="Write formatted page content..."></textarea>
                                         </div>
                                        
 										 <div class="form-group mb-3">

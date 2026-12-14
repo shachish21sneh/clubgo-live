@@ -163,7 +163,7 @@ if ($curCat !== '' && !in_array($curCat, $defaultCats, true)) {
                                 </div>
                                 <div class="form-group mb-3">
                                     <label>Full Story <span class="text-danger">*</span></label>
-                                    <textarea id="blog_content" name="content" class="form-control summernote" rows="10" required><?php echo htmlspecialchars($blog['content'] ?? ''); ?></textarea>
+                                    <textarea id="blog_content" name="content" class="form-control summernote cg-rich-editor" data-editor-height="320" data-label="Full Story" rows="10" required><?php echo htmlspecialchars($blog['content'] ?? ''); ?></textarea>
                                 </div>
                             </div>
 

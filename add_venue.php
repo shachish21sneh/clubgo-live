@@ -38,23 +38,23 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                 <!-- Row 1 -->
                                 <div class="row">
-                                    <div class="col-md-4">
+                                    <div class="col-md-8">
                                         <div class="form-group mb-3">
                                             <label>Title</label>
                                             <input type="text" class="form-control" name="title" value="<?= htmlspecialchars($venue['loc_title']); ?>" required>
                                             <input type="hidden" name="type" value="edit_venue" />
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4">
                                         <div class="form-group mb-3">
                                             <label>Priority <small class="text-muted">(1 = Top)</small></label>
                                             <input type="number" min="1" class="form-control" name="priority" value="<?= (int)($venue['priority'] ?? 1); ?>" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-12">
                                         <div class="form-group mb-3">
                                             <label>Description</label>
-                                            <textarea class="form-control" rows="3" name="vdesc"><?= htmlspecialchars($venue['loc_description']); ?></textarea>
+                                            <textarea id="vdesc" class="form-control cg-rich-editor" data-editor-height="220" rows="5" name="vdesc" placeholder="Describe venue ambiance, music, crowd, highlights..."><?= htmlspecialchars($venue['loc_description'] ?? ''); ?></textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -490,23 +490,23 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                         <?php $nextVenuePriority = (int)$event->query("SELECT COALESCE(MAX(priority), 0) + 1 FROM tbl_veneu")->fetch_row()[0]; ?>
                         <!-- Row 1 -->
                         <div class="row">
-                            <div class="col-md-4">
+                            <div class="col-md-8">
                                 <div class="form-group mb-3">
                                     <label>Title</label>
                                     <input type="text" class="form-control" name="title" placeholder="Enter Title" required>
                                     <input type="hidden" name="type" value="add_venue" />
                                 </div>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-4">
                                 <div class="form-group mb-3">
                                     <label>Priority <small class="text-muted">(1 = Top)</small></label>
                                     <input type="number" min="1" class="form-control" name="priority" value="<?= $nextVenuePriority; ?>" required>
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-12">
                                 <div class="form-group mb-3">
-                                    <label>Description</label>
-                                    <textarea class="form-control" rows="3" name="vdesc" required></textarea>
+                                    <label>Description <span class="text-danger">*</span></label>
+                                    <textarea id="vdesc" class="form-control cg-rich-editor" data-editor-height="220" data-label="Venue Description" rows="5" name="vdesc" placeholder="Describe venue ambiance, music, crowd, highlights..." required></textarea>
                                 </div>
                             </div>
                         </div>

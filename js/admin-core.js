@@ -11,12 +11,26 @@
         return out;
     };
 
+    function isSummernoteEmptyHtml(html) {
+        var raw = String(html || '');
+        if (!raw.trim()) return true;
+        // Strip empty formatting wrappers; keep if images/hr/text exist
+        if (/<img\b|<hr\b|<iframe\b/i.test(raw)) return false;
+        var text = raw
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return text.length === 0;
+    }
+
     window.postForm = function () {
         if ($ && $.fn && $.fn.summernote) {
-            $('#cdesc, #disclaimer, #blog_content, .summernote').each(function () {
+            $('textarea').each(function () {
                 var $el = $(this);
                 if ($el.next('.note-editor').length) {
-                    $el.val($el.summernote('code'));
+                    var code = $el.summernote('code');
+                    $el.val(isSummernoteEmptyHtml(code) ? '' : code);
                 }
             });
         }
@@ -230,6 +244,25 @@
 
         window.postForm();
 
+        // Validate required Summernote editors (converted from native required so hidden textarea never blocks browser validation)
+        var missingRichLabel = '';
+        var $missingRichEl = null;
+        $form.find('textarea[data-sn-required="1"]').each(function () {
+            var $ta = $(this);
+            if (isSummernoteEmptyHtml($ta.val())) {
+                $missingRichEl = $ta;
+                var lbl = ($ta.closest('.form-group').find('label').first().text() || $ta.attr('data-label') || 'Description').replace(/\*/g, '').trim();
+                missingRichLabel = lbl || 'Description';
+                return false;
+            }
+        });
+        if ($missingRichEl) {
+            $submitBtns.prop('disabled', false);
+            window.notifyAdmin('error', 'Required Field', 'Please enter ' + missingRichLabel + '.');
+            try { $missingRichEl.summernote('focus'); } catch (ex) {}
+            return false;
+        }
+
         var formData = new FormData();
         var serialized = $form.serialize();
         var b64 = btoa(unescape(encodeURIComponent(serialized)));
@@ -283,26 +316,45 @@
             $('.select2-single').select2();
         }
 
-        // Summernote
+        // Summernote Rich Text Enhancement Editor across all Admin Description / Policy / Content textareas
         if ($.fn.summernote) {
-            var snConfig = {
-                height: '210px',
-                toolbar: [['style', ['bold', 'italic', 'underline', 'clear']]]
-            };
-            if ($('#cdesc').length) $('#cdesc').summernote(snConfig);
-            if ($('#disclaimer').length) $('#disclaimer').summernote(snConfig);
-            if ($('#blog_content').length) {
-                $('#blog_content').summernote({
-                    height: '320px',
-                    toolbar: [
-                        ['style', ['style']],
-                        ['font', ['bold', 'italic', 'underline', 'clear']],
-                        ['para', ['ul', 'ol', 'paragraph']],
-                        ['insert', ['link']],
-                        ['view', ['codeview']]
-                    ]
+            var richToolbar = [
+                ['style', ['style']],
+                ['font', ['bold', 'italic', 'underline', 'strikethrough', 'clear']],
+                ['fontsize', ['fontsize']],
+                ['color', ['color']],
+                ['para', ['ul', 'ol', 'paragraph']],
+                ['insert', ['link', 'hr']],
+                ['view', ['codeview']]
+            ];
+            $('#cdesc, #disclaimer, #menudesc, #terms, #vdesc, #blog_content, .summernote, .cg-rich-editor').each(function () {
+                var $el = $(this);
+                if ($el.next('.note-editor').length) return;
+                if ($el.prop('required') || $el.attr('required') !== undefined) {
+                    $el.attr('data-sn-required', '1');
+                    $el.removeAttr('required');
+                }
+                var customH = parseInt($el.attr('data-editor-height') || '0', 10);
+                var heightPx = customH > 0 ? customH : ($el.attr('id') === 'blog_content' ? 320 : 210);
+                var ph = $el.attr('placeholder') || 'Write formatted description...';
+                $el.summernote({
+                    height: heightPx,
+                    minHeight: 140,
+                    placeholder: ph,
+                    toolbar: richToolbar,
+                    fontSizes: ['11', '12', '13', '14', '15', '16', '18', '20', '24'],
+                    dialogsInBody: true
                 });
-            }
+                // Ensure Summernote BS4 dropdown buttons work cleanly under Bootstrap 5
+                var $editor = $el.next('.note-editor');
+                if ($editor.length) {
+                    $editor.find('[data-toggle="dropdown"]').each(function () {
+                        if (!this.hasAttribute('data-bs-toggle')) {
+                            this.setAttribute('data-bs-toggle', 'dropdown');
+                        }
+                    });
+                }
+            });
         }
 
         // DataTables (#example3) - disable sorting on Image/Cover/Status/Action columns & polish search

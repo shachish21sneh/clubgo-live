@@ -138,8 +138,10 @@ $venueMenuFile = $completeMedia['venue_menu_file'];
 $eventDressAlbums = $completeMedia['dress_albums'];
 $eventFloorPlans = $completeMedia['floor_images'];
 
+$menuDescRaw = trim((string)($ev['menu_description'] ?? ''));
+$hasMenuDesc = trim(html_entity_decode(strip_tags($menuDescRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== '';
 $hasPhotosSection = !empty($eventPhotoAlbums);
-$hasMenuSection = (!empty($eventMenuAlbums) || !empty($venueMenuFile['exists']) || !empty(trim((string)($ev['menu_description'] ?? ''))));
+$hasMenuSection = (!empty($eventMenuAlbums) || !empty($venueMenuFile['exists']) || $hasMenuDesc);
 $hasDressSection = !empty($eventDressAlbums);
 $hasFloorSection = !empty($eventFloorPlans);
 
@@ -468,7 +470,7 @@ if (!empty($ev['similer_event'])) {
                     <?php endif; ?>
 
                     <?php if (!empty($eventMenuAlbums)): ?>
-                    <div class="cg-album-grid" style="<?php echo !empty(trim((string)($ev['menu_description'] ?? ''))) ? 'margin-bottom:20px;' : ''; ?>">
+                    <div class="cg-album-grid" style="<?php echo $hasMenuDesc ? 'margin-bottom:20px;' : ''; ?>">
                         <?php foreach ($eventMenuAlbums as $albIdx => $alb):
                             $cnt = (int)$alb['count'];
                             $coverUrl = get_image_url($alb['cover_img']);
@@ -487,9 +489,15 @@ if (!empty($ev['similer_event'])) {
                     </div>
                     <?php endif; ?>
 
-                    <?php if (!empty(trim((string)($ev['menu_description'] ?? '')))): ?>
-                        <div style="padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); font-size:14px; color:var(--text-secondary); line-height:1.7;">
-                            <?php echo nl2br(htmlspecialchars($ev['menu_description'])); ?>
+                    <?php if ($hasMenuDesc): ?>
+                        <div class="cg-prose-content" style="padding:16px; background:var(--bg-alt); border-radius:var(--radius-md); font-size:14px; color:var(--text-secondary); line-height:1.7;">
+                            <?php
+                            if (preg_match('/<[a-z][\s\S]*>/i', $menuDescRaw)) {
+                                echo preg_replace('/<(script|style|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1>/i', '', $menuDescRaw);
+                            } else {
+                                echo nl2br(htmlspecialchars($menuDescRaw));
+                            }
+                            ?>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -560,9 +568,19 @@ if (!empty($ev['similer_event'])) {
                         echo cg_render_formatted_terms_html($termsSourceHtml, false);
                         ?>
 
-                        <?php if (!empty(trim(strip_tags((string)($ev['disclaimer'] ?? ''))))): ?>
-                            <div class="cg-terms-disclaimer-box">
-                                <strong>Disclaimer:</strong> <?php echo nl2br(htmlspecialchars(trim(html_entity_decode(strip_tags((string)$ev['disclaimer']), ENT_QUOTES | ENT_HTML5, 'UTF-8')))); ?>
+                        <?php
+                        $disclaimerRaw = trim((string)($ev['disclaimer'] ?? ''));
+                        if (trim(html_entity_decode(strip_tags($disclaimerRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== ''):
+                        ?>
+                            <div class="cg-terms-disclaimer-box cg-prose-content">
+                                <strong>Disclaimer:</strong>
+                                <?php
+                                if (preg_match('/<[a-z][\s\S]*>/i', $disclaimerRaw)) {
+                                    echo preg_replace('/<(script|style|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1>/i', '', $disclaimerRaw);
+                                } else {
+                                    echo nl2br(htmlspecialchars($disclaimerRaw));
+                                }
+                                ?>
                             </div>
                         <?php endif; ?>
 

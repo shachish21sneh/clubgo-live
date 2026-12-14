@@ -120,7 +120,7 @@ include 'include/sidebar.php';
 <div class="col-md-6 col-lg-6 col-xs-12 col-sm-12">
 								<div class="form-group mb-3">
 									<label for="cname">Coupon Description </label>
-									<textarea class="form-control" rows="5" id="cdesc" name="cdesc" style="resize: none;"><?php echo $sels['c_desc'];?></textarea>
+									<textarea class="form-control cg-rich-editor" data-editor-height="200" rows="5" id="cdesc" name="cdesc" placeholder="Describe coupon eligibility, discount & terms..."><?php echo htmlspecialchars($sels['c_desc'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
 								</div>
 							</div>							
 								
@@ -239,7 +239,7 @@ include 'include/sidebar.php';
 <div class="col-md-6 col-lg-6 col-xs-12 col-sm-12">
 								<div class="form-group mb-3">
 									<label for="cname">Coupon Description </label>
-									<textarea class="form-control" rows="5" id="cdesc" name="cdesc" style="resize: none;"></textarea>
+									<textarea class="form-control cg-rich-editor" data-editor-height="200" rows="5" id="cdesc" name="cdesc" placeholder="Describe coupon eligibility, discount & terms..."></textarea>
 								</div>
 							</div>							
 								

@@ -690,25 +690,25 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Event Description</label>
-                                            <textarea class="form-control" rows="5" id="cdesc" name="cdesc"><?php echo $data['description'] ?? ''; ?></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="210" rows="5" id="cdesc" name="cdesc" placeholder="Describe the event vibe, artists, music & highlights..."><?php echo htmlspecialchars($data['description'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Event Disclaimer</label>
-                                            <textarea class="form-control" rows="5" id="disclaimer" name="disclaimer"><?php echo $data['disclaimer'] ?? ''; ?></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="210" rows="5" id="disclaimer" name="disclaimer" placeholder="Important guest advisory or venue disclaimer..."><?php echo htmlspecialchars($data['disclaimer'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Menu Description</label>
-                                            <textarea class="form-control" rows="4" id="menudesc" name="menudesc" placeholder="Highlight drinks, food packages, VIP tables..."><?php echo htmlspecialchars($data['menu_description'] ?? ''); ?></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="210" rows="4" id="menudesc" name="menudesc" placeholder="Highlight drinks, food packages, VIP tables..."><?php echo htmlspecialchars($data['menu_description'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
                                             <label class="form-label">Terms &amp; Conditions</label>
-                                            <textarea class="form-control" rows="4" id="terms" name="terms" placeholder="Club rules, age limit (21+), entry guidelines..."><?php echo htmlspecialchars($data['term_and_condition'] ?? ''); ?></textarea>
+                                            <textarea class="form-control cg-rich-editor" data-editor-height="210" rows="4" id="terms" name="terms" placeholder="Club rules, age limit (21+), entry guidelines..."><?php echo htmlspecialchars($data['term_and_condition'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         </div>
                                     </div>
                                 </div>
