@@ -108,7 +108,7 @@ $total_records = isset($total_row['total']) ? (int)$total_row['total'] : 0;
 $total_pages = ($total_records > 0) ? ceil($total_records / $records_per_page) : 0;
 
 // Main query: order by Priority ASC (1 at top, 2 second...) and select ONLY rendered columns
-$main_query = "SELECT tbl_event.id, tbl_event.priority, tbl_event.title, tbl_event.sdate, tbl_event.stime, tbl_event.etime, tbl_event.status, tbl_event.event_status, {$venue_table}.loc_title as venue_name 
+$main_query = "SELECT tbl_event.id, tbl_event.priority, tbl_event.title, tbl_event.img, tbl_event.sdate, tbl_event.stime, tbl_event.etime, tbl_event.status, tbl_event.event_status, tbl_event.non_booking, {$venue_table}.loc_title as venue_name 
                FROM tbl_event 
                LEFT JOIN {$venue_table} ON tbl_event.loc_id = {$venue_table}.loc_id 
                $search_condition 
@@ -116,6 +116,24 @@ $main_query = "SELECT tbl_event.id, tbl_event.priority, tbl_event.title, tbl_eve
                LIMIT " . (int)$records_per_page . " OFFSET " . (int)$offset;
 
 $city = $event->query($main_query);
+$evRows = [];
+$evIds = [];
+if ($city && $city->num_rows > 0) {
+    while ($r = $city->fetch_assoc()) {
+        $evRows[] = $r;
+        $evIds[] = (int)$r['id'];
+    }
+}
+$evTierCounts = [];
+if (!empty($evIds)) {
+    $idList = implode(',', $evIds);
+    $tcRes = $event->query("SELECT eid, COUNT(id) AS cnt FROM tbl_type_price WHERE eid IN ($idList) AND status = 1 GROUP BY eid");
+    if ($tcRes) {
+        while ($tcr = $tcRes->fetch_assoc()) {
+            $evTierCounts[(int)$tcr['eid']] = (int)$tcr['cnt'];
+        }
+    }
+}
 $i = $offset;
 ?>
 
@@ -289,13 +307,15 @@ $i = $offset;
                                 </thead>
                                 <tbody>
                                     <?php 
-                                    if ($city && $city->num_rows > 0) {
-                                        while($row = $city->fetch_assoc()) {
+                                    if (!empty($evRows)) {
+                                        foreach($evRows as $row) {
                                             $i++;
                                             $evDateFmt = !empty($row['sdate']) ? date('d M Y', strtotime($row['sdate'])) : '—';
                                             $evTimeFmt = date('g:i A', strtotime($row['stime'])) . ' – ' . date('g:i A', strtotime($row['etime']));
                                             $evStatus = trim((string)($row['event_status'] ?? 'Pending'));
                                             $isEvDone = (strcasecmp($evStatus, 'Completed') === 0);
+                                            $tierCnt = (int)($evTierCounts[(int)$row['id']] ?? 0);
+                                            $isRsvpEv = strtoupper(trim((string)($row['non_booking'] ?? ''))) === 'TRUE';
                                     ?>
                                     <tr>
                                         <td class="adm-col-tight"><?php echo $i; ?></td>
@@ -306,7 +326,23 @@ $i = $offset;
                                             </div>
                                         </td>
                                         <td class="adm-col-title">
-                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['title']); ?>"><?php echo htmlspecialchars($row['title']); ?></div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <?php if (!empty($row['img'])): ?>
+                                                <img src="<?php echo htmlspecialchars($row['img']); ?>" alt="" class="cg-list-thumb" loading="lazy">
+                                                <?php endif; ?>
+                                                <div style="min-width:0;">
+                                                    <div class="adm-clamp-2 fw-semibold" title="<?php echo htmlspecialchars($row['title']); ?>"><?php echo htmlspecialchars($row['title']); ?></div>
+                                                    <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
+                                                        <?php if ($isRsvpEv): ?>
+                                                            <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size:10px;">RSVP</span>
+                                                        <?php else: ?>
+                                                            <a href="list_type.php?eid=<?php echo (int)$row['id']; ?>" class="badge <?php echo $tierCnt > 0 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle'; ?>" style="font-size:10px; text-decoration:none;" title="View ticket tiers">
+                                                                <i class="fas fa-tags me-1"></i><?php echo $tierCnt; ?> <?php echo $tierCnt === 1 ? 'Tier' : 'Tiers'; ?>
+                                                            </a>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td class="adm-col-venue">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['venue_name'] ?? ''); ?>"><?php echo htmlspecialchars($row['venue_name'] ?? '—'); ?></div>
@@ -328,11 +364,14 @@ $i = $offset;
                                         <?php } ?>
                                         </td>
                                         <td class="adm-col-tight">
-                                            <div class="d-flex justify-content-center">
+                                            <div class="d-flex justify-content-center gap-1">
                                                 <a href="add_events.php?id=<?php echo (int)$row['id'];?>" class="btn btn-primary shadow btn-xs sharp" title="Edit Event">
                                                     <i class="fa fa-pencil"></i>
                                                 </a>
-                                                <a href="list_tickets.php?id=<?php echo (int)$row['id'];?>" class="btn btn-info shadow btn-xs sharp" title="Show Tickets">
+                                                <a href="add_type.php?eid=<?php echo (int)$row['id'];?>" class="btn btn-success shadow btn-xs sharp" title="Add Ticket Price Tier">
+                                                    <i class="fa fa-plus"></i>
+                                                </a>
+                                                <a href="list_tickets.php?id=<?php echo (int)$row['id'];?>" class="btn btn-info shadow btn-xs sharp" title="Show Bookings">
                                                     <i class="fa fa-ticket"></i>
                                                 </a>
                                                 <a href="javascript:void(0)" data-id="<?php echo (int)$row['id'];?>" class="btn btn-danger shadow btn-xs sharp del" data-type="event_delete" title="Delete Event">

@@ -123,6 +123,15 @@ if (isset($_POST['type'])) {
 			if ($check == 1) {
 				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Blog Status Updated!", "message" => "Blog section!", "action" => "list_blog.php");
 			}
+		} else if ($coll_type == 'type') {
+			$table = "tbl_type_price";
+			$field = "status=" . (int)$status . "";
+			$where = "where id=" . $id . "";
+			$h = new Eventmania();
+			$check = $h->eventupdateData_single($field, $table, $where);
+			if ($check == 1) {
+				$returnArr = array("ResponseCode" => "200", "Result" => "true", "title" => "Ticket Tier Status Updated!", "message" => "Ticket & Price section!", "action" => "list_type.php");
+			}
 		} else {
 			$returnArr = array("ResponseCode" => "200", "Result" => "false", "title" => "Option Not There!!", "message" => "Error!!", "action" => "dashboard.php");
 		}

@@ -73,7 +73,7 @@ $eventSql = "SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today'";
 if ($selectedCatId > 0) {
     $eventSql .= " AND FIND_IN_SET('$selectedCatId', cid)";
 }
-$eventSql .= " ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12";
+$eventSql .= " ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 9";
 $eventsResult = $event->query($eventSql);
 $upcomingEvents = [];
 
@@ -576,18 +576,23 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
     <?php endif; ?>
 
     <!-- 5. ClubGo VIP Rewards Banner -->
+    <?php
+    $rewardCurr = trim((string)($set['currency'] ?? '₹'));
+    $rewardAmtVal = (int)($set['rcredit'] ?? ($set['scredit'] ?? 0));
+    $rewardLabel = $rewardAmtVal > 0 ? ($rewardCurr . number_format($rewardAmtVal)) : 'Instant';
+    ?>
     <section class="promo-section">
         <div class="container">
             <div class="promo-banner cg-pro-promo">
                 <div class="promo-content">
                     <span class="cg-spot-badge" style="margin-bottom:14px;">ClubGo VIP Rewards</span>
-                    <h2 class="promo-title">Invite Friends &amp; Earn ₹500 Instant Wallet Cashback</h2>
+                    <h2 class="promo-title">Invite Friends &amp; Earn <?php echo htmlspecialchars($rewardLabel); ?> Wallet Cashback</h2>
                     <p class="promo-subtitle">Share your personal invite code with your party crew. When they sign up and book their first club pass, both of you unlock instant wallet credits for passes &amp; VIP tables.</p>
                 </div>
                 <div class="promo-actions">
                     <a href="wallet" class="btn btn-lg btn-pill cg-promo-cta">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span>Claim ₹500 Rewards</span>
+                        <span>Claim <?php echo htmlspecialchars($rewardAmtVal > 0 ? ($rewardCurr . number_format($rewardAmtVal)) : 'VIP'); ?> Rewards</span>
                     </a>
                 </div>
             </div>

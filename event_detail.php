@@ -312,8 +312,16 @@ if (!empty($ev['similer_event'])) {
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             </div>
                             <div>
-                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Date & Time</div>
-                                <div style="font-weight:700; font-size:14px;"><?php echo $formattedDate; ?></div>
+                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Date &amp; Time</div>
+                                <div style="font-weight:700; font-size:14px;">
+                                    <?php
+                                    echo htmlspecialchars($formattedDate);
+                                    if (!empty($ev['edate']) && $ev['edate'] !== $ev['sdate']) {
+                                        $endDtObj = date_create($ev['edate']);
+                                        if ($endDtObj) echo ' – ' . htmlspecialchars(date_format($endDtObj, 'd M Y'));
+                                    }
+                                    ?>
+                                </div>
                                 <div style="font-size:13px; color:var(--text-muted);"><?php echo $formattedTime; ?></div>
                             </div>
                         </div>
@@ -377,35 +385,42 @@ if (!empty($ev['similer_event'])) {
                 </div>
                 <?php endif; ?>
 
+                <?php
+                $evDescRaw = trim((string)($ev['description'] ?? ''));
+                $evDescPlain = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($evDescRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                $hasAboutSection = ($evDescPlain !== '' && $evDescPlain !== "\xc2\xa0");
+                $firstJumpAssigned = false;
+                ?>
+
                 <!-- Quick Section Jump Bar -->
-                <div class="detail-info-card" id="evSectionNav" style="padding: 12px 18px;">
-                    <div class="tabs-nav" style="margin-bottom:0; border-bottom:none;">
+                <div class="detail-info-card" id="evSectionNav" style="padding: 10px 14px;">
+                    <div class="tabs-nav cg-ev-jump-tabs" style="margin-bottom:0; border-bottom:none;">
+                        <?php if ($hasAboutSection): $firstJumpAssigned = true; ?>
                         <button type="button" class="tab-btn cg-sec-jump-btn active" data-jump="secAbout" onclick="jumpToEventSection('secAbout', this)">About Event</button>
+                        <?php endif; ?>
                         <?php if ($hasPhotosSection): ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secPhotos" onclick="jumpToEventSection('secPhotos', this)">Photos &amp; Venue</button>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; $firstJumpAssigned = true; ?>" data-jump="secPhotos" onclick="jumpToEventSection('secPhotos', this)">Photos &amp; Venue</button>
                         <?php endif; ?>
                         <?php if ($hasMenuSection): ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secMenu" onclick="jumpToEventSection('secMenu', this)">Menu</button>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; $firstJumpAssigned = true; ?>" data-jump="secMenu" onclick="jumpToEventSection('secMenu', this)">Menu</button>
                         <?php endif; ?>
                         <?php if ($hasDressSection): ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secDress" onclick="jumpToEventSection('secDress', this)">Dress Code</button>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; $firstJumpAssigned = true; ?>" data-jump="secDress" onclick="jumpToEventSection('secDress', this)">Dress Code</button>
                         <?php endif; ?>
                         <?php if ($hasFloorSection): ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secFloor" onclick="jumpToEventSection('secFloor', this)">Floor Plan</button>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; $firstJumpAssigned = true; ?>" data-jump="secFloor" onclick="jumpToEventSection('secFloor', this)">Floor Plan</button>
                         <?php endif; ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn" data-jump="secTerms" onclick="jumpToEventSection('secTerms', this)">Terms &amp; Conditions</button>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; ?>" data-jump="secTerms" onclick="jumpToEventSection('secTerms', this)">Terms</button>
                     </div>
                 </div>
 
-                <!-- Section: About Event -->
+                <!-- Section: About Event (shown only when real description exists) -->
+                <?php if ($hasAboutSection): ?>
                 <div class="detail-info-card" id="secAbout" style="scroll-margin-top:90px;">
                     <h3 style="font-size:19px; font-weight:800; margin-bottom:12px;">About Event</h3>
                     <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
                         <?php
-                        $evDescRaw = trim((string)($ev['description'] ?? ''));
-                        if ($evDescRaw === '') {
-                            echo 'Join us for an unforgettable party night with high-energy music, refreshing drinks, and the finest nightlife vibes.';
-                        } elseif (preg_match('/<(p|br|div|ul|ol|li|h[1-6]|table)\b/i', $evDescRaw)) {
+                        if (preg_match('/<(p|br|div|ul|ol|li|h[1-6]|table)\b/i', $evDescRaw)) {
                             echo $evDescRaw;
                         } else {
                             echo nl2br($evDescRaw);
@@ -413,6 +428,7 @@ if (!empty($ev['similer_event'])) {
                         ?>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- Section: Event & Venue Photos (All Event Images, Cover Images, Gallery & Venue Images) -->
                 <?php if ($hasPhotosSection): ?>
@@ -611,7 +627,7 @@ if (!empty($ev['similer_event'])) {
                                     <span><?php echo ($sim['payment_type'] === 'F') ? 'Free' : 'Paid'; ?></span>
                                 </div>
                                 <h4 style="font-size:15px; font-weight:700; margin-bottom:6px;">
-                                    <a href="<?php echo htmlspecialchars(cg_event_url($sim)); ?>"><?php echo htmlspecialchars($sim['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($sim)); ?>"><?php echo htmlspecialchars(cg_strip_phone_numbers($sim['title'] ?? '')); ?></a>
                                 </h4>
                                 <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($sim['place_name'] ?: ($sim['address'] ?: 'Venue')); ?></div>
                             </div>
@@ -801,6 +817,31 @@ if (!empty($ev['similer_event'])) {
         </div>
     </div>
 </main>
+
+<!-- Sticky Mobile Booking CTA Bar (Immediate Conversion Above Bottom Nav on <=991px) -->
+<div class="cg-mobile-book-bar">
+    <div class="cg-mobile-book-meta">
+        <span class="cg-mobile-book-label"><?php echo $isNonBooking ? 'Guestlist' : 'Starts From'; ?></span>
+        <strong class="cg-mobile-book-price">
+            <?php
+            if ($isNonBooking) {
+                echo ($ev['payment_type'] === 'F') ? 'Free RSVP' : 'Direct RSVP';
+            } elseif (!empty($minPriceInfo['is_free']) || ($minPriceInfo['effective'] ?? 0) <= 0) {
+                echo 'Free Entry';
+            } else {
+                echo htmlspecialchars(cg_format_money($minPriceInfo['effective'], $currency));
+            }
+            ?>
+        </strong>
+    </div>
+    <?php if ($isNonBooking): ?>
+        <button type="button" class="btn btn-primary btn-pill cg-mobile-book-btn" onclick="openModal('rsvpModal')">RSVP Now</button>
+    <?php elseif (!empty($tickets)): ?>
+        <a href="<?php echo htmlspecialchars(cg_book_url($ev)); ?>" class="btn btn-primary btn-pill cg-mobile-book-btn">Buy Ticket</a>
+    <?php else: ?>
+        <button type="button" class="btn btn-secondary btn-pill cg-mobile-book-btn" disabled>Sold Out</button>
+    <?php endif; ?>
+</div>
 
 <!-- RSVP "Continue Booking With" Modal (mirrors EventDetails.dart lines 145-275) -->
 <div class="modal-backdrop" id="rsvpModal">

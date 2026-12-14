@@ -23,14 +23,24 @@ $_ogImg     = (string)($seoRow['og_image'] ?? '');
 $_canon     = (string)($seoRow['canonical_url'] ?? '');
 $_robots    = (string)($seoRow['meta_robots'] ?? 'index, follow');
 $_slugVal   = (string)($seoRow['slug'] ?? '');
+$_hasCustomSeo = ($_mTitle !== '' || $_mDesc !== '' || $_mKeywords !== '' || $_ogTitle !== '' || $_ogDesc !== '' || $_ogImg !== '' || $_canon !== '');
 ?>
 
-<div class="adm-form-section adm-seo-box" data-url-prefix="<?php echo htmlspecialchars($_seoUrlPrefix, ENT_QUOTES); ?>" data-default-title="<?php echo htmlspecialchars($_seoDefTitle, ENT_QUOTES); ?>" data-default-desc="<?php echo htmlspecialchars($_seoDefDesc, ENT_QUOTES); ?>">
-    <div class="adm-section-head">
-        <i class="fas fa-search"></i>
-        <span>SEO &amp; Search Engine Settings</span>
-        <small class="ms-auto text-muted" style="font-weight:500; font-size:11.5px;">Leave blank to auto-generate smart defaults</small>
-    </div>
+<details class="adm-form-section adm-seo-box adm-seo-collapse" data-url-prefix="<?php echo htmlspecialchars($_seoUrlPrefix, ENT_QUOTES); ?>" data-default-title="<?php echo htmlspecialchars($_seoDefTitle, ENT_QUOTES); ?>" data-default-desc="<?php echo htmlspecialchars($_seoDefDesc, ENT_QUOTES); ?>">
+    <summary class="adm-seo-collapse-summary">
+        <span class="d-inline-flex align-items-center gap-2">
+            <i class="fas fa-search text-primary"></i>
+            <span class="fw-bold" style="font-size:13.5px; color:#0f172a;">SEO &amp; Search Engine Settings</span>
+            <span class="badge <?php echo $_hasCustomSeo ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border'; ?>" style="font-size:10.5px; font-weight:600;">
+                <?php echo $_hasCustomSeo ? 'Customized' : 'Auto-filled'; ?>
+            </span>
+        </span>
+        <span class="adm-seo-toggle-hint">
+            <span class="d-none d-sm-inline">Optional — click to customize</span>
+            <i class="fas fa-chevron-down adm-seo-chev ms-1"></i>
+        </span>
+    </summary>
+    <div class="adm-seo-collapse-body">
 
     <!-- Live Google Search Snippet Preview -->
     <div class="adm-serp-preview">
@@ -140,7 +150,8 @@ $_slugVal   = (string)($seoRow['slug'] ?? '');
             </div>
         </div>
     </details>
-</div>
+    </div>
+</details>
 
 <script>
 if (!window._cgSeoPreviewInit) {

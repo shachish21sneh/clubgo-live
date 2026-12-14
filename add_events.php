@@ -60,16 +60,43 @@ $existingEventDressAlbums = $existingEventDressData['albums'];
 $existingEventFloorItems = $isEdit ? cg_fetch_event_floor_plans($event, $editId, (string)($data['floor_img'] ?? ''), false)['items'] : [];
 $existingEventGalleryItems = $isEdit ? cg_fetch_event_extra_media($event, $editId, 'tbl_gallery') : [];
 $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId, 'tbl_cover') : [];
+$editTicketCount = 0;
+if ($isEdit) {
+    $tcQ = $event->query("SELECT COUNT(id) FROM tbl_type_price WHERE eid = " . (int)$editId);
+    if ($tcQ) $editTicketCount = (int)$tcQ->fetch_row()[0];
+}
 ?>
 <div class="content-body">
     <div class="container-fluid">
-        <div class="form-head d-flex flex-wrap align-items-center">
+        <div class="form-head d-flex flex-wrap align-items-center gap-2">
             <div class="me-auto">
                 <h2 class="font-w600 mb-0"><?php echo $isEdit ? 'Edit Event' : 'Add New Event'; ?></h2>
                 <small style="color:#64748b; font-size:12.5px;">
                     <?php echo $isEdit ? ('Updating Event #' . $editId . ' — ' . htmlspecialchars($data['title'] ?? '')) : 'Fill in event details, schedule, venue, media, and booking settings.'; ?>
                 </small>
             </div>
+            <?php if ($isEdit): ?>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="list_type.php?eid=<?php echo $editId; ?>" class="btn btn-outline-primary btn-sm adm-add-btn">
+                    <i class="fas fa-ticket-alt me-1"></i> Tickets (<?php echo $editTicketCount; ?>)
+                </a>
+                <a href="add_type.php?eid=<?php echo $editId; ?>" class="btn btn-primary btn-sm adm-add-btn">
+                    <i class="fas fa-plus me-1"></i> Add Ticket Tier
+                </a>
+            </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Quick-Jump Section Pills (Easy Navigation Across Form Sections) -->
+        <div class="cg-step-pills">
+            <a href="#evSecBasic" class="cg-step-pill"><span class="cg-step-num">1</span>Basic Info</a>
+            <a href="#evSecSchedule" class="cg-step-pill"><span class="cg-step-num">2</span>Schedule</a>
+            <a href="#evSecVenue" class="cg-step-pill"><span class="cg-step-num">3</span>Venue &amp; Location</a>
+            <a href="#evSecMedia" class="cg-step-pill"><span class="cg-step-num">4</span>Photos &amp; Menu</a>
+            <a href="#evSecBooking" class="cg-step-pill"><span class="cg-step-num">5</span>Pricing &amp; RSVP</a>
+            <a href="#evSecContent" class="cg-step-pill"><span class="cg-step-num">6</span>Content &amp; Terms</a>
+            <a href="#evSecHeadlines" class="cg-step-pill"><span class="cg-step-num">7</span>Headlines</a>
+            <a href="#evSecSeo" class="cg-step-pill"><span class="cg-step-num">8</span>SEO</a>
         </div>
 
         <div class="row">
@@ -89,7 +116,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             <?php endif; ?>
 
                             <!-- Section 1: Basic Information -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecBasic">
                                 <div class="adm-section-head">
                                     <i class="fa fa-info-circle"></i>
                                     <span>Basic Information</span>
@@ -145,7 +172,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 2: Date & Time Schedule (Clean 4-column single row) -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecSchedule">
                                 <div class="adm-section-head">
                                     <i class="fa fa-calendar-alt"></i>
                                     <span>Schedule (Date &amp; Time)</span>
@@ -183,7 +210,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 3: Venue & Location -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecVenue">
                                 <div class="adm-section-head">
                                     <i class="fa fa-map-marker-alt"></i>
                                     <span>Venue &amp; Location</span>
@@ -447,9 +474,9 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                     }
                                 </style>
 
-                                <div class="row g-3 mb-2">
+                                <div class="row g-3 mb-2" id="evSecMedia">
                                     <!-- 1. Event Images (Primary + Multiple Gallery Photos) -->
-                                    <div class="col-lg-3 col-sm-6">
+                                    <div class="col-lg-4 col-sm-6">
                                         <div class="adm-upload-card cg-em-card" data-em-card="cat_img">
                                             <div class="cg-em-head">
                                                 <label class="form-label mb-0">Event Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
@@ -484,7 +511,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                     </div>
 
                                     <!-- 2. Cover Images (Primary + Multiple Cover Photos) -->
-                                    <div class="col-lg-3 col-sm-6">
+                                    <div class="col-lg-4 col-sm-6">
                                         <div class="adm-upload-card cg-em-card" data-em-card="cover_img">
                                             <div class="cg-em-head">
                                                 <label class="form-label mb-0">Cover Images <?php echo !$isEdit ? '<span class="text-danger">*</span>' : ''; ?></label>
@@ -518,37 +545,8 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                         </div>
                                     </div>
 
-                                    <!-- 3. Dress Code Images (Multiple Photos) -->
-                                    <div class="col-lg-3 col-sm-6">
-                                        <div class="adm-upload-card cg-em-card" data-em-card="dress_img">
-                                            <div class="cg-em-head">
-                                                <label class="form-label mb-0">Dress Code (Optional)</label>
-                                                <span class="badge bg-secondary cg-em-badge" style="font-size:10px;">Multi-photo</span>
-                                            </div>
-                                            <div class="cg-em-multi-grid" id="grid_dress_img" data-empty-text="Optional: select multiple dress code photos">
-                                                <?php if (!empty($existingEventDressData['flat'])): ?>
-                                                    <?php foreach ($existingEventDressData['flat'] as $dIt): ?>
-                                                    <div class="cg-em-tile cg-em-existing cg-adm-thumb-tile" data-dress-id="<?php echo (int)$dIt['id']; ?>">
-                                                        <img src="<?php echo htmlspecialchars($dIt['dress_img']); ?>" alt="Dress Code" onclick='cgPreviewAlbumImage(<?php echo json_encode($dIt["dress_img"]); ?>, <?php echo json_encode("Dress Code — " . ($dIt["dress_title"] ?? "")); ?>)'>
-                                                        <button type="button" class="cg-em-tile-del" title="Delete photo" onclick="cgDeleteExistingAlbumPhoto(this, 'event_dress', <?php echo (int)$dIt['id']; ?>, <?php echo $editId; ?>)">&times;</button>
-                                                    </div>
-                                                    <?php endforeach; ?>
-                                                <?php else: ?>
-                                                <div class="cg-em-empty">Optional: select multiple dress code photos</div>
-                                                <?php endif; ?>
-                                            </div>
-                                            <div>
-                                                <input type="file" id="inp_dress_img" name="dress_img[]" accept=".jpg,.jpeg,.png,.webp,image/*" multiple style="display:none;">
-                                                <label for="inp_dress_img" class="btn btn-outline-primary btn-sm cg-em-picker-btn mb-0">
-                                                    <i class="fa fa-plus-circle me-1"></i> Select Photos
-                                                </label>
-                                                <small class="text-muted d-block mt-1" style="font-size:11px;">Upload multiple general photos here or by Men/Women below.</small>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- 4. Floor Plan Images (Multiple Photos) -->
-                                    <div class="col-lg-3 col-sm-6">
+                                    <!-- 3. Floor Plan Images (Multiple Photos) -->
+                                    <div class="col-lg-4 col-sm-12">
                                         <div class="adm-upload-card cg-em-card" data-em-card="floor_img">
                                             <div class="cg-em-head">
                                                 <label class="form-label mb-0">Floor Plan (Optional)</label>
@@ -619,7 +617,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 5: Pricing & Booking / RSVP Settings -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecBooking">
                                 <div class="adm-section-head">
                                     <i class="fa fa-ticket"></i>
                                     <span>Pricing &amp; Booking Mode</span>
@@ -681,7 +679,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 6: Description, Disclaimer, Menu & Terms -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecContent">
                                 <div class="adm-section-head">
                                     <i class="fa fa-align-left"></i>
                                     <span>Content, Menu &amp; Policies</span>
@@ -715,7 +713,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 7: Custom Headlines -->
-                            <div class="adm-form-section">
+                            <div class="adm-form-section" id="evSecHeadlines">
                                 <div class="adm-section-head">
                                     <i class="fa fa-bullhorn"></i>
                                     <span>Custom Headlines</span>
@@ -748,6 +746,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             </div>
 
                             <!-- Section 8: SEO & Social Meta -->
+                            <div id="evSecSeo">
                             <?php
                             $seoRow = $data ?? [];
                             $seoConfig = [
@@ -758,6 +757,7 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                             ];
                             include 'include/seo_form_fields.php';
                             ?>
+                            </div>
 
                             <!-- Action Footer Bar -->
                             <div class="adm-form-footer">

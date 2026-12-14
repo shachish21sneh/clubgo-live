@@ -22,105 +22,116 @@ cg_ensure_ratio_columns($event);
                     $editEntryType = strtolower(trim((string)($data['entry_type'] ?? 'single')));
                     $isEditCouple = ($editEntryType === 'couple');
                     $editRatio = cg_parse_couple_ratio($data ?: []);
+                    $editStartTimeVal = !empty($data['start_time']) ? substr((string)$data['start_time'], 0, 5) : '';
+                    $editEndTimeVal = !empty($data['end_time']) ? substr((string)$data['end_time'], 0, 5) : '';
                     ?>
                     <div class="card">
-                        <div class="card-header">
-                            <h4 class="card-title">Edit Type & Price</h4>
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h4 class="card-title mb-0">Edit Type &amp; Price</h4>
+                            <a href="list_type.php" class="btn btn-outline-secondary btn-sm">Back to List</a>
                         </div>
                         <div class="card-body">
                             <form method="post" enctype="multipart/form-data">
 
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Name</label>
-                                            <input type="text" class="form-control" name="name"
-                                                value="<?php echo $data['name']; ?>" placeholder="Enter ticket name Type"
-                                                required="">
-                                                <input type="hidden" name="id" value="<?php echo $_GET['id']; ?>" />
-                                                <input type="hidden" name="type" value="edit_type" />
-                                        </div>
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-ticket-alt"></i>
+                                        <span>1. Event &amp; Ticket Tier</span>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Detail</label>
-                                            <input type="text" class="form-control" name="detail"
-                                                value="<?php echo $data['details']; ?>" placeholder="Enter Ticket Detail"
-                                                required="">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Name <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="name"
+                                                    value="<?php echo htmlspecialchars($data['name'] ?? '', ENT_QUOTES); ?>" placeholder="e.g. Guestlist, VIP Table, Early Bird"
+                                                    required="">
+                                                    <input type="hidden" name="id" value="<?php echo (int)$_GET['id']; ?>" />
+                                                    <input type="hidden" name="type" value="edit_type" />
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Select Event</label>
-                                            <select name="eid" class="form-control select2-single" required>
-                                                <option value="" disabled selected>Select Event</option>
-                                                <?php
-                                                $cat = $event->query("SELECT id, title FROM tbl_event ORDER BY id DESC");
-                                                while ($row = $cat->fetch_assoc()) {
-                                                    ?>
-                                                    <option value="<?php echo $row['id']; ?>" <?php if ($data['eid'] == $row['id']) {
-                                                           echo 'selected';
-                                                       } ?>>
-                                                        <?php echo htmlspecialchars($row['title']); ?>
-                                                    </option>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Short Subtitle / Area <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="detail"
+                                                    value="<?php echo htmlspecialchars($data['details'] ?? '', ENT_QUOTES); ?>" placeholder="e.g. VIP Standing Area Only"
+                                                    required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Select Event <span class="text-danger">*</span></label>
+                                                <select name="eid" class="form-control select2-single" required>
+                                                    <option value="" disabled selected>Select Event</option>
                                                     <?php
-                                                }
-                                                ?>
-                                            </select>
+                                                    $cat = $event->query("SELECT id, title FROM tbl_event ORDER BY id DESC");
+                                                    while ($row = $cat->fetch_assoc()) {
+                                                        ?>
+                                                        <option value="<?php echo (int)$row['id']; ?>" <?php if ($data['eid'] == $row['id']) {
+                                                               echo 'selected';
+                                                           } ?>>
+                                                            <?php echo htmlspecialchars($row['title']); ?>
+                                                        </option>
+                                                        <?php
+                                                    }
+                                                    ?>
+                                                </select>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Select Entry Type</label>
-                                            <select id="entryType" name="entrytype" class="form-control select2-single" required>
-                                                <option value="single" <?php echo ($data['entry_type'] ?? '') == 'single' ? 'selected' : ''; ?>>Single</option>
-                                                <option value="couple" <?php echo ($data['entry_type'] ?? '') == 'couple' ? 'selected' : ''; ?>>Couple</option>
-                                            </select>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Entry Type <span class="text-danger">*</span></label>
+                                                <select id="entryType" name="entrytype" class="form-control select2-single" required>
+                                                    <option value="single" <?php echo ($data['entry_type'] ?? '') == 'single' ? 'selected' : ''; ?>>Single / Solo Entry</option>
+                                                    <option value="couple" <?php echo ($data['entry_type'] ?? '') == 'couple' ? 'selected' : ''; ?>>Couple &amp; Group Entry</option>
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
+
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-rupee-sign"></i>
+                                        <span>2. Pricing &amp; Inclusions</span>
+                                    </div>
 
                                 <div id="ticketDetailsSingle">
-                                    <div class="row">
-
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Price</label>
-                                                <input type="text" class="form-control numberonly"
-                                                    value="<?php echo $data['price']; ?>" name="price"
-                                                    placeholder="Enter Ticket Price">
+                                    <div class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-user text-primary"></i> Single / Solo Pass</div>
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Ticket Price</label>
+                                                    <input type="text" class="form-control numberonly"
+                                                        value="<?php echo htmlspecialchars($data['price'] ?? '', ENT_QUOTES); ?>" name="price"
+                                                        placeholder="Enter Ticket Price (0 for Free)">
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Discount Price</label>
-                                                <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
-                                                    data-orig-field="price"
-                                                    value="<?php echo $data['discount_price']; ?>"
-                                                    placeholder="Enter Discount Price">
-                                                <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Discount Price</label>
+                                                    <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
+                                                        data-orig-field="price"
+                                                        value="<?php echo htmlspecialchars($data['discount_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="Optional discounted price">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description</label>
-                                                <input type="text" class="form-control" name="ticket_description"
-                                                value="<?php echo $data['description']; ?>"
-                                                    placeholder="Enter Ticket Description">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Single Pass Label</label>
+                                                    <input type="text" class="form-control" name="single_name"
+                                                    value="<?php echo htmlspecialchars($data['single_name'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="e.g. Solo Guy, Stag Entry">
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Single Name</label>
-                                                <input type="text" class="form-control" name="single_name"
-                                                value="<?php echo $data['single_name']; ?>"
-                                                    placeholder="Single Name">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description"
+                                                    value="<?php echo htmlspecialchars($data['description'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="e.g. Full Cover Charges (Redeemable in Drinks &amp; Food)">
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -128,150 +139,146 @@ cg_ensure_ratio_columns($event);
 
                                 <div id="ticketDetailsCouple" style="display: none;">
 
-                                    <div id="couplerow">
-                                        <div class="row">
+                                    <div id="couplerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-user-friends text-danger"></i> Couple Pass (2 Guests)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Couple</label>
+                                                    <label class="form-label">Couple Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_c"
-                                                    value="<?php echo $data['couple_price']; ?>"
-                                                        placeholder="Enter Ticket Price for Couple">
+                                                    value="<?php echo htmlspecialchars($data['couple_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="0 for Free">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Couple</label>
+                                                    <label class="form-label">Couple Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_c"
                                                         data-orig-field="t_price_c"
-                                                        value="<?php echo $data['discount_couple_price']; ?>"
-                                                        placeholder="Enter Discount Price for Couple">
+                                                        value="<?php echo htmlspecialchars($data['discount_couple_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Couple Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Couple</label>
-                                                <input type="text" class="form-control" name="ticket_description_c"
-                                                value="<?php echo $data['description_couple']; ?>"
-                                                    placeholder="Enter Ticket Description for Couple">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Couple Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_c"
+                                                    value="<?php echo htmlspecialchars($data['description_couple'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="e.g. Full Cover Charges (Fully Redeemable in Drinks &amp; Food)">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
-                                    <div id="femalerow">
-                                        <div class="row">
+                                    <div id="femalerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-female text-info"></i> Female Pass (1 Guest)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Female</label>
+                                                    <label class="form-label">Female Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_f"
-                                                    value="<?php echo $data['female_price']; ?>"
-                                                        placeholder="Enter Ticket Price for Female">
+                                                    value="<?php echo htmlspecialchars($data['female_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="0 for Free">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Female</label>
+                                                    <label class="form-label">Female Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_f"
                                                         data-orig-field="t_price_f"
-                                                        value="<?php echo $data['discount_female_price']; ?>"
-                                                        placeholder="Enter Discount Price for Female">
+                                                        value="<?php echo htmlspecialchars($data['discount_female_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Female Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Female</label>
-                                                <input type="text" class="form-control" name="ticket_description_f"
-                                                value="<?php echo $data['description_female']; ?>"
-                                                    placeholder="Enter Ticket Description for Female">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Female Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_f"
+                                                    value="<?php echo htmlspecialchars($data['description_female'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="e.g. Girls Drinks Complimentary">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
-
-                                    <div id="malerow">
-                                        <div class="row">
+                                    <div id="malerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-male text-primary"></i> Male Stag Pass (1 Guest)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Male</label>
+                                                    <label class="form-label">Male Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_m"
-                                                    value="<?php echo $data['male_price']; ?>"
-                                                        placeholder="Enter Ticket Price for Male">
+                                                    value="<?php echo htmlspecialchars($data['male_price'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="Enter Male Price">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Male</label>
+                                                    <label class="form-label">Male Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
-                                                    value="<?php echo $data['discount_male_price']; ?>"
+                                                    value="<?php echo htmlspecialchars($data['discount_male_price'] ?? '', ENT_QUOTES); ?>"
                                                         name="discount_price_m"
                                                         data-orig-field="t_price_m"
-                                                        placeholder="Enter Discount Price for Male">
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Male Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Male</label>
-                                                <input type="text" class="form-control" name="ticket_description_m"
-                                                value="<?php echo $data['description_male']; ?>"
-                                                    placeholder="Enter Ticket Description for Male">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Male Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_m"
+                                                    value="<?php echo htmlspecialchars($data['description_male'] ?? '', ENT_QUOTES); ?>"
+                                                        placeholder="e.g. Full Cover Charges — Allowed with Couples Only">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
                                 </div>
-                                </br></br>
-
-                                <div class="row">
-                                    <!-- <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Event Type</label>
-                                            <input type="text" class="form-control" name="etype"
-                                                value="<?php echo $data['type']; ?>" placeholder="Enter Event Type"
-                                                required="">
-                                            <input type="hidden" name="type" value="edit_type" />
-                                           
-                                        </div>
-                                    </div> -->
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Event Ticket Limit</label>
-                                            <input type="text" class="form-control numberonly"
-                                                value="<?php echo $data['tlimit']; ?>" name="tlimit"
-                                                placeholder="Enter Ticket Limit" required="">
-                                        </div>
-                                    </div>
-
                                 </div>
 
-                                <div class="row">
-
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket Start Time</label>
-                                            <input type="text" class="form-control" name="t_start_time" 
-                                            value="<?php echo $data['start_time']; ?>"
-                                            placeholder="12:10"
-                                                required="">
-                                        </div>
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-clock"></i>
+                                        <span>3. Schedule, Capacity &amp; Status</span>
                                     </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket End Time</label>
-                                            <input type="text" class="form-control" name="t_end_time"
-                                            value="<?php echo $data['end_time']; ?>"
-                                             placeholder="12:10"
-                                                required="">
+                                    <div class="row g-3">
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Limit <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control numberonly"
+                                                    value="<?php echo htmlspecialchars($data['tlimit'] ?? '', ENT_QUOTES); ?>" name="tlimit"
+                                                    placeholder="e.g. 100" required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Entry Start Time <span class="text-danger">*</span></label>
+                                                <input type="time" class="form-control" name="t_start_time"
+                                                value="<?php echo htmlspecialchars($editStartTimeVal, ENT_QUOTES); ?>"
+                                                    required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Last Entry Time <span class="text-danger">*</span></label>
+                                                <input type="time" class="form-control" name="t_end_time"
+                                                value="<?php echo htmlspecialchars($editEndTimeVal, ENT_QUOTES); ?>"
+                                                    required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Status <span class="text-danger">*</span></label>
+                                                <select name="status" class="form-control" required>
+                                                    <option value="1" <?php if ($data['status'] == 1) echo 'selected'; ?>>Publish</option>
+                                                    <option value="0" <?php if ($data['status'] == 0) echo 'selected'; ?>>UnPublish</option>
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -318,29 +325,10 @@ cg_ensure_ratio_columns($event);
                                     <div class="small mt-1 cg-ratio-preview text-muted">Configure required couples and allowed min/max male stag quantities.</div>
                                 </div>
 
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket Status</label>
-                                            <select name="status" class="form-control" required>
-                                                <option value="">Select Status</option>
-                                                <option value="1" <?php if ($data['status'] == 1) {
-                                                    echo 'selected';
-                                                } ?>>
-                                                    Publish</option>
-                                                <option value="0" <?php if ($data['status'] == 0) {
-                                                    echo 'selected';
-                                                } ?>>
-                                                    UnPublish</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
+                                <div class="form-group mt-3">
                                     <button type="submit" class="btn btn-rounded btn-primary">
-                                        <span class="btn-icon-start text-primary"><i class="fa fa-list"></i></span>
-                                        Edit Type & Price
+                                        <span class="btn-icon-start text-primary"><i class="fa fa-check"></i></span>
+                                        Update Type &amp; Price
                                     </button>
                                 </div>
 
@@ -350,242 +338,249 @@ cg_ensure_ratio_columns($event);
                     </div>
                     <?php
                 } else {
+                    $preselectEid = isset($_GET['eid']) ? (int)$_GET['eid'] : 0;
                     ?>
                     <div class="card">
-                        <div class="card-header">
-                            <h4 class="card-title">Add Type & Price</h4>
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h4 class="card-title mb-0">Add Type &amp; Price</h4>
+                            <a href="list_type.php" class="btn btn-outline-secondary btn-sm">Back to List</a>
                         </div>
                         <div class="card-body">
                             <form method="post" enctype="multipart/form-data">
 
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Name</label>
-                                            <input type="text" class="form-control" name="name"
-                                                placeholder="Enter ticket name Type" required="">
-                                                <input type="hidden" name="type" value="add_type" />
-                                        </div>
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-ticket-alt"></i>
+                                        <span>1. Event &amp; Ticket Tier</span>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Detail</label>
-                                            <input type="text" class="form-control" name="detail"
-                                                placeholder="Enter Ticket Detail" required="">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Name <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="name"
+                                                    placeholder="e.g. Guestlist, VIP Table, Early Bird" required="">
+                                                    <input type="hidden" name="type" value="add_type" />
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
-
-
-                            
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Select Event</label>
-                                            <div class="dropdown" data-bs-auto-close="outside">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button"
-                                                    data-bs-toggle="dropdown">
-                                                    Select Event
-                                                </button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
-                                                    <?php
-                                                    $cat = $event->query("SELECT id, title FROM `tbl_event` ORDER BY id DESC");
-                                                    while ($row = $cat->fetch_assoc()) { ?>
-                                                        <li>
-                                                            <label class="dropdown-item">
-                                                                <input type="checkbox" name="eid[]"
-                                                                    value="<?= $row['id']; ?>">
-                                                                <?= htmlspecialchars($row['title']); ?>
-                                                            </label>
-                                                        </li>
-                                                    <?php } ?>
-                                                </ul>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Short Subtitle / Area <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="detail"
+                                                    placeholder="e.g. VIP Standing Area Only" required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Select Event(s) <span class="text-danger">*</span></label>
+                                                <div class="dropdown cg-type-ev-dd" data-bs-auto-close="outside">
+                                                    <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" id="typeEvDdBtn"
+                                                        data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                                                        <?php echo $preselectEid > 0 ? '1 Event Selected' : 'Select Event'; ?>
+                                                    </button>
+                                                    <ul class="dropdown-menu p-3" style="max-height: 240px; overflow-y: auto; width: 100%;">
+                                                        <?php
+                                                        $cat = $event->query("SELECT id, title FROM `tbl_event` ORDER BY id DESC");
+                                                        while ($row = $cat->fetch_assoc()) {
+                                                            $isPre = ($preselectEid > 0 && (int)$row['id'] === $preselectEid);
+                                                            ?>
+                                                            <li>
+                                                                <label class="dropdown-item">
+                                                                    <input type="checkbox" class="cg-type-ev-chk" name="eid[]"
+                                                                        value="<?= (int)$row['id']; ?>" <?php echo $isPre ? 'checked' : ''; ?>>
+                                                                    <?= htmlspecialchars($row['title']); ?>
+                                                                </label>
+                                                            </li>
+                                                        <?php } ?>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Entry Type <span class="text-danger">*</span></label>
+                                                <select id="entryType" name="entrytype" class="form-control select2-single" required>
+                                                    <option value="single" selected>Single / Solo Entry</option>
+                                                    <option value="couple">Couple &amp; Group Entry</option>
+                                                </select>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Select Entry Type</label>
-                                            <select id="entryType" name="entrytype" class="form-control select2-single" required>
-                                                <option value="single" selected>Single</option>
-                                                <option value="couple">Couple</option>
-                                            </select>
-                                        </div>
-                                    </div>
                                 </div>
+
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-rupee-sign"></i>
+                                        <span>2. Pricing &amp; Inclusions</span>
+                                    </div>
 
                                 <div id="ticketDetailsSingle">
-                                    <div class="row">
-
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Price</label>
-                                                <input type="text" class="form-control numberonly" name="price"
-                                                    placeholder="Enter Ticket Price">
+                                    <div class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-user text-primary"></i> Single / Solo Pass</div>
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Ticket Price</label>
+                                                    <input type="text" class="form-control numberonly" name="price"
+                                                        placeholder="Enter Ticket Price (0 for Free)">
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Discount Price</label>
-                                                <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
-                                                    data-orig-field="price"
-                                                    placeholder="Enter Discount Price">
-                                                <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Discount Price</label>
+                                                    <input type="text" class="form-control numberonly cg-discount-input" name="discount_price"
+                                                        data-orig-field="price"
+                                                        placeholder="Optional discounted price">
+                                                    <small class="text-muted cg-discount-hint">Optional final discounted selling price (must be less than Ticket Price)</small>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description</label>
-                                                <input type="text" class="form-control" name="ticket_description"
-                                                    placeholder="Enter Ticket Description">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Single Pass Label</label>
+                                                    <input type="text" class="form-control" name="single_name"
+                                                        placeholder="e.g. Solo Guy, Stag Entry">
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group mb-3">
-                                                <label>Single Name</label>
-                                                <input type="text" class="form-control" name="single_name"
-                                                    placeholder="Single Name">
+                                            <div class="col-md-6">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description"
+                                                        placeholder="e.g. Full Cover Charges (Redeemable in Drinks &amp; Food)">
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-
 
                                 <div id="ticketDetailsCouple" style="display: none;">
 
-                                    <div id="couplerow">
-                                        <div class="row">
+                                    <div id="couplerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-user-friends text-danger"></i> Couple Pass (2 Guests)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Couple</label>
+                                                    <label class="form-label">Couple Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_c"
-                                                        placeholder="Enter Ticket Price for Couple">
+                                                        placeholder="0 for Free">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Couple</label>
+                                                    <label class="form-label">Couple Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_c"
                                                         data-orig-field="t_price_c"
-                                                        placeholder="Enter Discount Price for Couple">
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Couple Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Couple</label>
-                                                <input type="text" class="form-control" name="ticket_description_c"
-                                                    placeholder="Enter Ticket Description for Couple">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Couple Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_c"
+                                                        placeholder="e.g. Full Cover Charges (Fully Redeemable in Drinks &amp; Food)">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
-                                    <div id="femalerow">
-                                        <div class="row">
+                                    <div id="femalerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-female text-info"></i> Female Pass (1 Guest)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Female</label>
+                                                    <label class="form-label">Female Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_f"
-                                                        placeholder="Enter Ticket Price for Female">
+                                                        placeholder="0 for Free">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Female</label>
+                                                    <label class="form-label">Female Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_f"
                                                         data-orig-field="t_price_f"
-                                                        placeholder="Enter Discount Price for Female">
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Female Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Female</label>
-                                                <input type="text" class="form-control" name="ticket_description_f"
-                                                    placeholder="Enter Ticket Description for Female">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Female Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_f"
+                                                        placeholder="e.g. Girls Drinks Complimentary">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
-
-                                    <div id="malerow">
-                                        <div class="row">
+                                    <div id="malerow" class="cg-ticket-subcard">
+                                        <div class="cg-ticket-subcard-head"><i class="fas fa-male text-primary"></i> Male Stag Pass (1 Guest)</div>
+                                        <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Ticket Price for Male</label>
+                                                    <label class="form-label">Male Price</label>
                                                     <input type="text" class="form-control numberonly" name="t_price_m"
-                                                        placeholder="Enter Ticket Price for Male">
+                                                        placeholder="Enter Male Price">
                                                 </div>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="form-group mb-3">
-                                                    <label>Discount Price for Male</label>
+                                                    <label class="form-label">Male Discount Price</label>
                                                     <input type="text" class="form-control numberonly cg-discount-input"
                                                         name="discount_price_m"
                                                         data-orig-field="t_price_m"
-                                                        placeholder="Enter Discount Price for Male">
+                                                        placeholder="Optional discounted price">
                                                     <small class="text-muted cg-discount-hint">Optional final discounted price (must be less than Male Ticket Price)</small>
                                                 </div>
                                             </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="form-group mb-3">
-                                                <label>Ticket Description for Male</label>
-                                                <input type="text" class="form-control" name="ticket_description_m"
-                                                    placeholder="Enter Ticket Description for Male">
+                                            <div class="col-12">
+                                                <div class="form-group mb-3">
+                                                    <label class="form-label">Male Inclusions / Description</label>
+                                                    <input type="text" class="form-control" name="ticket_description_m"
+                                                        placeholder="e.g. Full Cover Charges — Allowed with Couples Only">
+                                                </div>
                                             </div>
                                         </div>
-
                                     </div>
 
                                 </div>
-                                </br></br>
-
-                                <div class="row">
-                                    <!-- <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Event Type</label>
-                                            <input type="text" class="form-control" name="etype"
-                                                placeholder="Enter Event Type" required="">
-                                            <input type="hidden" name="type" value="add_type" />
-                                        </div>
-                                    </div> -->
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Event Ticket Limit</label>
-                                            <input type="text" class="form-control numberonly" name="tlimit"
-                                                placeholder="Enter Ticket Limit" required="">
-                                        </div>
-                                    </div>
-
                                 </div>
 
-
-                                <div class="row">
-
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket Start Time</label>
-                                            <input type="text" class="form-control" name="t_start_time" placeholder="12:10"
-                                                required="">
-                                        </div>
+                                <div class="adm-form-section">
+                                    <div class="adm-section-head">
+                                        <i class="fas fa-clock"></i>
+                                        <span>3. Schedule, Capacity &amp; Status</span>
                                     </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket End Time</label>
-                                            <input type="text" class="form-control" name="t_end_time" placeholder="12:10"
-                                                required="">
+                                    <div class="row g-3">
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Limit <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control numberonly" name="tlimit"
+                                                    value="100" placeholder="e.g. 100" required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Entry Start Time <span class="text-danger">*</span></label>
+                                                <input type="time" class="form-control" name="t_start_time" value="22:00"
+                                                    required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Last Entry Time <span class="text-danger">*</span></label>
+                                                <input type="time" class="form-control" name="t_end_time" value="03:00"
+                                                    required="">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 col-sm-6">
+                                            <div class="form-group mb-3">
+                                                <label class="form-label">Ticket Status <span class="text-danger">*</span></label>
+                                                <select name="status" class="form-control" required>
+                                                    <option value="1" selected>Publish</option>
+                                                    <option value="0">UnPublish</option>
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -625,23 +620,10 @@ cg_ensure_ratio_columns($event);
                                     <div class="small mt-1 cg-ratio-preview text-muted">Configure required couples and allowed min/max male stag quantities.</div>
                                 </div>
 
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label>Ticket Status</label>
-                                            <select name="status" class="form-control" required>
-                                                <option value="">Select Status</option>
-                                                <option value="1">Publish</option>
-                                                <option value="0">UnPublish</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
+                                <div class="form-group mt-3">
                                     <button type="submit" class="btn btn-rounded btn-primary">
-                                        <span class="btn-icon-start text-primary"><i class="fa fa-list"></i></span>
-                                        Add Type & Price
+                                        <span class="btn-icon-start text-primary"><i class="fa fa-plus"></i></span>
+                                        Add Type &amp; Price
                                     </button>
                                 </div>
                             </form>
@@ -665,6 +647,11 @@ cg_ensure_ratio_columns($event);
     $(document).ready(function () {
         // Initially hide the Couple Ticket section
         $("#ticketDetailsCouple").hide();
+
+        $(document).on("change", ".cg-type-ev-chk", function () {
+            var cnt = $(".cg-type-ev-chk:checked").length;
+            $("#typeEvDdBtn").text(cnt > 0 ? (cnt + (cnt === 1 ? " Event Selected" : " Events Selected")) : "Select Event");
+        });
 
         function updateDiscountHint($discInput) {
             var origName = $discInput.data("orig-field");

@@ -18,7 +18,8 @@ include 'include/sidebar.php';
 					 <?php 
 								if(isset($_GET['id']))
 								{
-									$data = $event->query("select * from tbl_faq where id=".$_GET['id']."")->fetch_assoc();
+									$faqId = (int)$_GET['id'];
+									$data = $event->query("select * from tbl_faq where id=".$faqId)->fetch_assoc();
 									?>
 									<div class="card">
                             <div class="card-header">
@@ -47,20 +48,20 @@ include 'include/sidebar.php';
 										
                                         <div class="form-group mb-3">
                                             <label>FAQ Question</label>
-                                            <input type="text" class="form-control input-rounded" name="question" placeholder="Enter FAQ Question" value="<?php echo $data['question'];?>" required="">
+                                            <input type="text" class="form-control input-rounded" name="question" placeholder="Enter FAQ Question" value="<?php echo htmlspecialchars($data['question'] ?? '', ENT_QUOTES);?>" required="">
 											  <input type="hidden" name="type" value="edit_faq"/>
-										<input type="hidden" name="id" value="<?php echo $_GET['id'];?>"/>
+										<input type="hidden" name="id" value="<?php echo (int)$_GET['id'];?>"/>
                                         </div>
 										
 										<div class="form-group mb-3">
                                             <label>FAQ Answer</label>
-                                            <input type="text" class="form-control input-rounded" name="answer" placeholder="Enter FAQ Answer" required="" value="<?php echo $data['answer'];?>">
+                                            <textarea class="form-control" rows="4" name="answer" placeholder="Enter FAQ Answer" required=""><?php echo htmlspecialchars($data['answer'] ?? '');?></textarea>
                                         </div>
                                         
 										
 										 <div class="form-group mb-3">
                                             <label>FAQ Status</label>
-                                            <select name="status" name="status" class="form-control input-rounded">
+                                            <select name="status" class="form-control input-rounded" required>
 											<option value="">Select Status</option>
 											 <option value="1" <?php if($data['status'] == 1){echo 'selected';}?>>Publish</option>
                                         <option value="0" <?php if($data['status'] == 0){echo 'selected';}?>>Unpublish</option>
@@ -114,12 +115,12 @@ include 'include/sidebar.php';
 										
 										<div class="form-group mb-3">
                                             <label>FAQ Answer</label>
-                                            <input type="text" class="form-control input-rounded" name="answer" placeholder="Enter FAQ Answer" required="">
+                                            <textarea class="form-control" rows="4" name="answer" placeholder="Enter FAQ Answer" required=""></textarea>
                                         </div>
                                        
 										 <div class="form-group mb-3">
                                             <label>FAQ Status</label>
-                                            <select name="status" name="status" class="form-control input-rounded">
+                                            <select name="status" class="form-control input-rounded" required>
 											<option value="">Select Status</option>
 											<option value="1">Publish</option>
 											<option value="0">UnPublish</option>

@@ -10,6 +10,23 @@ while ($c = $citiesQuery->fetch_assoc()) {
     $cities[] = $c;
 }
 
+// Fetch Active Country Codes from Admin tbl_code (fallback +91)
+$countryCodes = [];
+$ccRes = @$event->query("SELECT ccode FROM tbl_code WHERE status=1 ORDER BY (ccode='+91') DESC, id ASC");
+if ($ccRes) {
+    while ($ccRow = $ccRes->fetch_assoc()) {
+        $ccVal = trim((string)($ccRow['ccode'] ?? ''));
+        if ($ccVal !== '' && !in_array($ccVal, $countryCodes, true)) {
+            $countryCodes[] = $ccVal;
+        }
+    }
+}
+if (empty($countryCodes)) {
+    $countryCodes = ['+91'];
+} elseif (!in_array('+91', $countryCodes, true)) {
+    array_unshift($countryCodes, '+91');
+}
+
 // Determine Current Selected City
 $selectedCityId = isset($_GET['city']) ? (int)$_GET['city'] : (isset($_COOKIE['selected_city_id']) ? (int)$_COOKIE['selected_city_id'] : 1);
 $selectedCityName = 'DelhiNCR';
@@ -78,8 +95,13 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
     <?php endif; ?>
     <link rel="shortcut icon" type="image/png" href="<?php echo htmlspecialchars(get_image_url($set['weblogo'] ?? 'images/website/clubgoimg.webp')); ?>" />
     
+    <!-- Non-blocking Google Fonts (replaces render-blocking @import in frontend.css) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+
     <!-- CSS Design System -->
-    <link rel="stylesheet" href="css/frontend.css?v=<?php echo @filemtime(__DIR__ . '/../css/frontend.css') ?: '20261207'; ?>">
+    <link rel="stylesheet" href="css/frontend.css?v=<?php echo @filemtime(__DIR__ . '/../css/frontend.css') ?: '20261214d'; ?>">
 </head>
 <body>
 
@@ -297,15 +319,19 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <form id="otpSendForm">
                         <p style="font-size:13px; color:var(--text-muted); margin-bottom:16px;">Enter your 10-digit mobile number to receive a one-time verification code, just like the ClubGo app.</p>
                         <div class="form-group">
-                            <label class="form-label">Mobile Number</label>
+                            <label class="form-label" for="otpMobileInput">Mobile Number</label>
                             <div style="display:flex; gap:8px;">
-                                <input type="text" id="otpCcodeInput" value="+91" class="form-control" style="width:74px; text-align:center; font-weight:700; flex-shrink:0;" readonly>
-                                <input type="tel" id="otpMobileInput" name="mobile" class="form-control" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" required>
+                                <select id="otpCcodeInput" aria-label="Country Code" class="form-control" style="width:86px; text-align:center; font-weight:700; flex-shrink:0; padding:0 8px;">
+                                    <?php foreach ($countryCodes as $ccOpt): ?>
+                                        <option value="<?php echo htmlspecialchars($ccOpt); ?>" <?php echo ($ccOpt === '+91') ? 'selected' : ''; ?>><?php echo htmlspecialchars($ccOpt); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="tel" id="otpMobileInput" name="mobile" autocomplete="tel-national" class="form-control" placeholder="10-digit mobile number" maxlength="10" pattern="[0-9]{10}" required>
                             </div>
                         </div>
-                        <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--text-muted); margin-bottom:16px; cursor:pointer;">
+                        <label for="otpTermsCheck" style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--text-muted); margin-bottom:16px; cursor:pointer;">
                             <input type="checkbox" id="otpTermsCheck" checked style="margin-top:2px; accent-color:var(--primary);">
-                            <span>I agree to ClubGo's Terms of Service & Privacy Policy.</span>
+                            <span>I agree to ClubGo's Terms of Service &amp; Privacy Policy.</span>
                         </label>
                         <button type="submit" id="otpSendBtn" class="btn btn-primary btn-block w-100">Send OTP</button>
                     </form>
@@ -317,21 +343,21 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                             <button type="button" id="otpChangeNumberBtn" style="background:none; border:none; color:var(--primary); font-weight:700; cursor:pointer; font-size:12px;">Change</button>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Enter 6-Digit OTP</label>
-                            <input type="text" id="otpCodeInput" name="otp" class="form-control" placeholder="Enter OTP" maxlength="6" inputmode="numeric" style="letter-spacing:4px; font-size:18px; font-weight:800; text-align:center;" required>
+                            <label class="form-label" for="otpCodeInput">Enter 6-Digit OTP</label>
+                            <input type="text" id="otpCodeInput" name="otp" autocomplete="one-time-code" class="form-control" placeholder="Enter OTP" maxlength="6" inputmode="numeric" style="letter-spacing:4px; font-size:18px; font-weight:800; text-align:center;" required>
                         </div>
                         <!-- Shown automatically for new numbers -->
                         <div id="otpNewUserFields" style="display:none;">
                             <div class="form-group">
-                                <label class="form-label">Full Name (New Account)</label>
-                                <input type="text" id="otpNameInput" class="form-control" placeholder="e.g. Alex Sharma">
+                                <label class="form-label" for="otpNameInput">Full Name (New Account)</label>
+                                <input type="text" id="otpNameInput" autocomplete="name" class="form-control" placeholder="e.g. Alex Sharma">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Email Address (Optional)</label>
-                                <input type="email" id="otpEmailInput" class="form-control" placeholder="e.g. alex@example.com">
+                                <label class="form-label" for="otpEmailInput">Email Address (Optional)</label>
+                                <input type="email" id="otpEmailInput" autocomplete="email" class="form-control" placeholder="e.g. alex@example.com">
                             </div>
                         </div>
-                        <button type="submit" id="otpVerifyBtn" class="btn btn-primary btn-block w-100">Verify & Continue</button>
+                        <button type="submit" id="otpVerifyBtn" class="btn btn-primary btn-block w-100">Verify &amp; Continue</button>
                         <div style="text-align:center; margin-top:12px;">
                             <button type="button" id="otpResendBtn" style="background:none; border:none; color:var(--primary); font-size:13px; font-weight:700; cursor:pointer;">Resend OTP</button>
                         </div>
@@ -343,12 +369,12 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <div id="loginErrorMsg" style="display:none; padding:10px 14px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
                     <form id="userLoginForm">
                         <div class="form-group">
-                            <label class="form-label">Mobile Number or Email</label>
-                            <input type="text" name="mobile" class="form-control" placeholder="e.g. 9876543210" required>
+                            <label class="form-label" for="loginMobileInput">Mobile Number or Email</label>
+                            <input type="text" id="loginMobileInput" name="mobile" autocomplete="username" class="form-control" placeholder="e.g. 9876543210" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Enter your password" required>
+                            <label class="form-label" for="loginPasswordInput">Password</label>
+                            <input type="password" id="loginPasswordInput" name="password" autocomplete="current-password" class="form-control" placeholder="Enter your password" required>
                         </div>
                         <button type="submit" class="btn btn-primary btn-block w-100" style="margin-top:8px;">Sign In</button>
                     </form>
@@ -359,24 +385,24 @@ if ($_ogImg !== '' && !preg_match('/^https?:\/\//i', $_ogImg)) {
                     <div id="registerErrorMsg" style="display:none; padding:10px 14px; background:var(--danger-subtle); color:var(--danger); border-radius:var(--radius-sm); font-size:13px; font-weight:600; margin-bottom:14px;"></div>
                     <form id="userRegisterForm">
                         <div class="form-group">
-                            <label class="form-label">Full Name</label>
-                            <input type="text" name="name" class="form-control" placeholder="e.g. Alex Sharma" required>
+                            <label class="form-label" for="regNameInput">Full Name</label>
+                            <input type="text" id="regNameInput" name="name" autocomplete="name" class="form-control" placeholder="e.g. Alex Sharma" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Email Address</label>
-                            <input type="email" name="email" class="form-control" placeholder="e.g. alex@example.com" required>
+                            <label class="form-label" for="regEmailInput">Email Address</label>
+                            <input type="email" id="regEmailInput" name="email" autocomplete="email" class="form-control" placeholder="e.g. alex@example.com" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Mobile Number</label>
-                            <input type="tel" name="mobile" class="form-control" placeholder="e.g. 9876543210" required>
+                            <label class="form-label" for="regMobileInput">Mobile Number</label>
+                            <input type="tel" id="regMobileInput" name="mobile" autocomplete="tel" class="form-control" placeholder="e.g. 9876543210" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Create Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Minimum 6 characters" required>
+                            <label class="form-label" for="regPasswordInput">Create Password</label>
+                            <input type="password" id="regPasswordInput" name="password" autocomplete="new-password" class="form-control" placeholder="Minimum 6 characters" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Referral Code (Optional)</label>
-                            <input type="text" name="referral" class="form-control" placeholder="Enter friend's invite code">
+                            <label class="form-label" for="regReferralInput">Referral Code (Optional)</label>
+                            <input type="text" id="regReferralInput" name="referral" autocomplete="off" class="form-control" placeholder="Enter friend's invite code">
                         </div>
                         <button type="submit" class="btn btn-primary btn-block w-100" style="margin-top:8px;">Create Account</button>
                     </form>

@@ -42,10 +42,15 @@ if ($cato) {
 $timestamp = date("Y-m-d");
 $chtime    = date("Y-m-d H:i:s");
 
-// Keep event_status synced with current date so past events are Completed and current/future events are Pending
-$event->query("UPDATE tbl_event SET event_status='Completed' WHERE sdate < '$timestamp' AND event_status='Pending'");
-$event->query("UPDATE tbl_event SET event_status='Pending' WHERE sdate >= '$timestamp' AND event_status='Completed'");
-$event->query("UPDATE tbl_ticket t JOIN tbl_event e ON t.eid = e.id SET t.ticket_type='Completed' WHERE e.sdate < '$timestamp' AND t.ticket_type='Booked'");
+// Keep event_status synced at most once every 5 minutes (avoids write locks on every mobile Home load)
+$_syncFlag = sys_get_temp_dir() . '/cg_home_status_sync.ts';
+$_lastSync = @file_exists($_syncFlag) ? (int)@file_get_contents($_syncFlag) : 0;
+if ((time() - $_lastSync) > 300) {
+    $event->query("UPDATE tbl_event SET event_status='Completed' WHERE sdate < '$timestamp' AND event_status='Pending'");
+    $event->query("UPDATE tbl_event SET event_status='Pending' WHERE sdate >= '$timestamp' AND event_status='Completed'");
+    $event->query("UPDATE tbl_ticket t JOIN tbl_event e ON t.eid = e.id SET t.ticket_type='Completed' WHERE e.sdate < '$timestamp' AND t.ticket_type='Booked'");
+    @file_put_contents($_syncFlag, (string)time());
+}
 
 // 2. Pre-fetch User Bookmarks into memory map O(1) lookup
 $userBookmarks = [];

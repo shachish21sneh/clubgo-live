@@ -146,7 +146,15 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
                 <?php endif; ?>
 
                 <div class="cg-article-prose">
-                    <?php echo $post['content']; ?>
+                    <?php
+                    $articleHtml = trim((string)($post['content'] ?? ''));
+                    // Unwrap stray single-item <ol><li>...</li></ol> wrappers from copy-pasted rich text
+                    if (preg_match('/^<ol\b[^>]*>\s*<li\b[^>]*>(.*)<\/li>\s*<\/ol>$/is', $articleHtml, $mOl)
+                        && substr_count(strtolower($mOl[1]), '<li') === 0) {
+                        $articleHtml = $mOl[1];
+                    }
+                    echo $articleHtml;
+                    ?>
                 </div>
 
                 <?php if (!empty($tagsList)): ?>

@@ -159,10 +159,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                     <!-- Multi-Select Dropdowns for Categories, Cuisines, Facilities, Known For, and Package Items -->
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Location categories</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Categories</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Venue Categories</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Categories">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Categories</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_cuisines = explode(',', $venue['loc_category_id']);
                                                     $cuisines = $event->query("SELECT * FROM tbl_venue_category WHERE status='A'");
@@ -182,10 +182,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                     <!-- Location Cuisines -->
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Location Cuisines</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Location Cuisines</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Venue Cuisines</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Cuisines">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Cuisines</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_cuisines = explode(',', $venue['loc_cuisines_id']);
                                                     $cuisines = $event->query("SELECT * FROM tbl_cuisines WHERE status='ACTIVE'");
@@ -202,10 +202,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                     <!-- Location Facilities -->
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Location Facilities</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Facilities</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Venue Facilities</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Facilities">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Facilities</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_facilities = explode(',', $venue['loc_facilities_id']);
                                                     $facilities = $event->query("SELECT * FROM tbl_facilities WHERE status='ACTIVE'");
@@ -225,10 +225,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Known for</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Known for</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Known For</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Known For">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Known For</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_cuisines = explode(',', $venue['loc_known_for']);
                                                     $cuisines = $event->query("SELECT * FROM tbl_known_for WHERE status='ACTIVE'");
@@ -245,10 +245,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Location Package</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Package</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Venue Packages</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Packages">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Packages</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_facilities = explode(',', $venue['loc_package_id']);
                                                     $facilities = $event->query("SELECT * FROM tbl_package_items WHERE status='ACTIVE'");
@@ -268,12 +268,12 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select days</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                                    Select days
+                                            <label>Opening Days &amp; Hours</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Opening Days">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                                    Select Opening Days
                                                 </button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 300px; overflow-y: auto; width: 100%;">
+                                                <ul class="dropdown-menu p-3" style="max-height: 320px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
                                                     $selected_days = [];
@@ -284,29 +284,29 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                                     foreach ($days as $day):
                                                         $is_checked = isset($selected_days[$day]);
-                                                        $start_time = $is_checked ? $selected_days[$day]['start'] : '00:00';
-                                                        $end_time = $is_checked ? $selected_days[$day]['end'] : '12:00';
+                                                        $start_time = $is_checked ? $selected_days[$day]['start'] : '20:00';
+                                                        $end_time = $is_checked ? $selected_days[$day]['end'] : '04:00';
                                                     ?>
-                                                        <li>
-                                                            <label class="dropdown-item d-flex flex-column align-items-start">
-                                                                <div>
-                                                                    <input type="checkbox"
-                                                                        onchange="toggleTimeInputs(this, '<?= $day ?>')"
-                                                                        name="days[<?= $day ?>][open]"
-                                                                        <?= $is_checked ? 'checked' : '' ?>>
-                                                                    <?= $day ?>
-                                                                </div>
-                                                                <div id="inputs-<?= $day ?>" style="<?= $is_checked ? '' : 'display:none;' ?> margin-top: 5px;">
-                                                                    <div class="mb-2">
-                                                                        <label class="form-label">Opening Time</label>
-                                                                        <input type="time" name="days[<?= $day ?>][start]" class="form-control" value="<?= $start_time ?>">
+                                                        <li class="mb-2 pb-2 border-bottom">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <input type="checkbox" id="chk-<?= $day ?>"
+                                                                    onchange="toggleTimeInputs(this, '<?= $day ?>')"
+                                                                    name="days[<?= $day ?>][open]"
+                                                                    <?= $is_checked ? 'checked' : '' ?>>
+                                                                <label for="chk-<?= $day ?>" class="mb-0 fw-semibold" style="cursor:pointer;"><?= $day ?></label>
+                                                            </div>
+                                                            <div id="inputs-<?= $day ?>" style="<?= $is_checked ? '' : 'display:none;' ?> margin-top: 6px;">
+                                                                <div class="row g-2">
+                                                                    <div class="col-6">
+                                                                        <label class="form-label mb-1" style="font-size:11px;">Open</label>
+                                                                        <input type="time" name="days[<?= $day ?>][start]" class="form-control form-control-sm" value="<?= htmlspecialchars($start_time) ?>">
                                                                     </div>
-                                                                    <div>
-                                                                        <label class="form-label">Closing Time</label>
-                                                                        <input type="time" name="days[<?= $day ?>][end]" class="form-control" value="<?= $end_time ?>">
+                                                                    <div class="col-6">
+                                                                        <label class="form-label mb-1" style="font-size:11px;">Close</label>
+                                                                        <input type="time" name="days[<?= $day ?>][end]" class="form-control form-control-sm" value="<?= htmlspecialchars($end_time) ?>">
                                                                     </div>
                                                                 </div>
-                                                            </label>
+                                                            </div>
                                                         </li>
                                                     <?php endforeach; ?>
                                                 </ul>
@@ -317,10 +317,10 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Select Similer venue</label>
-                                            <div class="dropdown">
-                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">Select Similer venue</button>
-                                                <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                            <label>Similar Venues</label>
+                                            <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Similar Venues">
+                                                <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">Select Similar Venues</button>
+                                                <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                                     <?php
                                                     $selected_facilities = explode(',', $venue['loc_similer_venue']);
                                                     $facilities = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
@@ -382,8 +382,8 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                     </div>
                                     <div class="col-md-6">
                                         <div class="form-group mb-3">
-                                            <label>Featured Order</label>
-                                            <input type="number" class="form-control" name="featuredorder" value="<?= ($venue['is_featured'] !== null && $venue['is_featured'] !== '') ? $venue['is_featured'] : 0; ?>" required>
+                                            <label>Featured Order <small class="text-muted">(optional)</small></label>
+                                            <input type="number" class="form-control" name="featuredorder" value="<?= ($venue['is_featured'] !== null && $venue['is_featured'] !== '') ? (int)$venue['is_featured'] : 0; ?>">
                                         </div>
                                     </div>
                                 </div>
@@ -597,14 +597,14 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select Location Categories</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
+                                    <label>Venue Categories</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Categories">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
                                             Select Categories
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
-                                            $cat = $event->query("SELECT * FROM tbl_venue_category");
+                                            $cat = $event->query("SELECT * FROM tbl_venue_category WHERE status='A'");
                                             while ($row = $cat->fetch_assoc()) { ?>
                                                 <li>
                                                     <label class="dropdown-item">
@@ -624,12 +624,12 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>select location cuisines</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
-                                            Select location cuisines
+                                    <label>Venue Cuisines</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Cuisines">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                                            Select Cuisines
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $cat = $event->query("SELECT * FROM `tbl_cuisines` WHERE `status`='ACTIVE'");
                                             while ($row = $cat->fetch_assoc()) { ?>
@@ -645,12 +645,12 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select Location Facilities</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
+                                    <label>Venue Facilities</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Facilities">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
                                             Select Facilities
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $cat = $event->query("SELECT * FROM `tbl_facilities` WHERE `status`='ACTIVE'");
                                             while ($row = $cat->fetch_assoc()) { ?>
@@ -670,12 +670,12 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select Location Known For</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
+                                    <label>Known For</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Known For">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
                                             Select Known For
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $cat = $event->query("SELECT * FROM `tbl_known_for` WHERE `status`='ACTIVE'");
                                             while ($row = $cat->fetch_assoc()) { ?>
@@ -692,12 +692,12 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select Location Package</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
-                                            Select Package
+                                    <label>Venue Packages</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Packages">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                                            Select Packages
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $cat = $event->query("SELECT * FROM `tbl_package_items` WHERE `status`='ACTIVE'");
                                             while ($row = $cat->fetch_assoc()) { ?>
@@ -715,57 +715,34 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 
                         <!-- Row days -->
                         <div class="row">
-
-                            <!-- <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Select days</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
-                                            Select days
-                                        </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
-                                            <?php
-                                            $cat = $event->query("SELECT * FROM tbl_days");
-                                            while ($row = $cat->fetch_assoc()) { ?>
-                                                <li>
-                                                    <label class="dropdown-item">
-                                                        <input type="checkbox" name="daysid[]" value="<?= $row['id']; ?>"> <?= htmlspecialchars($row['name']); ?>
-                                                    </label>
-                                                </li>
-                                            <?php } ?>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div> -->
-
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select days</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                            Select days
+                                    <label>Opening Days &amp; Hours</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Opening Days">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                            Select Opening Days
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 300px; overflow-y: auto; width: 100%;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 320px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
                                             foreach ($days as $day): ?>
-                                                <li>
-                                                    <label class="dropdown-item d-flex flex-column align-items-start">
-                                                        <div>
-                                                            <input type="checkbox" onchange="toggleTimeInputs(this, '<?= $day ?>')" name="days[<?= $day ?>][open]">
-                                                            <?= $day ?>
-                                                        </div>
-                                                        <div id="inputs-<?= $day ?>" style="display:none; margin-top: 5px;">
-                                                            <div class="mb-2">
-                                                                <label class="form-label">Opening Time</label>
-                                                                <input type="time" name="days[<?= $day ?>][start]" class="form-control" value="00:00">
+                                                <li class="mb-2 pb-2 border-bottom">
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <input type="checkbox" id="chk-add-<?= $day ?>" onchange="toggleTimeInputs(this, '<?= $day ?>')" name="days[<?= $day ?>][open]">
+                                                        <label for="chk-add-<?= $day ?>" class="mb-0 fw-semibold" style="cursor:pointer;"><?= $day ?></label>
+                                                    </div>
+                                                    <div id="inputs-<?= $day ?>" style="display:none; margin-top: 6px;">
+                                                        <div class="row g-2">
+                                                            <div class="col-6">
+                                                                <label class="form-label mb-1" style="font-size:11px;">Open</label>
+                                                                <input type="time" name="days[<?= $day ?>][start]" class="form-control form-control-sm" value="20:00">
                                                             </div>
-                                                            <div>
-                                                                <label class="form-label">Closing Time</label>
-                                                                <input type="time" name="days[<?= $day ?>][end]" class="form-control" value="12:00">
+                                                            <div class="col-6">
+                                                                <label class="form-label mb-1" style="font-size:11px;">Close</label>
+                                                                <input type="time" name="days[<?= $day ?>][end]" class="form-control form-control-sm" value="04:00">
                                                             </div>
                                                         </div>
-                                                    </label>
+                                                    </div>
                                                 </li>
                                             <?php endforeach; ?>
                                         </ul>
@@ -773,16 +750,14 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                                 </div>
                             </div>
 
-
-
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Select Similar Venue</label>
-                                    <div class="dropdown">
-                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown">
-                                            Select Similar Venue
+                                    <label>Similar Venues</label>
+                                    <div class="dropdown cg-ven-multi-dd" data-bs-auto-close="outside" data-placeholder="Select Similar Venues">
+                                        <button class="btn btn-outline-primary dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                                            Select Similar Venues
                                         </button>
-                                        <ul class="dropdown-menu p-3" style="max-height: 200px; overflow-y: auto;">
+                                        <ul class="dropdown-menu p-3" style="max-height: 220px; overflow-y: auto; width: 100%;">
                                             <?php
                                             $venues = $event->query("SELECT loc_id, loc_title FROM tbl_veneu ORDER BY loc_title ASC");
                                             while ($row = $venues->fetch_assoc()) { ?>
@@ -844,8 +819,8 @@ $menuCatPresets = cg_get_menu_category_presets($event);
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Featured Order</label>
-                                    <input type="number" class="form-control" name="featuredorder" placeholder="Enter value" required>
+                                    <label>Featured Order <small class="text-muted">(optional)</small></label>
+                                    <input type="number" class="form-control" name="featuredorder" value="0" placeholder="0">
                                 </div>
                             </div>
                         </div>
@@ -1044,15 +1019,29 @@ $menuCatPresets = cg_get_menu_category_presets($event);
 }
 </style>
 
-</body>
-
 <script>
     function toggleTimeInputs(checkbox, day) {
         const el = document.getElementById('inputs-' + day);
-        el.style.display = checkbox.checked ? 'block' : 'none';
+        if (el) el.style.display = checkbox.checked ? 'block' : 'none';
     }
 
     (function () {
+        function syncVenueMultiDdLabels() {
+            document.querySelectorAll('.cg-ven-multi-dd').forEach(function (dd) {
+                var btn = dd.querySelector('button.dropdown-toggle');
+                if (!btn) return;
+                var placeholder = dd.getAttribute('data-placeholder') || 'Select';
+                var checked = dd.querySelectorAll('input[type="checkbox"]:checked').length;
+                btn.textContent = checked > 0 ? (checked + ' Selected') : placeholder;
+            });
+        }
+        document.addEventListener('DOMContentLoaded', syncVenueMultiDdLabels);
+        document.addEventListener('change', function (e) {
+            if (e.target && e.target.closest && e.target.closest('.cg-ven-multi-dd')) {
+                syncVenueMultiDdLabels();
+            }
+        });
+
         function escHtml(str) {
             return String(str || '').replace(/[&<>"']/g, function (m) {
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
@@ -1596,5 +1585,5 @@ $menuCatPresets = cg_get_menu_category_presets($event);
         });
     })();
 </script>
-
+</body>
 </html>

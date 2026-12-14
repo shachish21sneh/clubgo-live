@@ -49,12 +49,34 @@ $knRes = $event->query("SELECT id, name FROM tbl_known_for");
 if ($knRes) while ($r = $knRes->fetch_assoc()) $knownForMap[(int)$r['id']] = $r['name'];
 
 $packagesMap = [];
-$pkRes = $event->query("SELECT id, name FROM tbl_package_items");
-if ($pkRes) while ($r = $pkRes->fetch_assoc()) $packagesMap[(int)$r['id']] = $r['name'];
+$pkRes = $event->query("SELECT pi.id, pi.name, p.title AS pkg_title, p.price AS pkg_price FROM tbl_package_items pi LEFT JOIN tbl_package p ON pi.package_id = p.id");
+if ($pkRes) {
+    while ($r = $pkRes->fetch_assoc()) {
+        $packagesMap[(int)$r['id']] = [
+            'name' => $r['name'],
+            'pkg_title' => (string)($r['pkg_title'] ?? ''),
+            'pkg_price' => (string)($r['pkg_price'] ?? ''),
+        ];
+    }
+}
+
+$venueCatMap = [];
+$vcRes = $event->query("SELECT id, name FROM tbl_venue_category WHERE status = 'A'");
+if ($vcRes) while ($r = $vcRes->fetch_assoc()) $venueCatMap[(int)$r['id']] = $r['name'];
 
 $catMap = [];
 $catRes = $event->query("SELECT id, title FROM tbl_cat");
 if ($catRes) while ($r = $catRes->fetch_assoc()) $catMap[(int)$r['id']] = $r['title'];
+
+// Venue categories
+$vcList = [];
+if (!empty($row['loc_category_id'])) {
+    foreach (explode(',', $row['loc_category_id']) as $vcId) {
+        $vcId = (int)trim($vcId);
+        if (isset($venueCatMap[$vcId])) $vcList[] = ["id" => $vcId, "name" => $venueCatMap[$vcId]];
+    }
+}
+$row['venue_categories'] = $vcList;
 
 // Map taxonomy
 $cList = [];
@@ -88,7 +110,14 @@ $pList = [];
 if (!empty($row['loc_package_id'])) {
     foreach (explode(',', $row['loc_package_id']) as $pId) {
         $pId = (int)trim($pId);
-        if (isset($packagesMap[$pId])) $pList[] = ["id" => $pId, "name" => $packagesMap[$pId]];
+        if (isset($packagesMap[$pId])) {
+            $pList[] = [
+                "id" => $pId,
+                "name" => $packagesMap[$pId]['name'],
+                "pkg_title" => $packagesMap[$pId]['pkg_title'],
+                "pkg_price" => $packagesMap[$pId]['pkg_price'],
+            ];
+        }
     }
 }
 $row['pakages'] = $pList;
@@ -99,12 +128,18 @@ $dateend = date_create($row['loc_to_date']);
 $row['loc_days_to'] = ($date && $dateend) ? (date_format($date, "l") . ' TO ' . date_format($dateend, "l")) : '';
 $row['loc_time_day'] = ($date && $dateend) ? (date_format($date, "l") . ',' . date("g:i A", strtotime($row['loc_start_time'])) . ' TO ' . date_format($dateend, "l") . ',' . date("g:i A", strtotime($row['loc_end_time']))) : '';
 
-// 3. Similar Venues
+$today = date("Y-m-d");
+
+// 3. Similar Venues (batched real eventcount)
 $similarVenues = [];
 if (!empty($row['loc_similer_venue'])) {
     $sIds = array_map('intval', explode(',', $row['loc_similer_venue']));
     $sIdString = implode(',', array_filter($sIds));
     if (!empty($sIdString)) {
+        $svCntMap = [];
+        $svCntRes = $event->query("SELECT loc_id, COUNT(id) AS c FROM tbl_event WHERE loc_id IN ($sIdString) AND status = 1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) GROUP BY loc_id");
+        if ($svCntRes) while ($scr = $svCntRes->fetch_assoc()) $svCntMap[(int)$scr['loc_id']] = (int)$scr['c'];
+
         $svRes = $event->query("SELECT v.loc_id, v.priority, v.loc_title, v.loc_image, c.name AS city 
                                 FROM tbl_veneu v 
                                 LEFT JOIN tbl_city c ON v.loc_city_id = c.id 
@@ -112,12 +147,13 @@ if (!empty($row['loc_similer_venue'])) {
                                 ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC");
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
+                $svIdInt = (int)$sv['loc_id'];
                 $similarVenues[] = [
-                    "id"         => (int)$sv['loc_id'],
+                    "id"         => $svIdInt,
                     "priority"   => (int)($sv['priority'] ?? 0),
                     "name"       => $sv['loc_title'],
                     "loc_image"  => $sv['loc_image'],
-                    "eventcount" => 0,
+                    "eventcount" => (int)($svCntMap[$svIdInt] ?? 0),
                     "city"       => $sv['city'] ?? '',
                     "rating"     => 5.0
                 ];
@@ -127,19 +163,48 @@ if (!empty($row['loc_similer_venue'])) {
 }
 $row['similarvenue'] = $similarVenues;
 
-// 4. Hosted Events Assigned to Venue (Current & Upcoming only)
+// 4. Hosted Events Assigned to Venue (Current & Upcoming, chronological, batched pricing/avatars — zero N+1)
 $se = [];
-$today = date("Y-m-d");
-$evResult = $event->query("SELECT id, loc_id, priority, title, img, sdate, edate, stime, place_name, address, payment_type, non_booking, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12");
+$evResult = $event->query("SELECT id, loc_id, priority, title, img, sdate, edate, stime, place_name, address, payment_type, non_booking, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY sdate ASC, stime ASC, CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC LIMIT 12");
+$hostedRows = [];
+$hostedIds = [];
 if ($evResult && $evResult->num_rows > 0) {
-    // User bookmarks
+    while ($rn = $evResult->fetch_assoc()) {
+        $hostedRows[] = $rn;
+        $hostedIds[] = (int)$rn['id'];
+    }
+}
+if (!empty($hostedIds)) {
+    $hIdStr = implode(',', $hostedIds);
     $userBookmarks = [];
     if ($uid > 0) {
-        $favRes = $event->query("SELECT eid FROM tbl_fav WHERE uid=$uid");
+        $favRes = $event->query("SELECT eid FROM tbl_fav WHERE uid=$uid AND eid IN ($hIdStr)");
         if ($favRes) while ($fr = $favRes->fetch_assoc()) $userBookmarks[(int)$fr['eid']] = 1;
     }
 
-    while ($rownew = $evResult->fetch_assoc()) {
+    $hMembersMap = [];
+    $mRes = $event->query("SELECT DISTINCT t.eid, u.pro_pic FROM tbl_ticket t JOIN tbl_user u ON t.uid=u.id WHERE t.eid IN ($hIdStr) AND u.pro_pic IS NOT NULL AND u.pro_pic != ''");
+    if ($mRes) {
+        while ($mr = $mRes->fetch_assoc()) {
+            $k = (int)$mr['eid'];
+            if (!isset($hMembersMap[$k])) $hMembersMap[$k] = [];
+            if (count($hMembersMap[$k]) < 3) $hMembersMap[$k][] = $mr['pro_pic'];
+        }
+    }
+
+    $hBooksMap = [];
+    $hPriceBuckets = [];
+    $tAllRes = $event->query("SELECT eid, ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid IN ($hIdStr)");
+    if ($tAllRes) {
+        while ($tr = $tAllRes->fetch_assoc()) {
+            $k = (int)$tr['eid'];
+            $hBooksMap[$k] = (int)($hBooksMap[$k] ?? 0) + (int)($tr['ticket_book'] ?? 0);
+            if ((int)($tr['status'] ?? 1) === 1) $hPriceBuckets[$k]['active'][] = $tr;
+            $hPriceBuckets[$k]['all'][] = $tr;
+        }
+    }
+
+    foreach ($hostedRows as $rownew) {
         $eid = (int)$rownew['id'];
         $cTitles = [];
         if (!empty($rownew['cid'])) {
@@ -148,25 +213,8 @@ if ($evResult && $evResult->num_rows > 0) {
                 if (isset($catMap[$catId])) $cTitles[] = $catMap[$catId];
             }
         }
-
-        // Tickets & Avatars
-        $mRes = $event->query("SELECT u.pro_pic FROM tbl_ticket t JOIN tbl_user u ON t.uid=u.id WHERE t.eid=$eid AND u.pro_pic IS NOT NULL AND u.pro_pic != '' GROUP BY t.uid LIMIT 3");
-        $members = [];
-        if ($mRes) while ($mr = $mRes->fetch_assoc()) $members[] = $mr['pro_pic'];
-
-        $ticketRows = [];
-        $ticketBooks = 0;
-        $tAllRes = $event->query("SELECT ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid = $eid");
-        $activeTicketRows = [];
-        if ($tAllRes) {
-            while ($tr = $tAllRes->fetch_assoc()) {
-                $ticketBooks += (int)($tr['ticket_book'] ?? 0);
-                if ((int)($tr['status'] ?? 1) === 1) $activeTicketRows[] = $tr;
-                $ticketRows[] = $tr;
-            }
-        }
-        $minP = cg_event_min_display_price(!empty($activeTicketRows) ? $activeTicketRows : $ticketRows);
-
+        $tRowsUse = !empty($hPriceBuckets[$eid]['active']) ? $hPriceBuckets[$eid]['active'] : ($hPriceBuckets[$eid]['all'] ?? []);
+        $minP = cg_event_min_display_price($tRowsUse);
         $seLoc = cg_resolve_event_location($event, $rownew, $row);
         $se[] = [
             'event_id'              => (string)$eid,
@@ -187,12 +235,13 @@ if ($evResult && $evResult->num_rows > 0) {
             'ticket_free_detail'    => $minP ? (string)($minP['free_detail'] ?? '') : '',
             'category'              => $cTitles,
             'IS_BOOKMARK'           => isset($userBookmarks[$eid]) ? 1 : 0,
-            'member_list'           => $members,
-            'total_member_list'     => $ticketBooks
+            'member_list'           => $hMembersMap[$eid] ?? [],
+            'total_member_list'     => (int)($hBooksMap[$eid] ?? 0)
         ];
     }
 }
 $row['similar_events'] = $se;
+$row['eventcount'] = count($se);
 
 // 5. Venue Images & Gallery (Main image + banner + all tbl_venue_gallery images, deduplicated)
 $g = [];

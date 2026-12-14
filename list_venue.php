@@ -218,18 +218,37 @@ $cityTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=
                                 <tbody>
                                     <?php 
                                     // Lean column selection sorted by Priority ASC (1 at top, 2 second...)
-                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.priority, tbl_veneu.loc_title, tbl_veneu.menu_file, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
+                                    $main_query = "SELECT tbl_veneu.loc_id, tbl_veneu.priority, tbl_veneu.loc_title, tbl_veneu.loc_image, LEFT(tbl_veneu.loc_description, 300) AS loc_description, tbl_veneu.loc_created_on, tbl_veneu.loc_status, tbl_city.name as cityname FROM `tbl_veneu` 
                                                   LEFT JOIN tbl_city ON tbl_veneu.loc_city_id=tbl_city.id 
                                                   $search_condition 
                                                   ORDER BY CASE WHEN tbl_veneu.priority > 0 THEN 0 ELSE 1 END ASC, tbl_veneu.priority ASC, tbl_veneu.loc_updated_on DESC, tbl_veneu.loc_id DESC 
                                                   LIMIT $records_per_page OFFSET $offset";
                                     $venue = $event->query($main_query);
+                                    $venRows = [];
+                                    $venIds = [];
+                                    if ($venue && $venue->num_rows > 0) {
+                                        while ($vr = $venue->fetch_assoc()) {
+                                            $venRows[] = $vr;
+                                            $venIds[] = (int)$vr['loc_id'];
+                                        }
+                                    }
+                                    $venMenuCounts = [];
+                                    if (!empty($venIds)) {
+                                        $vIdList = implode(',', $venIds);
+                                        $vmRes = $event->query("SELECT vid, COUNT(id) AS cnt FROM tbl_venue_menu WHERE vid IN ($vIdList) AND status = 1 GROUP BY vid");
+                                        if ($vmRes) {
+                                            while ($vmr = $vmRes->fetch_assoc()) {
+                                                $venMenuCounts[(int)$vmr['vid']] = (int)$vmr['cnt'];
+                                            }
+                                        }
+                                    }
                                     $i = $offset;
                                     
-                                    if ($venue && $venue->num_rows > 0) {
-                                        while($row = $venue->fetch_assoc()) {
+                                    if (!empty($venRows)) {
+                                        foreach($venRows as $row) {
                                             $i = $i + 1;
                                             $cleanDesc = trim(strip_tags((string)($row['loc_description'] ?? '')));
+                                            $menuCnt = (int)($venMenuCounts[(int)$row['loc_id']] ?? 0);
                                     ?>
                                     <tr>
                                         <td class="adm-col-tight"><?php echo $i; ?></td>
@@ -240,15 +259,19 @@ $cityTabBase = '?page=1&size=' . $records_per_page . ($search !== '' ? '&search=
                                             </div>
                                         </td>
                                         <td class="adm-col-title">
-                                            <div class="adm-clamp-2" title="<?php echo htmlspecialchars($row['loc_title']); ?>"><?php echo htmlspecialchars($row['loc_title']); ?></div>
-                                            <?php
-                                            $vMenu = cg_venue_menu_info($row['menu_file'] ?? '');
-                                            if ($vMenu['exists']):
-                                            ?>
-                                            <a href="<?php echo htmlspecialchars($vMenu['url']); ?>" target="_blank" rel="noopener noreferrer" class="badge <?php echo $vMenu['is_pdf'] ? 'bg-danger' : 'bg-info'; ?> mt-1" style="font-size:10px; text-decoration:none;" title="View uploaded menu">
-                                                <i class="fa <?php echo $vMenu['is_pdf'] ? 'fa-file-pdf-o' : 'fa-file-image-o'; ?> me-1"></i><?php echo $vMenu['is_pdf'] ? 'PDF Menu' : 'Menu'; ?>
-                                            </a>
-                                            <?php endif; ?>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <?php if (!empty($row['loc_image'])): ?>
+                                                <img src="<?php echo htmlspecialchars($row['loc_image']); ?>" alt="" class="cg-list-thumb" loading="lazy">
+                                                <?php endif; ?>
+                                                <div style="min-width:0;">
+                                                    <div class="adm-clamp-2 fw-semibold" title="<?php echo htmlspecialchars($row['loc_title']); ?>"><?php echo htmlspecialchars($row['loc_title']); ?></div>
+                                                    <?php if ($menuCnt > 0): ?>
+                                                    <span class="badge bg-info-subtle text-info border border-info-subtle mt-1" style="font-size:10px;">
+                                                        <i class="fas fa-utensils me-1"></i><?php echo $menuCnt; ?> Menu <?php echo $menuCnt === 1 ? 'Photo' : 'Photos'; ?>
+                                                    </span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td style="max-width: 240px;">
                                             <div class="adm-clamp-2" title="<?php echo htmlspecialchars($cleanDesc); ?>">

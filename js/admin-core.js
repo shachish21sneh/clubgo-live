@@ -140,11 +140,24 @@
         return false;
     });
 
-    // 4. Delete Handler (.del) - Async, Fast Redirect
+    // 4. Delete Handler (.del) - Confirm First, Async, Fast Redirect
     $(document).on('click', '.del', function (e) {
         e.preventDefault();
         var $btn = $(this);
         if ($btn.data('busy')) return false;
+        var customMsg = $btn.attr('data-confirm');
+        var rowTitle = '';
+        var $tr = $btn.closest('tr');
+        if ($tr.length) {
+            var $strong = $tr.find('strong, .fw-semibold, td:nth-child(2)').first();
+            if ($strong.length) {
+                rowTitle = ($strong.text() || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+            }
+        }
+        var confirmText = customMsg || (rowTitle
+            ? ('Are you sure you want to permanently delete "' + rowTitle + '"?')
+            : 'Are you sure you want to permanently delete this item?');
+        if (!window.confirm(confirmText)) return false;
         $btn.data('busy', true);
 
         $.ajax({

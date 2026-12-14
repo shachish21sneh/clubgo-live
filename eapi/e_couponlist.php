@@ -25,6 +25,7 @@ while($row = $sel->fetch_assoc())
 		$pol['c_value'] = $row['c_value'];
 		$pol['coupon_code'] = $row['c_title'];
 		$pol['coupon_title'] = $row['ctitle'];
+		$pol['subtitle'] = $row['subtitle'] ?? '';
 		$pol['min_amt'] = $row['min_amt'];
 		$c[] = $pol;
 	}	

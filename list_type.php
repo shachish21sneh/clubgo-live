@@ -8,20 +8,28 @@ $records_per_page = isset($_GET['size']) ? (int)$_GET['size'] : 10;
 $records_per_page = in_array($records_per_page, [10, 25, 50, 100]) ? $records_per_page : 10;
 
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
-$search_condition = '';
-$search_params = '';
+$filter_eid = isset($_GET['eid']) ? (int)$_GET['eid'] : 0;
+$whereParts = [];
+$paramParts = [];
 
+if ($filter_eid > 0) {
+    $whereParts[] = "tp.eid = $filter_eid";
+    $paramParts[] = 'eid=' . $filter_eid;
+}
 if ($search !== '') {
     $esc = $event->real_escape_string($search);
-    $search_condition = "WHERE (tp.name LIKE '%$esc%' OR e.title LIKE '%$esc%' OR tp.id = '" . (int)$search . "')";
-    $search_params = '&search=' . urlencode($search);
+    $whereParts[] = "(tp.name LIKE '%$esc%' OR e.title LIKE '%$esc%' OR tp.id = '" . (int)$search . "')";
+    $paramParts[] = 'search=' . urlencode($search);
 }
+
+$search_condition = !empty($whereParts) ? ('WHERE ' . implode(' AND ', $whereParts)) : '';
+$search_params = !empty($paramParts) ? ('&' . implode('&', $paramParts)) : '';
 
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $records_per_page;
 
-if ($search === '') {
+if ($search === '' && $filter_eid <= 0) {
     $total_records = (int)$event->query("SELECT COUNT(id) FROM tbl_type_price")->fetch_row()[0];
 } else {
     $total_records = (int)$event->query("SELECT COUNT(tp.id) FROM tbl_type_price tp LEFT JOIN tbl_event e ON tp.eid = e.id $search_condition")->fetch_row()[0];
@@ -38,10 +46,13 @@ $city = $event->query($main_query);
 ?>
         <div class="content-body">
 			<div class="container-fluid">
-				<div class="form-head mb-4 d-flex flex-wrap align-items-center">
+				<div class="form-head mb-3 d-flex flex-wrap align-items-center gap-2">
 					<div class="me-auto">
 						<h2 class="font-w600 mb-0">Type &amp; Price Management</h2>
 					</div>
+					<a href="add_type.php<?php echo $filter_eid > 0 ? ('?eid=' . $filter_eid) : ''; ?>" class="btn btn-primary btn-sm adm-add-btn">
+						<i class="fa fa-plus me-1"></i> Add Ticket Tier
+					</a>
 				</div>
 				<div class="row">
 					<div class="col-xl-12 col-lg-12">
@@ -57,7 +68,7 @@ $city = $event->query($main_query);
                                     <a href="javascript:void(0);" class="btn btn-primary btn-sm" onclick="doSearch()">
                                         <i class="fa fa-search"></i> Search
                                     </a>
-                                    <?php if ($search !== '') { ?>
+                                    <?php if ($search !== '' || $filter_eid > 0) { ?>
                                         <a href="?size=<?php echo $records_per_page; ?>" class="btn btn-secondary btn-sm ms-2">
                                             <i class="fa fa-times"></i> Clear
                                         </a>
@@ -164,9 +175,9 @@ $city = $event->query($main_query);
 												<td class="adm-nowrap"><?php echo (int)$row['tlimit']; ?></td>
 												<td class="adm-col-tight">
 												<?php if ($row['status'] == 1) { ?>
-                                                <span class="adm-icon-badge adm-badge-pub" title="Published" data-tip="Published"><i class="fa fa-check"></i></span>
+                                                <a href="javascript:void(0)" class="adm-icon-badge adm-badge-pub drop" data-id="<?php echo (int)$row['id']; ?>" data-status="0" data-type="update_status" coll-type="type" title="Published — Click to Unpublish" data-tip="Published (Click to Unpublish)"><i class="fa fa-check"></i></a>
 												<?php } else { ?>
-												<span class="adm-icon-badge adm-badge-unpub" title="Unpublished" data-tip="Unpublished"><i class="fa fa-eye-slash"></i></span>
+												<a href="javascript:void(0)" class="adm-icon-badge adm-badge-unpub drop" data-id="<?php echo (int)$row['id']; ?>" data-status="1" data-type="update_status" coll-type="type" title="Unpublished — Click to Publish" data-tip="Unpublished (Click to Publish)"><i class="fa fa-eye-slash"></i></a>
 												<?php } ?>
 												</td>
                                                 <td class="adm-col-tight">

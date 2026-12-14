@@ -11,25 +11,28 @@ else
     $uid = strip_tags(mysqli_real_escape_string($event,$data['uid']));
     
     
-$check = $event->query("select * from faq_cat where status=1");
-$op = array();
-$arr = array();
-while($row = $check->fetch_assoc())
-{
-		$op['cat_id'] = $row['id'];
-		$op['cat_name'] = $row['title'];
-		$f= array();
-		$p = array();
-		$faq = $event->query("select * from tbl_faq where status=1 and fid=".$row['id']."");
-		while($rowp = $faq->fetch_assoc())
-{
-	$p['faq_id'] = $rowp['id'];
-	$p['faq_que'] = $rowp['question'];
-	$p['faq_ans'] = $rowp['answer'];
-	$f[] = $p;
+// Batched FAQ load (zero N+1 queries)
+$faqsByCat = [];
+$faqAll = $event->query("SELECT id, fid, question, answer FROM tbl_faq WHERE status = 1 ORDER BY fid ASC, id ASC");
+if ($faqAll) {
+    while ($rowp = $faqAll->fetch_assoc()) {
+        $faqsByCat[(int)$rowp['fid']][] = [
+            'faq_id'  => $rowp['id'],
+            'faq_que' => $rowp['question'],
+            'faq_ans' => $rowp['answer'],
+        ];
+    }
 }
-$op['faq_list'] = $f;
-$arr[] = $op;
+$check = $event->query("SELECT id, title FROM faq_cat WHERE status = 1 ORDER BY id ASC");
+$arr = [];
+if ($check) {
+    while ($row = $check->fetch_assoc()) {
+        $arr[] = [
+            'cat_id'   => $row['id'],
+            'cat_name' => $row['title'],
+            'faq_list' => $faqsByCat[(int)$row['id']] ?? [],
+        ];
+    }
 }
 $returnArr = array("FaqData"=>$arr,"ResponseCode"=>"200","Result"=>"true","ResponseMsg"=>"Faq List Get Successfully!!");
 }

@@ -102,6 +102,16 @@ if ($currentUid > 0) {
     $isVenueBookmarked = ($fvCheck && $fvCheck->num_rows > 0);
 }
 
+// Fetch Venue Categories (from Admin loc_category_id -> tbl_venue_category)
+$venueCatsList = [];
+if (!empty($venue['loc_category_id'])) {
+    $vcIds = array_filter(array_map('intval', explode(',', $venue['loc_category_id'])));
+    if (!empty($vcIds)) {
+        $vcRes = $event->query("SELECT name FROM tbl_venue_category WHERE id IN (" . implode(',', $vcIds) . ") AND status='A'");
+        if ($vcRes) while ($vc = $vcRes->fetch_assoc()) $venueCatsList[] = $vc['name'];
+    }
+}
+
 // Fetch Cuisines
 $cuisinesList = [];
 if (!empty($venue['loc_cuisines_id'])) {
@@ -179,8 +189,15 @@ if (!empty($venue['loc_days_json'])) {
     if (is_array($decodedSched)) $scheduleMap = $decodedSched;
 }
 $allDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+$hasAnyOpenDay = false;
+foreach ($allDays as $_dCheck) {
+    if (!empty($scheduleMap[$_dCheck]['start']) && !empty($scheduleMap[$_dCheck]['end'])) {
+        $hasAnyOpenDay = true;
+        break;
+    }
+}
 $todayName = date('l');
-$todayTiming = 'Closed';
+$todayTiming = $hasAnyOpenDay ? 'Closed' : 'Check with venue';
 if (!empty($scheduleMap[$todayName]['start']) && !empty($scheduleMap[$todayName]['end'])) {
     $todayTiming = date('g:i A', strtotime($scheduleMap[$todayName]['start'])) . ' - ' . date('g:i A', strtotime($scheduleMap[$todayName]['end']));
 }
@@ -190,10 +207,10 @@ $catMap = [];
 $catResAll = $event->query("SELECT id, title FROM tbl_cat");
 if ($catResAll) while ($cr = $catResAll->fetch_assoc()) $catMap[(int)$cr['id']] = $cr['title'];
 
-// Fetch Events Assigned to this Venue at Event Creation/Update (Current & Upcoming only, mirrors e_venue_data.php)
+// Fetch Events Assigned to this Venue at Event Creation/Update (Current & Upcoming, chronological order)
 $venueEvents = [];
 $today = date('Y-m-d');
-$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND loc_id=$vid AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12");
+$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND loc_id=$vid AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY sdate ASC, stime ASC, CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC LIMIT 12");
 $userEventBookmarks = [];
 if ($currentUid > 0) {
     $efRes = $event->query("SELECT eid FROM tbl_fav WHERE uid=$currentUid");
@@ -214,18 +231,23 @@ if ($evRes) {
     }
 }
 
-// Fetch Similar Venues (mirrors VenueDetail.dart similarvenue)
+// Fetch Similar Venues (batched event counts — eliminates N+1 queries)
 $similarVenues = [];
 if (!empty($venue['loc_similer_venue'])) {
     $svIds = array_filter(array_map('intval', explode(',', $venue['loc_similer_venue'])));
     if (!empty($svIds)) {
         $svStr = implode(',', $svIds);
         $svRes = $event->query("SELECT v.loc_id, v.priority, v.loc_title, v.slug, v.loc_image, c.name AS city FROM tbl_veneu v LEFT JOIN tbl_city c ON v.loc_city_id = c.id WHERE v.loc_id IN ($svStr) AND v.loc_status = 'A' ORDER BY CASE WHEN v.priority > 0 THEN 0 ELSE 1 END ASC, v.priority ASC, v.loc_updated_on DESC, v.loc_id DESC LIMIT 6");
+        $svCountMap = [];
+        $svCntRes = $event->query("SELECT loc_id, COUNT(id) AS c FROM tbl_event WHERE loc_id IN ($svStr) AND status=1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) GROUP BY loc_id");
+        if ($svCntRes) {
+            while ($scr = $svCntRes->fetch_assoc()) {
+                $svCountMap[(int)$scr['loc_id']] = (int)$scr['c'];
+            }
+        }
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
-                $svId = (int)$sv['loc_id'];
-                $cntRow = $event->query("SELECT COUNT(*) AS c FROM tbl_event WHERE loc_id=$svId AND status=1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today'))")->fetch_assoc();
-                $sv['eventcount'] = (int)($cntRow['c'] ?? 0);
+                $sv['eventcount'] = (int)($svCountMap[(int)$sv['loc_id']] ?? 0);
                 $similarVenues[] = $sv;
             }
         }
@@ -233,7 +255,7 @@ if (!empty($venue['loc_similer_venue'])) {
 }
 ?>
 
-<main style="padding: 24px 0 60px;">
+<main style="padding: 24px 0 36px;">
     <div class="container">
         
         <div style="margin-bottom: 20px;">
@@ -270,7 +292,12 @@ if (!empty($venue['loc_similer_venue'])) {
                 <div class="detail-info-card">
                     <div class="cg-detail-title-row">
                         <div style="min-width:0; flex:1;">
-                            <span class="badge badge-primary" style="margin-bottom:8px;"><?php echo htmlspecialchars($venue['city_name'] ?? 'Nightlife'); ?></span>
+                            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                                <span class="badge badge-primary"><?php echo htmlspecialchars($venue['city_name'] ?? 'Nightlife'); ?></span>
+                                <?php foreach ($venueCatsList as $vcName): ?>
+                                    <span class="badge" style="background:var(--bg-alt); color:var(--text-secondary); border:1px solid var(--border);"><?php echo htmlspecialchars($vcName); ?></span>
+                                <?php endforeach; ?>
+                            </div>
                             <h1 class="cg-detail-h1"><?php echo htmlspecialchars($venue['loc_title']); ?></h1>
                             <?php if (!empty($venue['loc_customer_headlines'])): ?>
                             <p style="color:var(--text-muted); font-size:14px; margin-top:6px;"><?php echo htmlspecialchars($venue['loc_customer_headlines']); ?></p>
@@ -437,7 +464,8 @@ if (!empty($venue['loc_similer_venue'])) {
                 <!-- Opening Hours, Cuisines, Facilities, Known For, Packages (exact mirror of VenueDetail.dart) -->
                 <div class="detail-info-card">
                     <div style="display:flex; flex-direction:column; gap:24px;">
-                        <!-- Opening Hours (7-day table from loc_days_json) -->
+                        <!-- Opening Hours (7-day table shown only when schedule is configured) -->
+                        <?php if ($hasAnyOpenDay): ?>
                         <div>
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Opening Hours</h3>
                             <div class="cg-hours-list">
@@ -456,6 +484,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                 <?php endforeach; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
 
                         <!-- Cuisines -->
                         <?php if (!empty($cuisinesList)): ?>
@@ -504,10 +533,20 @@ if (!empty($venue['loc_similer_venue'])) {
                         <div style="padding-top:18px; border-top:1px solid var(--border-light);">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Packages</h3>
                             <div class="cg-auto-feature-grid">
-                                <?php foreach ($packagesList as $pk): ?>
-                                    <div style="padding:10px 14px; background:var(--bg-alt); border-radius:var(--radius-sm); display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--text-secondary); min-width:0;">
-                                        <span style="width:6px; height:6px; border-radius:50%; background:var(--accent); flex-shrink:0;"></span>
-                                        <span><?php echo htmlspecialchars($pk['name']); ?></span>
+                                <?php foreach ($packagesList as $pk):
+                                    $pkTitle = trim((string)($pk['pkg_title'] ?? ''));
+                                    $pkPrice = trim((string)($pk['pkg_price'] ?? ''));
+                                ?>
+                                    <div style="padding:10px 14px; background:var(--bg-alt); border-radius:var(--radius-sm); display:flex; align-items:flex-start; gap:8px; font-size:13px; color:var(--text-secondary); min-width:0;">
+                                        <span style="width:6px; height:6px; border-radius:50%; background:var(--accent); flex-shrink:0; margin-top:6px;"></span>
+                                        <div style="min-width:0;">
+                                            <div style="font-weight:700; color:var(--text-main);"><?php echo htmlspecialchars($pk['name']); ?></div>
+                                            <?php if ($pkTitle !== '' || $pkPrice !== ''): ?>
+                                            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                                                <?php echo htmlspecialchars($pkTitle); ?><?php echo ($pkTitle !== '' && $pkPrice !== '') ? ' • ' : ''; ?><?php echo $pkPrice !== '' ? htmlspecialchars(($set['currency'] ?? '₹') . $pkPrice) : ''; ?>
+                                            </div>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 <?php endforeach; ?>
                             </div>
@@ -550,7 +589,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                     </span>
                                 </div>
                                 <h4 class="event-card-title">
-                                    <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>"><?php echo htmlspecialchars($vev['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($vev)); ?>"><?php echo htmlspecialchars(cg_strip_phone_numbers($vev['title'] ?? '')); ?></a>
                                 </h4>
                                 <?php if (!empty($vev['cat_titles'])): ?>
                                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
@@ -610,11 +649,11 @@ if (!empty($venue['loc_similer_venue'])) {
                 <?php endif; ?>
             </div>
 
-            <!-- Right Sticky Booking Sidebar (Direct Booking for Venue Events, matching Mobile App) -->
-            <div>
+            <!-- Right Sticky Booking Sidebar (Hidden on <=991px when Venue Events already shown above to prevent mobile duplication) -->
+            <div class="<?php echo !empty($venueEvents) ? 'cg-venue-desktop-sidebar' : ''; ?>">
                 <div class="booking-sidebar">
                     <div>
-                        <span class="price-label">Venue Events & Booking</span>
+                        <span class="price-label"><?php echo !empty($venueEvents) ? 'Venue Events &amp; Booking' : 'Venue Snapshot'; ?></span>
                         <h3 style="font-size:19px; font-weight:800; margin-top:2px;"><?php echo htmlspecialchars($venue['loc_title']); ?></h3>
                     </div>
 
@@ -636,7 +675,7 @@ if (!empty($venue['loc_similer_venue'])) {
                                     <?php echo $sDt ? date_format($sDt, 'D, d M') : ''; ?> • <?php echo date('g:i A', strtotime($se['stime'])); ?>
                                 </div>
                                 <div style="font-weight:700; font-size:14px; margin-bottom:8px; line-height:1.3;">
-                                    <a href="<?php echo htmlspecialchars(cg_event_url($se)); ?>"><?php echo htmlspecialchars($se['title']); ?></a>
+                                    <a href="<?php echo htmlspecialchars(cg_event_url($se)); ?>"><?php echo htmlspecialchars(cg_strip_phone_numbers($se['title'] ?? '')); ?></a>
                                 </div>
                                 <?php if ($isRsvpSe): ?>
                                     <button type="button" class="btn btn-primary btn-sm w-100"

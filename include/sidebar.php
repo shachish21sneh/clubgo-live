@@ -45,39 +45,6 @@ if (!isset($_SESSION['eventname'])) {
 
 			<li>
 				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
-					<i class="fas fa-images"></i>
-					<span class="nav-text">Cover Images</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_cover.php"><i class="fas fa-plus-circle"></i><span>Add Cover Image</span></a></li>
-					<li><a href="list_cover.php"><i class="fas fa-list-ul"></i><span>Cover Image List</span></a></li>
-				</ul>
-			</li>
-
-			<li>
-				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
-					<i class="fas fa-photo-video"></i>
-					<span class="nav-text">Event Gallery</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_gallery.php"><i class="fas fa-plus-circle"></i><span>Add Gallery</span></a></li>
-					<li><a href="list_gallery.php"><i class="fas fa-list-ul"></i><span>Gallery List</span></a></li>
-				</ul>
-			</li>
-
-			<li>
-				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
-					<i class="fas fa-utensils"></i>
-					<span class="nav-text">Event Menu</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_menu.php"><i class="fas fa-plus-circle"></i><span>Add Menu</span></a></li>
-					<li><a href="list_menu.php"><i class="fas fa-list-ul"></i><span>Menu List</span></a></li>
-				</ul>
-			</li>
-
-			<li>
-				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
 					<i class="fas fa-award"></i>
 					<span class="nav-text">Event Sponsors</span>
 				</a>
@@ -96,28 +63,6 @@ if (!isset($_SESSION['eventname'])) {
 				<ul aria-expanded="false">
 					<li><a href="add_venue.php"><i class="fas fa-plus-circle"></i><span>Add Venue</span></a></li>
 					<li><a href="list_venue.php"><i class="fas fa-list-ul"></i><span>Venue List</span></a></li>
-				</ul>
-			</li>
-
-			<li>
-				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
-					<i class="fas fa-images"></i>
-					<span class="nav-text">Venue Gallery</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_venue_gallery.php"><i class="fas fa-plus-circle"></i><span>Add Venue Gallery</span></a></li>
-					<li><a href="list_venue_gallery.php"><i class="fas fa-list-ul"></i><span>Venue Gallery List</span></a></li>
-				</ul>
-			</li>
-
-			<li>
-				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
-					<i class="fas fa-book-open"></i>
-					<span class="nav-text">Venue Menu</span>
-				</a>
-				<ul aria-expanded="false">
-					<li><a href="add_venue_menu.php"><i class="fas fa-plus-circle"></i><span>Add Venue Menu</span></a></li>
-					<li><a href="list_venue_menu.php"><i class="fas fa-list-ul"></i><span>Venue Menu List</span></a></li>
 				</ul>
 			</li>
 
@@ -233,6 +178,20 @@ if (!isset($_SESSION['eventname'])) {
 				</ul>
 			</li>
 
+			<li>
+				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
+					<i class="fas fa-photo-video"></i>
+					<span class="nav-text">Media Library</span>
+				</a>
+				<ul aria-expanded="false">
+					<li><a href="list_cover.php"><i class="fas fa-images"></i><span>Event Covers</span></a></li>
+					<li><a href="list_gallery.php"><i class="fas fa-camera"></i><span>Event Gallery</span></a></li>
+					<li><a href="list_menu.php"><i class="fas fa-utensils"></i><span>Event Menus</span></a></li>
+					<li><a href="list_venue_gallery.php"><i class="fas fa-images"></i><span>Venue Gallery</span></a></li>
+					<li><a href="list_venue_menu.php"><i class="fas fa-book-open"></i><span>Venue Menus</span></a></li>
+				</ul>
+			</li>
+
 			<li class="adm-nav-label">Operations &amp; System</li>
 			<li>
 				<a href="bookingList.php" class="ai-icon" aria-expanded="false">
@@ -258,11 +217,11 @@ if (!isset($_SESSION['eventname'])) {
 			<li>
 				<a class="has-arrow ai-icon" href="javascript:void(0)" aria-expanded="false">
 					<i class="fas fa-newspaper"></i>
-					<span class="nav-text">Blog</span>
+					<span class="nav-text">News / Blog</span>
 				</a>
 				<ul aria-expanded="false">
-					<li><a href="add_blog.php"><i class="fas fa-plus-circle"></i><span>Add Blog</span></a></li>
-					<li><a href="list_blog.php"><i class="fas fa-list-ul"></i><span>Blog List</span></a></li>
+					<li><a href="add_blog.php"><i class="fas fa-plus-circle"></i><span>Add News Article</span></a></li>
+					<li><a href="list_blog.php"><i class="fas fa-list-ul"></i><span>News / Blog List</span></a></li>
 				</ul>
 			</li>
 

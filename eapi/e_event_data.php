@@ -130,6 +130,7 @@ if ($mRes) {
 }
 
 $date = date_create($ev['sdate']);
+$endDateObj = !empty($ev['edate']) ? date_create($ev['edate']) : false;
 $evLoc = cg_resolve_event_location($event, $ev);
 $v = [[
     'event_id'            => (string)$ev['id'],
@@ -138,6 +139,7 @@ $v = [[
     'event_img'           => $ev['img'],
     'event_cover_img'     => $cover_img,
     'event_sdate'         => $date ? date_format($date, "d F, Y") : '',
+    'event_edate'         => $endDateObj ? date_format($endDateObj, "d F, Y") : '',
     'event_time_day'      => ($date ? date_format($date, "l") : '') . ', ' . date("g:i A", strtotime($ev['stime'])) . ' TO ' . date("g:i A", strtotime($ev['etime'])),
     'event_address_title' => $evLoc['place_name'],
     'event_address'       => $evLoc['address'],
@@ -228,32 +230,81 @@ $v[0]['venue_menu_file_url'] = $completeMedia['venue_menu_file']['absolute_url']
 $v[0]['venue_menu_file_type'] = $completeMedia['venue_menu_file']['file_type'] ?? '';
 $v[0]['menu_source'] = $completeMedia['menu_source'] ?? 'none';
 
-// 10. Similar Events (Current & Future only)
+// 10. Similar Events (Current & Future only, batched pricing + categories + bookmarks)
 $se = [];
 $today = date("Y-m-d");
 if (!empty($ev['similer_event'])) {
     $simIds = array_map('intval', explode(',', $ev['similer_event']));
     $simString = implode(',', array_filter($simIds));
     if (!empty($simString)) {
-        $simQuery = $event->query("SELECT id, loc_id, priority, title, img, sdate, stime, place_name, address, payment_type, cid FROM tbl_event WHERE status = 1 AND sdate >= '$today' AND id IN ($simString) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 6");
+        $simQuery = $event->query("SELECT id, loc_id, priority, title, img, sdate, stime, place_name, address, payment_type, non_booking, cid FROM tbl_event WHERE status = 1 AND sdate >= '$today' AND id IN ($simString) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 6");
+        $simRows = [];
+        $simFoundIds = [];
         if ($simQuery) {
             while ($sim = $simQuery->fetch_assoc()) {
+                $simRows[] = $sim;
+                $simFoundIds[] = (int)$sim['id'];
+            }
+        }
+        if (!empty($simFoundIds)) {
+            $simIdList = implode(',', $simFoundIds);
+            $simPricesMap = [];
+            $simBooksMap = [];
+            $spRes = $event->query("SELECT eid, ticket_book, status, entry_type, price, discount_price, couple_price, discount_couple_price, female_price, discount_female_price, male_price, discount_male_price FROM tbl_type_price WHERE eid IN ($simIdList)");
+            if ($spRes) {
+                $simBuckets = [];
+                while ($spr = $spRes->fetch_assoc()) {
+                    $k = (int)$spr['eid'];
+                    $simBooksMap[$k] = (int)($simBooksMap[$k] ?? 0) + (int)($spr['ticket_book'] ?? 0);
+                    if ((int)($spr['status'] ?? 1) === 1) $simBuckets[$k]['active'][] = $spr;
+                    $simBuckets[$k]['all'][] = $spr;
+                }
+                foreach ($simBuckets as $k => $b) {
+                    $simPricesMap[$k] = cg_event_min_display_price(!empty($b['active']) ? $b['active'] : ($b['all'] ?? []));
+                }
+            }
+            $simFavMap = [];
+            if ($uid > 0) {
+                $sfRes = $event->query("SELECT eid FROM tbl_fav WHERE uid = $uid AND eid IN ($simIdList)");
+                if ($sfRes) while ($sfr = $sfRes->fetch_assoc()) $simFavMap[(int)$sfr['eid']] = 1;
+            }
+            $allCatMap = [];
+            $acRes = $event->query("SELECT id, title FROM tbl_cat WHERE status = 1");
+            if ($acRes) while ($acr = $acRes->fetch_assoc()) $allCatMap[(int)$acr['id']] = $acr['title'];
+
+            foreach ($simRows as $sim) {
+                $sid = (int)$sim['id'];
                 $sDate = date_create($sim['sdate']);
                 $sTime = date_create($sim['stime']);
                 $simLoc = cg_resolve_event_location($event, $sim);
+                $simCatNames = [];
+                if (!empty($sim['cid'])) {
+                    foreach (explode(',', $sim['cid']) as $cIdRaw) {
+                        $cIdInt = (int)trim($cIdRaw);
+                        if (isset($allCatMap[$cIdInt])) $simCatNames[] = $allCatMap[$cIdInt];
+                    }
+                }
+                $sMinP = $simPricesMap[$sid] ?? null;
                 $se[] = [
-                    'event_id'          => (string)$sim['id'],
-                    'priority'          => (int)($sim['priority'] ?? 0),
-                    'event_title'       => $sim['title'],
-                    'event_img'         => $sim['img'],
-                    'event_sdate'       => $sDate ? date_format($sDate, "d M") : '',
-                    'event_address'     => $simLoc['address'] !== '' ? $simLoc['address'] : $simLoc['place_name'],
-                    'payment_type'      => $sim['payment_type'],
-                    'event_time'        => $sTime ? date_format($sTime, "h:i A") : '',
-                    'category'          => [],
-                    'IS_BOOKMARK'       => 0,
-                    'member_list'       => [],
-                    'total_member_list' => 0
+                    'event_id'              => (string)$sid,
+                    'priority'              => (int)($sim['priority'] ?? 0),
+                    'event_title'           => $sim['title'],
+                    'event_img'             => $sim['img'],
+                    'event_sdate'           => $sDate ? date_format($sDate, "d M") : '',
+                    'event_address'         => $simLoc['address'] !== '' ? $simLoc['address'] : $simLoc['place_name'],
+                    'payment_type'          => $sim['payment_type'],
+                    'non_booking'           => $sim['non_booking'] ?? '',
+                    'ticket_price'          => $sMinP ? cg_api_price_string($sMinP['effective']) : '0',
+                    'ticket_original_price' => $sMinP ? cg_api_price_string($sMinP['original']) : '0',
+                    'ticket_has_discount'   => $sMinP ? !empty($sMinP['has_discount']) : false,
+                    'ticket_percent_off'    => $sMinP ? (int)($sMinP['percent_off'] ?? 0) : 0,
+                    'ticket_is_free'        => $sMinP ? !empty($sMinP['is_free']) : true,
+                    'ticket_free_label'     => $sMinP ? (string)($sMinP['free_label'] ?? '') : 'Free Entry',
+                    'event_time'            => $sTime ? date_format($sTime, "h:i A") : '',
+                    'category'              => $simCatNames,
+                    'IS_BOOKMARK'           => isset($simFavMap[$sid]) ? 1 : 0,
+                    'member_list'           => [],
+                    'total_member_list'     => (int)($simBooksMap[$sid] ?? 0)
                 ];
             }
         }

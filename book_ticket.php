@@ -3,7 +3,7 @@ require_once 'include/eventconfig.php';
 require_once 'include/eventmania.php';
 
 $reqSlug = isset($_GET['slug']) ? trim((string)$_GET['slug']) : '';
-$eid = isset($_GET['eid']) ? (int)$_GET['eid'] : 0;
+$eid = isset($_GET['eid']) ? (int)$_GET['eid'] : (isset($_GET['id']) ? (int)$_GET['id'] : 0);
 $ev = null;
 
 if ($reqSlug !== '') {
@@ -135,9 +135,10 @@ if ($cQuery) {
         } else {
             $activeCoupons[] = [
                 'id' => (int)$cRow['id'],
-                'c_img' => get_image_url($cRow['c_img'] ?? ''),
+                'c_img' => !empty($cRow['c_img']) ? get_image_url($cRow['c_img']) : '',
                 'cdate' => $cRow['cdate'],
                 'c_desc' => strip_tags((string)($cRow['c_desc'] ?? '')),
+                'c_subtitle' => trim((string)($cRow['subtitle'] ?? '')),
                 'c_value' => (float)$cRow['c_value'],
                 'coupon_code' => $cRow['c_title'],
                 'coupon_title' => $cRow['ctitle'] ?: $cRow['c_title'],
@@ -153,7 +154,7 @@ $headerDateText = $sDateObj ? date_format($sDateObj, 'j M') : '';
 $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) : '';
 ?>
 
-<main style="padding: 28px 0 64px;">
+<main style="padding: 24px 0 40px;">
     <div class="container">
 
         <!-- Back Navigation -->
@@ -472,7 +473,10 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                             <span class="cg-coupon-code-pill"><?php echo htmlspecialchars($cp['coupon_code']); ?></span>
                             <strong style="font-size:16px; color:var(--primary);"><?php echo htmlspecialchars($currency . number_format($cp['c_value'])); ?> OFF</strong>
                         </div>
-                        <div style="font-weight:700; font-size:14px; margin-bottom:4px;"><?php echo htmlspecialchars($cp['coupon_title']); ?></div>
+                        <div style="font-weight:700; font-size:14px; margin-bottom:2px;"><?php echo htmlspecialchars($cp['coupon_title']); ?></div>
+                        <?php if (!empty($cp['c_subtitle'])): ?>
+                            <div style="font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;"><?php echo htmlspecialchars($cp['c_subtitle']); ?></div>
+                        <?php endif; ?>
                         <?php if (!empty($cp['c_desc'])): ?>
                             <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"><?php echo htmlspecialchars($cp['c_desc']); ?></p>
                         <?php endif; ?>
@@ -782,7 +786,7 @@ function formatPriceNum(n) {
 function renderUnitPriceHtml(unit, showBadge = true) {
     const c = escapeHtml(CURRENCY);
     if (!unit || unit.effective <= 0) {
-        return `<span class="cg-price-now">${c}0</span>`;
+        return `<span class="cg-price-now" style="color:var(--success);">Free</span>`;
     }
     if (unit.hasDiscount) {
         const badge = (showBadge && unit.percentOff > 0)

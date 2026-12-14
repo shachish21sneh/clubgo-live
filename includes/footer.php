@@ -22,7 +22,7 @@ if (isset($event) && $event instanceof mysqli) {
         </a>
         <a href="venues" class="bottom-nav-item" data-nav="venues">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-            <span>Venues</span>
+            <span>Clubs</span>
         </a>
         <a href="<?php echo !empty($_SESSION['user_id']) ? 'saved' : 'javascript:openModal(\'authModal\');'; ?>" class="bottom-nav-item" data-nav="saved">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
@@ -73,6 +73,7 @@ if (isset($event) && $event instanceof mysqli) {
                         <li><a href="offers" class="footer-link">Free Guestlist Passes</a></li>
                         <li><a href="news" class="footer-link">Nightlife News &amp; Guides</a></li>
                         <li><a href="wallet" class="footer-link">Refer &amp; Earn Rewards</a></li>
+                        <li><a href="faq" class="footer-link">Help &amp; FAQs</a></li>
                         <li><a href="page/contact-us" class="footer-link">Contact &amp; Support</a></li>
                     </ul>
                 </div>

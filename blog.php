@@ -51,19 +51,22 @@ if ($searchQ !== '') {
 }
 $whereSql = 'WHERE ' . implode(' AND ', $where);
 
-$totalPosts = (int)$event->query("SELECT COUNT(id) FROM tbl_blog $whereSql")->fetch_row()[0];
-$totalPages = ($totalPosts > 0) ? (int)ceil($totalPosts / $perPage) : 1;
-
-// Featured spotlight on unfiltered page 1
+// Featured spotlight on unfiltered view (excluded consistently across all pages so Page 2 never shifts/duplicates)
 $featuredPost = null;
 $excludeFeaturedSql = '';
-if ($selectedCat === '' && $searchQ === '' && $page === 1) {
+if ($selectedCat === '' && $searchQ === '') {
     $fRes = $event->query("SELECT * FROM tbl_blog WHERE status = 1 ORDER BY is_featured DESC, published_at DESC, id DESC LIMIT 1");
     if ($fRes && $fRes->num_rows > 0) {
-        $featuredPost = $fRes->fetch_assoc();
-        $excludeFeaturedSql = " AND id != " . (int)$featuredPost['id'];
+        $featuredRow = $fRes->fetch_assoc();
+        $excludeFeaturedSql = " AND id != " . (int)$featuredRow['id'];
+        if ($page === 1) {
+            $featuredPost = $featuredRow;
+        }
     }
 }
+
+$totalPosts = (int)$event->query("SELECT COUNT(id) FROM tbl_blog $whereSql $excludeFeaturedSql")->fetch_row()[0];
+$totalPages = ($totalPosts > 0) ? (int)ceil($totalPosts / $perPage) : 1;
 
 $posts = [];
 $listSql = "SELECT * FROM tbl_blog $whereSql $excludeFeaturedSql ORDER BY published_at DESC, id DESC LIMIT $perPage OFFSET $offset";

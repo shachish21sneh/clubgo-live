@@ -1,12 +1,11 @@
 <style>
-	.container { width: min(1100px, 92vw); margin: 0 auto; }
-	footer { border-top: 1px solid #e5e7eb; margin-top: 32px; }
-    .foot { padding: 22px 0; display: grid; gap: 10px; text-align: center; }
-    .copyright { color: var(--muted); font-size: 14px; }
+	.adm-footer { border-top: 1px solid #e2e8f0; margin-top: 24px; background: transparent; }
+    .adm-footer-inner { max-width: 1100px; width: 92%; margin: 0 auto; padding: 16px 0; text-align: center; }
+    .adm-footer .copyright { color: #64748b; font-size: 13px; }
 </style>
-<footer>
-    <div class="container foot">
-      <div class="copyright">© <?php echo date('Y'); ?> ClubGo. All rights reserved.</div>
+<footer class="adm-footer">
+    <div class="adm-footer-inner">
+      <div class="copyright">&copy; <?php echo date('Y'); ?> ClubGo. All rights reserved.</div>
     </div>
 </footer>
 

@@ -97,8 +97,17 @@ if ($dateFilter === 'today') {
     $tomorrow = date('Y-m-d', strtotime('+1 day'));
     $sql .= " AND sdate = '$tomorrow'";
 } elseif ($dateFilter === 'weekend') {
-    $saturday = date('Y-m-d', strtotime('next Saturday'));
-    $sunday = date('Y-m-d', strtotime('next Sunday'));
+    $todayDow = (int)date('N'); // 6=Sat, 7=Sun
+    if ($todayDow === 6) {
+        $saturday = $today;
+        $sunday = date('Y-m-d', strtotime('+1 day'));
+    } elseif ($todayDow === 7) {
+        $saturday = $today;
+        $sunday = $today;
+    } else {
+        $saturday = date('Y-m-d', strtotime('next Saturday'));
+        $sunday = date('Y-m-d', strtotime('next Sunday'));
+    }
     $sql .= " AND (sdate = '$saturday' OR sdate = '$sunday')";
 }
 
@@ -183,7 +192,7 @@ $todayYmd = $today;
 $tomorrowYmd = date('Y-m-d', strtotime('+1 day'));
 ?>
 
-<main style="padding: 32px 0 60px;">
+<main style="padding: 28px 0 36px;">
     <div class="container">
         <!-- Page Header & Filter Bar -->
         <div style="margin-bottom: 28px;">
@@ -206,13 +215,13 @@ $tomorrowYmd = date('Y-m-d', strtotime('+1 day'));
         <!-- Filter Controls Bar -->
         <div class="cg-filter-bar">
             
-            <!-- Category Pills Filter -->
+            <!-- Category Pills Filter (Unified clean white-outlined / crimson-active style) -->
             <div class="cg-filter-cats">
-                <a href="<?php echo htmlspecialchars(cg_events_url('', $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === 0) ? 'badge-primary' : 'badge-dark'; ?> cg-filter-cat-pill">
+                <a href="<?php echo htmlspecialchars(cg_events_url('', $dateFilter, $isFree, $searchQ)); ?>" class="cg-filter-cat-pill <?php echo ($selectedCatId === 0) ? 'active' : ''; ?>">
                     All Categories
                 </a>
                 <?php foreach ($categories as $cat): ?>
-                <a href="<?php echo htmlspecialchars(cg_events_url($cat['slug'], $dateFilter, $isFree, $searchQ)); ?>" class="badge <?php echo ($selectedCatId === (int)$cat['id']) ? 'badge-primary' : 'badge-dark'; ?> cg-filter-cat-pill">
+                <a href="<?php echo htmlspecialchars(cg_events_url($cat['slug'], $dateFilter, $isFree, $searchQ)); ?>" class="cg-filter-cat-pill <?php echo ($selectedCatId === (int)$cat['id']) ? 'active' : ''; ?>">
                     <?php echo htmlspecialchars($cat['title']); ?>
                 </a>
                 <?php endforeach; ?>

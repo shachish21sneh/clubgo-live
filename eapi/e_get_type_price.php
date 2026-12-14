@@ -11,7 +11,8 @@ if($uid == '' or $eid == '')
 else 
 {
 	$v = array();
-	$eventlist = $event->query("select * from tbl_event where status=1 and id=".$eid."");
+	$eidInt = (int)$eid;
+	$eventlist = $event->query("select * from tbl_event where status=1 and id=".$eidInt);
     $nav = array();
 while($ev = $eventlist->fetch_assoc())
 {
@@ -45,8 +46,7 @@ while($ev = $eventlist->fetch_assoc())
 	$tick = array();
 	$ticket = array();
 	cg_ensure_ratio_columns($event);
-	$eidInt = (int)$eid;
-	$getprice = $event->query("select * from tbl_type_price where eid=".$eidInt."");
+	$getprice = $event->query("select * from tbl_type_price where eid=".$eidInt." and status=1");
 	while($row = $getprice->fetch_assoc())
 	{
 		$tier = cg_resolve_ticket_tier_pricing($row);
@@ -62,6 +62,7 @@ while($ev = $eventlist->fetch_assoc())
 		$tick['ticket_effective_price'] = cg_api_price_string($tier['single']['effective']);
 		$tick['ticket_percent_off'] = $tier['single']['percent_off'];
 		$tick['ticket_stime'] = $row['start_time'];
+		$tick['ticket_etime'] = $row['end_time'] ?? '';
 		$tick['ticket_limit'] = $row['tlimit'] - $row['ticket_book'];
 		$tick['couple_ratio'] = $ratioInfo['enabled'] ? $ratioInfo['raw'] : trim((string)($row['couple_ratio'] ?? ''));
 		$tick['couple_ratio_display'] = $ratioInfo['enabled'] ? $ratioInfo['display_ratio'] : '';

@@ -1648,3 +1648,132 @@ footer .copyright {
   border-radius: 8px !important;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14) !important;
 }
+
+/* 11. Collapsible SEO Accordion, Quick-Jump Step Pills & Simplified CRUD Cards */
+.adm-seo-collapse {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.adm-seo-collapse-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  cursor: pointer;
+  user-select: none;
+  background: #f8fafc;
+  transition: background 0.15s ease;
+}
+
+.adm-seo-collapse-summary::-webkit-details-marker {
+  display: none;
+}
+
+.adm-seo-collapse-summary:hover {
+  background: #f1f5f9;
+}
+
+.adm-seo-toggle-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f46e5;
+  white-space: nowrap;
+}
+
+.adm-seo-chev {
+  transition: transform 0.2s ease;
+  font-size: 11px;
+}
+
+.adm-seo-collapse[open] .adm-seo-chev {
+  transform: rotate(180deg);
+}
+
+.adm-seo-collapse-body {
+  padding: 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.cg-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.cg-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155 !important;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: all 0.15s ease;
+}
+
+.cg-step-pill:hover {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff !important;
+}
+
+.cg-step-pill .cg-step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cg-step-pill:hover .cg-step-num {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.cg-ticket-subcard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px 6px;
+  margin-bottom: 12px;
+}
+
+.cg-ticket-subcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cg-list-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
