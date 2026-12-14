@@ -285,16 +285,17 @@ if (!empty($venue['loc_similer_venue'])) {
                         $venueHeroSliderUrls[] = $resolvedUrl;
                     }
                 }
-                <?php if (!empty($venueHeroSliderUrls)):
-                $cgHeroSliderConfig = [
-                    'id'          => 'venueHeroSlider',
-                    'images'      => $venueHeroSliderUrls,
-                    'alt_prefix'  => $venue['loc_title'] ?? 'Venue',
-                    'viewer_fn'   => 'openVenuePhotoViewer',
-                    'autoplay_ms' => 4500,
-                ];
-                include 'includes/hero_slider.php';
-                endif; ?>
+                if (!empty($venueHeroSliderUrls)) {
+                    $cgHeroSliderConfig = [
+                        'id'          => 'venueHeroSlider',
+                        'images'      => $venueHeroSliderUrls,
+                        'alt_prefix'  => $venue['loc_title'] ?? 'Venue',
+                        'viewer_fn'   => 'openVenuePhotoViewer',
+                        'autoplay_ms' => 4500,
+                    ];
+                    include 'includes/hero_slider.php';
+                }
+                ?>
 
                 <!-- Venue Info Card -->
                 <div class="detail-info-card">

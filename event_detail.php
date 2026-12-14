@@ -283,16 +283,17 @@ if (!empty($ev['similer_event'])) {
                         $eventHeroSliderUrls[] = $resolvedUrl;
                     }
                 }
-                <?php if (!empty($eventHeroSliderUrls)):
-                $cgHeroSliderConfig = [
-                    'id'          => 'eventHeroSlider',
-                    'images'      => $eventHeroSliderUrls,
-                    'alt_prefix'  => $ev['title'] ?? 'Event',
-                    'viewer_fn'   => 'openHeroGalleryViewer',
-                    'autoplay_ms' => 4500,
-                ];
-                include 'includes/hero_slider.php';
-                endif; ?>
+                if (!empty($eventHeroSliderUrls)) {
+                    $cgHeroSliderConfig = [
+                        'id'          => 'eventHeroSlider',
+                        'images'      => $eventHeroSliderUrls,
+                        'alt_prefix'  => $ev['title'] ?? 'Event',
+                        'viewer_fn'   => 'openHeroGalleryViewer',
+                        'autoplay_ms' => 4500,
+                    ];
+                    include 'includes/hero_slider.php';
+                }
+                ?>
 
                 <!-- Event Primary Info Card -->
                 <div class="detail-info-card">
