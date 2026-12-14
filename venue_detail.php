@@ -247,27 +247,25 @@ if (!empty($venue['loc_similer_venue'])) {
         <div class="detail-layout">
             <!-- Left Main Content -->
             <div class="detail-main">
-                <!-- Gallery Cover -->
-                <div class="detail-gallery" style="cursor:pointer; position:relative;" onclick="openVenuePhotoViewer()">
-                    <img src="<?php echo htmlspecialchars(get_image_url($venueGallery[0] ?? $venue['loc_image'])); ?>" alt="<?php echo htmlspecialchars($venue['loc_title']); ?>" id="mainVenueImg" data-idx="0">
-                    <?php if (count($venueGallery) > 1): ?>
-                    <span style="position:absolute; right:14px; bottom:14px; background:rgba(15,23,42,0.82); color:#fff; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; backdrop-filter:blur(6px);">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <?php echo count($venueGallery); ?> Photos
-                    </span>
-                    <?php endif; ?>
-                </div>
-
-                <?php if (count($venueGallery) > 1): ?>
-                <div class="cg-thumb-strip" id="venueThumbStrip">
-                    <?php foreach ($venueGallery as $vgIdx => $vgImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($vgImg)); ?>" alt="Venue photo <?php echo $vgIdx + 1; ?>"
-                        class="cg-thumb-item <?php echo $vgIdx === 0 ? 'active' : ''; ?>"
-                        style="<?php echo $vgIdx === 0 ? 'border-color:var(--primary);' : ''; ?>"
-                        onclick="selectVenueHeroThumb(this, <?php echo $vgIdx; ?>)">
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
+                <!-- Venue Hero Image Slider -->
+                <?php
+                $venueHeroSliderUrls = [];
+                $rawVenueSliderList = !empty($venueGallery) ? $venueGallery : (!empty($venue['loc_image']) ? [$venue['loc_image']] : []);
+                foreach ($rawVenueSliderList as $vImg) {
+                    $resolvedUrl = get_image_url($vImg);
+                    if ($resolvedUrl !== '' && !in_array($resolvedUrl, $venueHeroSliderUrls, true)) {
+                        $venueHeroSliderUrls[] = $resolvedUrl;
+                    }
+                }
+                $cgHeroSliderConfig = [
+                    'id'          => 'venueHeroSlider',
+                    'images'      => $venueHeroSliderUrls,
+                    'alt_prefix'  => $venue['loc_title'] ?? 'Venue',
+                    'viewer_fn'   => 'openVenuePhotoViewer',
+                    'autoplay_ms' => 4500,
+                ];
+                include 'includes/hero_slider.php';
+                ?>
 
                 <!-- Venue Info Card -->
                 <div class="detail-info-card">
@@ -727,32 +725,16 @@ if (!empty($venue['loc_similer_venue'])) {
 <script>
 window.__cgVenuePhotoAlbums = <?php echo json_encode($venuePhotoViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 window.__cgVenueMenuAlbums = <?php echo json_encode($venueMenuViewerPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-function selectVenueHeroThumb(thumbEl, idx) {
-    const main = document.getElementById('mainVenueImg');
-    if (main && thumbEl && thumbEl.src) {
-        main.src = thumbEl.src;
-        main.setAttribute('data-idx', String(idx || 0));
-    }
-    const strip = document.getElementById('venueThumbStrip');
-    if (strip) {
-        strip.querySelectorAll('.cg-thumb-item').forEach(function (el) {
-            el.classList.remove('active');
-            el.style.borderColor = '';
-        });
-    }
-    if (thumbEl) {
-        thumbEl.classList.add('active');
-        thumbEl.style.borderColor = 'var(--primary)';
-    }
-}
-
 function openVenuePhotoViewer(startIdx) {
-    const main = document.getElementById('mainVenueImg');
-    const idx = (typeof startIdx === 'number') ? startIdx : (main ? parseInt(main.getAttribute('data-idx') || '0', 10) : 0);
+    const slider = document.getElementById('venueHeroSlider');
+    const idx = (typeof startIdx === 'number')
+        ? startIdx
+        : (slider ? parseInt(slider.getAttribute('data-active-idx') || '0', 10) : 0);
     if (window.__cgVenuePhotoAlbums && window.__cgVenuePhotoAlbums.length && typeof cgOpenAlbumViewer === 'function') {
         cgOpenAlbumViewer(window.__cgVenuePhotoAlbums, 0, isNaN(idx) ? 0 : idx, 'Photos', 'photo');
-    } else if (main && main.src) {
-        openVenueLightbox(main.src);
+    } else {
+        const main = document.getElementById('venueHeroSliderMainImg');
+        if (main && main.src) openVenueLightbox(main.src);
     }
 }
 

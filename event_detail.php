@@ -259,19 +259,25 @@ if (!empty($ev['similer_event'])) {
             <!-- Left: Main Event Details -->
             <div class="detail-main">
                 
-                <!-- Main Cover Media (Includes Event Covers, Event Images, Gallery & Linked Venue Images) -->
-                <div class="detail-gallery" style="cursor:pointer;" onclick="openHeroGalleryViewer()">
-                    <img src="<?php echo htmlspecialchars(get_image_url($galleryImages[0] ?? $ev['img'])); ?>" alt="<?php echo htmlspecialchars($ev['title']); ?>" id="mainDetailImg" data-idx="0">
-                </div>
-
-                <!-- Gallery Thumbnails (Event + Cover + Venue Photos) -->
-                <?php if (count($galleryImages) > 1): ?>
-                <div class="cg-thumb-strip">
-                    <?php foreach ($galleryImages as $gIdx => $gImg): ?>
-                    <img src="<?php echo htmlspecialchars(get_image_url($gImg)); ?>" alt="Event photo <?php echo $gIdx + 1; ?>" class="cg-thumb-item" onclick="selectHeroThumb(this.src, <?php echo $gIdx; ?>)">
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
+                <!-- Main Hero Image Slider (Includes Event Covers, Event Images, Gallery & Linked Venue Images) -->
+                <?php
+                $eventHeroSliderUrls = [];
+                $rawEventSliderList = !empty($galleryImages) ? $galleryImages : (!empty($ev['img']) ? [$ev['img']] : []);
+                foreach ($rawEventSliderList as $hImg) {
+                    $resolvedUrl = get_image_url($hImg);
+                    if ($resolvedUrl !== '' && !in_array($resolvedUrl, $eventHeroSliderUrls, true)) {
+                        $eventHeroSliderUrls[] = $resolvedUrl;
+                    }
+                }
+                $cgHeroSliderConfig = [
+                    'id'          => 'eventHeroSlider',
+                    'images'      => $eventHeroSliderUrls,
+                    'alt_prefix'  => $ev['title'] ?? 'Event',
+                    'viewer_fn'   => 'openHeroGalleryViewer',
+                    'autoplay_ms' => 4500,
+                ];
+                include 'includes/hero_slider.php';
+                ?>
 
                 <!-- Event Primary Info Card -->
                 <div class="detail-info-card">
@@ -1007,21 +1013,16 @@ function jumpToEventSection(sectionId, btnEl) {
     }, { passive: true });
 })();
 
-function selectHeroThumb(src, idx) {
-    const main = document.getElementById('mainDetailImg');
-    if (main && src) {
-        main.src = src;
-        main.setAttribute('data-idx', String(idx || 0));
-    }
-}
-
-function openHeroGalleryViewer() {
-    const main = document.getElementById('mainDetailImg');
-    const idx = main ? parseInt(main.getAttribute('data-idx') || '0', 10) : 0;
+function openHeroGalleryViewer(startIdx) {
+    const slider = document.getElementById('eventHeroSlider');
+    const idx = (typeof startIdx === 'number')
+        ? startIdx
+        : (slider ? parseInt(slider.getAttribute('data-active-idx') || '0', 10) : 0);
     if (window.__cgAllGalleryAlbums && window.__cgAllGalleryAlbums.length && typeof cgOpenAlbumViewer === 'function') {
         cgOpenAlbumViewer(window.__cgAllGalleryAlbums, 0, isNaN(idx) ? 0 : idx, 'Photos', 'photo');
-    } else if (main && main.src) {
-        openLightbox(main.src);
+    } else {
+        const main = document.getElementById('eventHeroSliderMainImg');
+        if (main && main.src) openLightbox(main.src);
     }
 }
 
