@@ -343,14 +343,28 @@
                     placeholder: ph,
                     toolbar: richToolbar,
                     fontSizes: ['11', '12', '13', '14', '15', '16', '18', '20', '24'],
+                    tooltip: false,
                     dialogsInBody: true
                 });
-                // Ensure Summernote BS4 dropdown buttons work cleanly under Bootstrap 5
+                // Wire Summernote BS4 dropdowns cleanly to Bootstrap 5 without bs.tooltip collision
                 var $editor = $el.next('.note-editor');
                 if ($editor.length) {
+                    $editor.find('.note-btn').each(function () {
+                        if (window.bootstrap && bootstrap.Tooltip && typeof bootstrap.Tooltip.getInstance === 'function') {
+                            var tip = bootstrap.Tooltip.getInstance(this);
+                            if (tip) tip.dispose();
+                        }
+                        var origTitle = this.getAttribute('data-original-title') || this.getAttribute('aria-label');
+                        if (origTitle && !this.getAttribute('title')) {
+                            this.setAttribute('title', origTitle);
+                        }
+                    });
                     $editor.find('[data-toggle="dropdown"]').each(function () {
-                        if (!this.hasAttribute('data-bs-toggle')) {
-                            this.setAttribute('data-bs-toggle', 'dropdown');
+                        this.removeAttribute('data-toggle');
+                        this.setAttribute('data-bs-toggle', 'dropdown');
+                        this.setAttribute('aria-expanded', 'false');
+                        if (window.bootstrap && bootstrap.Dropdown && typeof bootstrap.Dropdown.getOrCreateInstance === 'function') {
+                            bootstrap.Dropdown.getOrCreateInstance(this);
                         }
                     });
                 }
