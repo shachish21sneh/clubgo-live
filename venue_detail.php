@@ -190,11 +190,10 @@ $catMap = [];
 $catResAll = $event->query("SELECT id, title FROM tbl_cat");
 if ($catResAll) while ($cr = $catResAll->fetch_assoc()) $catMap[(int)$cr['id']] = $cr['title'];
 
-// Fetch Events Hosted at this Venue (Current & Future only, mirrors e_venue_data.php)
+// Fetch Events Assigned to this Venue at Event Creation/Update (Current & Upcoming only, mirrors e_venue_data.php)
 $venueEvents = [];
 $today = date('Y-m-d');
-$escTitle = $event->real_escape_string($venue['loc_title']);
-$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND sdate >= '$today' AND (loc_id=$vid OR place_name LIKE '%$escTitle%') ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
+$evRes = $event->query("SELECT * FROM tbl_event WHERE status=1 AND loc_id=$vid AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12");
 $userEventBookmarks = [];
 if ($currentUid > 0) {
     $efRes = $event->query("SELECT eid FROM tbl_fav WHERE uid=$currentUid");
@@ -225,7 +224,7 @@ if (!empty($venue['loc_similer_venue'])) {
         if ($svRes) {
             while ($sv = $svRes->fetch_assoc()) {
                 $svId = (int)$sv['loc_id'];
-                $cntRow = $event->query("SELECT COUNT(*) AS c FROM tbl_event WHERE loc_id=$svId AND status=1 AND sdate >= '$today'")->fetch_assoc();
+                $cntRow = $event->query("SELECT COUNT(*) AS c FROM tbl_event WHERE loc_id=$svId AND status=1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today'))")->fetch_assoc();
                 $sv['eventcount'] = (int)($cntRow['c'] ?? 0);
                 $similarVenues[] = $sv;
             }
@@ -517,10 +516,10 @@ if (!empty($venue['loc_similer_venue'])) {
                     </div>
                 </div>
 
-                <!-- VENUE EVENTS (exact mirror of VenueDetail.dart VENUE EVENTS + direct Booking / RSVP) -->
+                <!-- VENUE EVENTS (shown only when this venue is assigned/chosen in active upcoming events) -->
+                <?php if (!empty($venueEvents)): ?>
                 <div id="venueEventsSection">
                     <h3 style="font-size:20px; font-weight:800; margin-bottom:16px;">Venue Events at <?php echo htmlspecialchars($venue['loc_title']); ?></h3>
-                    <?php if (!empty($venueEvents)): ?>
                     <div class="cg-venue-events-grid">
                         <?php foreach ($venueEvents as $vev): 
                             $date = date_create($vev['sdate']);
@@ -580,13 +579,8 @@ if (!empty($venue['loc_similer_venue'])) {
                         </div>
                         <?php endforeach; ?>
                     </div>
-                    <?php else: ?>
-                    <div class="detail-info-card" style="text-align:center; padding:32px 20px;">
-                        <p style="color:var(--text-muted); font-size:14px; margin-bottom:14px;">No upcoming public events currently scheduled for this venue.</p>
-                        <a href="events" class="btn btn-primary btn-sm btn-pill">Explore Upcoming Parties</a>
-                    </div>
-                    <?php endif; ?>
                 </div>
+                <?php endif; ?>
 
                 <!-- Similar Venues (mirrors VenueDetail.dart SIMILAR VENUE) -->
                 <?php if (!empty($similarVenues)): ?>

@@ -127,10 +127,10 @@ if (!empty($row['loc_similer_venue'])) {
 }
 $row['similarvenue'] = $similarVenues;
 
-// 4. Hosted Events at Venue (Current & Future only)
+// 4. Hosted Events Assigned to Venue (Current & Upcoming only)
 $se = [];
 $today = date("Y-m-d");
-$evResult = $event->query("SELECT id, priority, title, img, sdate, stime, address, payment_type, non_booking, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND sdate >= '$today' ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 10");
+$evResult = $event->query("SELECT id, loc_id, priority, title, img, sdate, edate, stime, place_name, address, payment_type, non_booking, cid FROM tbl_event WHERE loc_id = $loc_id AND status = 1 AND (sdate >= '$today' OR (edate IS NOT NULL AND edate != '' AND edate >= '$today')) ORDER BY CASE WHEN priority > 0 THEN 0 ELSE 1 END ASC, priority ASC, updated_at DESC, sdate ASC, id DESC LIMIT 12");
 if ($evResult && $evResult->num_rows > 0) {
     // User bookmarks
     $userBookmarks = [];
