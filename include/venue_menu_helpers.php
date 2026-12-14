@@ -1076,39 +1076,66 @@ if (!function_exists('cg_fetch_event_complete_media')) {
             ];
         }
 
-        // 5. Merged Menu (Event Menu + Linked Venue Menu + Linked Venue Official Menu File)
+        // 5. Event Menu Priority Logic:
+        //    Priority 1: Event Menu Images (tbl_menu) — overrides Venue Menu Images for this event only
+        //    Priority 2: Venue Menu Images (tbl_venue_menu + venue menu_file) — auto-inherited if event has no menu images
+        //    Priority 3: None (admin sees Upload Option)
         $evMenuData = cg_fetch_event_menu_albums($conn, $eid, true);
         $venMenuData = $locId > 0 ? cg_fetch_venue_menu_albums($conn, $locId, true) : ['albums' => [], 'flat' => []];
-        $venueMenuFile = cg_venue_menu_info($venueRow['menu_file'] ?? '');
+        $rawVenueMenuFile = cg_venue_menu_info($venueRow['menu_file'] ?? '');
 
-        $mergedMenuFlat = [];
+        $resolvedMenuFlat = [];
         $seenMenuImgs = [];
-        foreach (array_merge($evMenuData['flat'], $venMenuData['flat']) as $mRow) {
-            $mPath = trim((string)($mRow['menu_img'] ?? ''));
-            if ($mPath !== '' && !isset($seenMenuImgs[$mPath])) {
-                $seenMenuImgs[$mPath] = true;
-                $mergedMenuFlat[] = [
-                    'id'         => (int)($mRow['id'] ?? 0),
-                    'menu_id'    => (string)($mRow['menu_id'] ?? $mRow['id'] ?? '0'),
-                    'menu_img'   => $mPath,
-                    'menu_title' => (string)($mRow['menu_title'] ?? 'Menu'),
-                ];
+        $menuSource = 'none';
+        $effectiveVenueMenuFile = cg_venue_menu_info('');
+
+        if (!empty($evMenuData['flat'])) {
+            $menuSource = 'event';
+            foreach ($evMenuData['flat'] as $mRow) {
+                $mPath = trim((string)($mRow['menu_img'] ?? ''));
+                if ($mPath !== '' && !isset($seenMenuImgs[$mPath])) {
+                    $seenMenuImgs[$mPath] = true;
+                    $resolvedMenuFlat[] = [
+                        'id'         => (int)($mRow['id'] ?? 0),
+                        'menu_id'    => (string)($mRow['menu_id'] ?? $mRow['id'] ?? '0'),
+                        'menu_img'   => $mPath,
+                        'menu_title' => (string)($mRow['menu_title'] ?? 'Menu'),
+                    ];
+                }
+            }
+        } else {
+            foreach ($venMenuData['flat'] as $mRow) {
+                $mPath = trim((string)($mRow['menu_img'] ?? ''));
+                if ($mPath !== '' && !isset($seenMenuImgs[$mPath])) {
+                    $seenMenuImgs[$mPath] = true;
+                    $resolvedMenuFlat[] = [
+                        'id'         => (int)($mRow['id'] ?? 0),
+                        'menu_id'    => (string)($mRow['menu_id'] ?? $mRow['id'] ?? '0'),
+                        'menu_img'   => $mPath,
+                        'menu_title' => (string)($mRow['menu_title'] ?? 'Menu'),
+                    ];
+                }
+            }
+            if (!empty($rawVenueMenuFile['exists'])) {
+                $effectiveVenueMenuFile = $rawVenueMenuFile;
+                if (!empty($rawVenueMenuFile['is_image'])) {
+                    $mfPath = trim((string)$rawVenueMenuFile['path']);
+                    if ($mfPath !== '' && !isset($seenMenuImgs[$mfPath])) {
+                        $seenMenuImgs[$mfPath] = true;
+                        $resolvedMenuFlat[] = [
+                            'id'         => 0,
+                            'menu_id'    => 'venue_file',
+                            'menu_img'   => $mfPath,
+                            'menu_title' => 'Venue Menu',
+                        ];
+                    }
+                }
+            }
+            if (!empty($resolvedMenuFlat) || !empty($effectiveVenueMenuFile['exists'])) {
+                $menuSource = 'venue';
             }
         }
-        // If venue has an uploaded image menu_file and it's not already in the list, include it as an album item too
-        if (!empty($venueMenuFile['exists']) && !empty($venueMenuFile['is_image'])) {
-            $mfPath = trim((string)$venueMenuFile['path']);
-            if ($mfPath !== '' && !isset($seenMenuImgs[$mfPath])) {
-                $seenMenuImgs[$mfPath] = true;
-                $mergedMenuFlat[] = [
-                    'id'         => 0,
-                    'menu_id'    => 'venue_file',
-                    'menu_img'   => $mfPath,
-                    'menu_title' => 'Venue Menu',
-                ];
-            }
-        }
-        $mergedMenuAlbums = cg_group_media_albums($mergedMenuFlat, 'menu_title', 'menu_img', 'id');
+        $resolvedMenuAlbums = cg_group_media_albums($resolvedMenuFlat, 'menu_title', 'menu_img', 'id');
 
         // 6. Dress Code Albums & Floor Plans
         $dressData  = cg_fetch_event_dress_albums($conn, $eid, (string)($ev['dress_img'] ?? ''), true);
@@ -1122,13 +1149,114 @@ if (!function_exists('cg_fetch_event_complete_media')) {
             'venue_images'    => $venueImages,
             'all_gallery'     => $allGallery,
             'gallery_albums'  => $galleryAlbums,
-            'menu_flat'       => $mergedMenuFlat,
-            'menu_albums'     => $mergedMenuAlbums,
-            'venue_menu_file' => $venueMenuFile,
+            'menu_flat'       => $resolvedMenuFlat,
+            'menu_albums'     => $resolvedMenuAlbums,
+            'menu_source'     => $menuSource,
+            'venue_menu_file' => $effectiveVenueMenuFile,
             'dress_flat'      => $dressData['flat'],
             'dress_albums'    => $dressData['albums'],
             'floor_items'     => $floorData['items'],
             'floor_images'    => $floorData['images'],
+        ];
+    }
+}
+
+if (!function_exists('cg_get_venue_menu_preview_payload')) {
+    /**
+     * Build a structured JSON-ready preview payload of a Venue's Menu Images (and optional menu file)
+     * for Admin Add/Edit Event automatic Venue -> Event menu inheritance.
+     */
+    function cg_get_venue_menu_preview_payload($conn, $venueId) {
+        $venueId = (int)$venueId;
+        $empty = [
+            'venue_id'     => $venueId,
+            'venue_name'   => '',
+            'has_menu'     => false,
+            'total_photos' => 0,
+            'albums'       => [],
+            'menu_file'    => [
+                'exists'   => false,
+                'is_pdf'   => false,
+                'is_image' => false,
+                'url'      => '',
+                'filename' => '',
+            ],
+        ];
+        if ($venueId <= 0 || !$conn || !($conn instanceof mysqli)) {
+            return $empty;
+        }
+
+        cg_ensure_venue_menu_column($conn);
+        $vr = @$conn->query("SELECT loc_id, loc_title, menu_file FROM tbl_veneu WHERE loc_id = $venueId LIMIT 1");
+        if (!$vr || $vr->num_rows === 0) {
+            return $empty;
+        }
+        $vRow = $vr->fetch_assoc();
+        $venueName = trim((string)($vRow['loc_title'] ?? ''));
+
+        $venMenuData = cg_fetch_venue_menu_albums($conn, $venueId, true);
+        $menuFileInfo = cg_venue_menu_info($vRow['menu_file'] ?? '');
+
+        $albumsOut = [];
+        $seenImgs = [];
+        $totalPhotos = 0;
+
+        foreach ($venMenuData['albums'] as $alb) {
+            $itemsOut = [];
+            foreach (($alb['items'] ?? []) as $it) {
+                $p = trim((string)($it['img'] ?? ''));
+                if ($p === '' || isset($seenImgs[$p])) {
+                    continue;
+                }
+                $seenImgs[$p] = true;
+                $itemsOut[] = [
+                    'id'  => (int)($it['id'] ?? 0),
+                    'img' => $p,
+                    'url' => function_exists('get_image_url') ? get_image_url($p, '') : $p,
+                ];
+            }
+            if (!empty($itemsOut)) {
+                $totalPhotos += count($itemsOut);
+                $albumsOut[] = [
+                    'category' => (string)($alb['category'] ?? 'Menu'),
+                    'count'    => count($itemsOut),
+                    'items'    => $itemsOut,
+                ];
+            }
+        }
+
+        if (!empty($menuFileInfo['exists']) && !empty($menuFileInfo['is_image'])) {
+            $mfPath = trim((string)$menuFileInfo['path']);
+            if ($mfPath !== '' && !isset($seenImgs[$mfPath])) {
+                $seenImgs[$mfPath] = true;
+                $totalPhotos++;
+                $albumsOut[] = [
+                    'category' => 'Venue Menu',
+                    'count'    => 1,
+                    'items'    => [[
+                        'id'  => 0,
+                        'img' => $mfPath,
+                        'url' => $menuFileInfo['url'],
+                    ]],
+                ];
+            }
+        }
+
+        $hasMenu = ($totalPhotos > 0) || (!empty($menuFileInfo['exists']) && !empty($menuFileInfo['is_pdf']));
+
+        return [
+            'venue_id'     => $venueId,
+            'venue_name'   => $venueName,
+            'has_menu'     => $hasMenu,
+            'total_photos' => $totalPhotos,
+            'albums'       => $albumsOut,
+            'menu_file'    => [
+                'exists'   => !empty($menuFileInfo['exists']),
+                'is_pdf'   => !empty($menuFileInfo['is_pdf']),
+                'is_image' => !empty($menuFileInfo['is_image']),
+                'url'      => (string)($menuFileInfo['url'] ?? ''),
+                'filename' => (string)($menuFileInfo['filename'] ?? ''),
+            ],
         ];
     }
 }

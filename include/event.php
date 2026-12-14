@@ -341,6 +341,17 @@ if (isset($_POST['type'])) {
 				}
 			}
 		}
+	} else if ($_POST['type'] == 'get_venue_menu_preview') {
+		if (empty($_SESSION['eventname'])) {
+			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");
+		} else {
+			$vid = (int)($_POST['vid'] ?? $_POST['venue_id'] ?? 0);
+			$payload = cg_get_venue_menu_preview_payload($event, $vid);
+			$returnArr = array_merge(array(
+				"ResponseCode" => "200",
+				"Result"       => "true",
+			), $payload);
+		}
 	} else if ($_POST['type'] == 'delete_album_photo') {
 		if (empty($_SESSION['eventname'])) {
 			$returnArr = array("ResponseCode" => "401", "Result" => "false", "title" => "Unauthorized", "message" => "Admin authentication required.");

@@ -225,6 +225,7 @@ $v[0]['venue_image'] = $venueGalleryApi[0] ?? '';
 $v[0]['venue_images'] = $venueGalleryApi;
 $v[0]['venue_menu_file_url'] = $completeMedia['venue_menu_file']['absolute_url'] ?? '';
 $v[0]['venue_menu_file_type'] = $completeMedia['venue_menu_file']['file_type'] ?? '';
+$v[0]['menu_source'] = $completeMedia['menu_source'] ?? 'none';
 
 // 10. Similar Events (Current & Future only)
 $se = [];

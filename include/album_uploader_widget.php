@@ -231,6 +231,7 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                 if (res && res.Result === 'true') {
                     var tile = btn.closest('.cg-adm-thumb-tile');
                     var catGroup = btn.closest('.cg-adm-existing-cat');
+                    var widgetWrap = btn.closest('.cg-adm-album-wrap');
                     if (tile) tile.remove();
                     if (catGroup) {
                         var rem = catGroup.querySelectorAll('.cg-adm-thumb-tile').length;
@@ -245,6 +246,9 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                             var unit = badge.getAttribute('data-unit') || 'photo';
                             badge.textContent = rem + ' ' + unit + (rem === 1 ? '' : 's');
                         }
+                    }
+                    if (widgetWrap) {
+                        widgetWrap.dispatchEvent(new CustomEvent('cg:album-updated', { bubbles: true }));
                     }
                     if (window.notifyAdmin) {
                         window.notifyAdmin('success', 'Photo Removed', res.message || 'Deleted from album.');
@@ -270,6 +274,27 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
         if (!root) return;
         var rowsHost = root.querySelector('.cg-adm-album-rows');
         var nextKey = 0;
+
+        function notifyWidgetChanged() {
+            root.dispatchEvent(new CustomEvent('cg:album-updated', { bubbles: true }));
+        }
+
+        root._cgGetPendingCount = function () {
+            var total = 0;
+            root.querySelectorAll('.cg-adm-cat-card input[type="file"]').forEach(function (inp) {
+                if (inp.files && inp.files.length) total += inp.files.length;
+            });
+            return total;
+        };
+
+        root._cgResetPending = function () {
+            root.querySelectorAll('.cg-adm-cat-card').forEach(function (card) {
+                if (typeof card._cgClearFiles === 'function') {
+                    card._cgClearFiles();
+                }
+            });
+            notifyWidgetChanged();
+        };
 
         function addCategoryRow(catName, focusInput) {
             var key = String(nextKey++);
@@ -342,7 +367,24 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
                     });
                     grid.appendChild(tile);
                 });
+                notifyWidgetChanged();
             }
+
+            card._cgClearFiles = function () {
+                storedFiles = [];
+                try {
+                    if (typeof DataTransfer !== 'undefined') {
+                        fileInput.files = new DataTransfer().files;
+                    } else {
+                        fileInput.value = '';
+                    }
+                } catch (e) {
+                    fileInput.value = '';
+                }
+                errBox.style.display = 'none';
+                errBox.textContent = '';
+                renderGrid();
+            };
 
             fileInput.addEventListener('change', function () {
                 errBox.style.display = 'none';
@@ -372,6 +414,7 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
             card.querySelector('.cg-remove-cat-btn').addEventListener('click', function () {
                 objectUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
                 card.remove();
+                notifyWidgetChanged();
             });
 
             if (focusInput && nameInput) {
@@ -429,6 +472,8 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
         </button>
     </div>
 
+    <div class="cg-adm-inherited-slot"></div>
+
     <?php if (!empty($existingAlbs)): ?>
     <div class="cg-adm-existing-box">
         <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin-bottom:10px;">
@@ -463,16 +508,18 @@ $itemUnit     = (string)($cfg['item_unit'] ?? 'photo');
     </div>
     <?php endif; ?>
 
-    <div class="cg-adm-quick-pills">
-        <span style="font-size:12px; font-weight:600; color:#475569; margin-right:2px;">Quick Add:</span>
-        <?php foreach ($quickCats as $qCat): ?>
-        <button type="button" class="cg-adm-pill-btn" data-cat="<?php echo htmlspecialchars($qCat); ?>">
-            + <?php echo htmlspecialchars($qCat); ?>
-        </button>
-        <?php endforeach; ?>
-    </div>
+    <div class="cg-adm-upload-controls">
+        <div class="cg-adm-quick-pills">
+            <span style="font-size:12px; font-weight:600; color:#475569; margin-right:2px;">Quick Add:</span>
+            <?php foreach ($quickCats as $qCat): ?>
+            <button type="button" class="cg-adm-pill-btn" data-cat="<?php echo htmlspecialchars($qCat); ?>">
+                + <?php echo htmlspecialchars($qCat); ?>
+            </button>
+            <?php endforeach; ?>
+        </div>
 
-    <div class="cg-adm-album-rows"></div>
+        <div class="cg-adm-album-rows"></div>
+    </div>
 </div>
 
 <script>

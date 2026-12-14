@@ -46,6 +46,7 @@ cg_ensure_dress_code_tables($event);
 cg_ensure_event_floor_plan_table($event);
 $eventMenuPresets = cg_get_menu_category_presets($event);
 $existingEventMenuAlbums = $isEdit ? cg_fetch_event_menu_albums($event, $editId, false)['albums'] : [];
+$initialVenueMenuPayload = ($selectedVenId > 0) ? cg_get_venue_menu_preview_payload($event, $selectedVenId) : null;
 $existingEventDressData = $isEdit ? cg_fetch_event_dress_albums($event, $editId, (string)($data['dress_img'] ?? ''), false) : ['albums' => [], 'flat' => []];
 $existingEventDressAlbums = $existingEventDressData['albums'];
 $existingEventFloorItems = $isEdit ? cg_fetch_event_floor_plans($event, $editId, (string)($data['floor_img'] ?? ''), false)['items'] : [];
@@ -377,6 +378,63 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
                                     .cg-em-picker-btn:hover,
                                     .cg-adm-cat-card label.btn:hover {
                                         color: #ffffff !important;
+                                    }
+                                    .cg-ven-menu-inherit-box {
+                                        background: #ffffff;
+                                        border: 1.5px solid #86efac;
+                                        border-radius: 10px;
+                                        padding: 13px 14px;
+                                        margin-bottom: 12px;
+                                    }
+                                    .cg-ven-menu-inherit-box.is-override {
+                                        border-color: #c7d2fe;
+                                        background: #eef2ff;
+                                    }
+                                    .cg-ven-menu-inherit-box.is-empty {
+                                        border-color: #cbd5e1;
+                                        border-style: dashed;
+                                        background: #ffffff;
+                                        padding: 10px 13px;
+                                    }
+                                    .cg-ven-menu-inherit-head {
+                                        display: flex;
+                                        align-items: flex-start;
+                                        justify-content: space-between;
+                                        flex-wrap: wrap;
+                                        gap: 10px;
+                                        margin-bottom: 10px;
+                                    }
+                                    .cg-ven-menu-inherit-title {
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        color: #0f172a;
+                                        display: flex;
+                                        align-items: center;
+                                        flex-wrap: wrap;
+                                        gap: 6px;
+                                    }
+                                    .cg-ven-menu-inherit-sub {
+                                        font-size: 12px;
+                                        color: #475569;
+                                        margin-top: 3px;
+                                    }
+                                    .cg-ven-menu-pdf-chip {
+                                        display: inline-flex;
+                                        align-items: center;
+                                        gap: 8px;
+                                        padding: 7px 12px;
+                                        border-radius: 8px;
+                                        background: #f8fafc;
+                                        border: 1px solid #cbd5e1;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: #0f172a;
+                                        text-decoration: none;
+                                        margin-top: 6px;
+                                    }
+                                    .cg-ven-menu-pdf-chip:hover {
+                                        background: #f1f5f9;
+                                        color: #e91e63;
                                     }
                                 </style>
 
@@ -955,7 +1013,267 @@ $existingEventCoverItems = $isEdit ? cg_fetch_event_extra_media($event, $editId,
             }
             lastFetchedKey = "";
             resetGeoFeedback();
+            loadVenueMenuForEvent(selectedOption.val());
         });
+
+        // =====================================================================
+        // Automatic Venue -> Event Menu Images Inheritance & Override Controller
+        // Priority: Event Menu Images -> Venue Menu Images -> Upload Option
+        // =====================================================================
+        var venueMenuWidgetRoot = document.getElementById("eventMenuAlbums");
+        var venueMenuSlot = venueMenuWidgetRoot ? venueMenuWidgetRoot.querySelector(".cg-adm-inherited-slot") : null;
+        var venueMenuUploadControls = venueMenuWidgetRoot ? venueMenuWidgetRoot.querySelector(".cg-adm-upload-controls") : null;
+        var venueMenuAddCatBtn = venueMenuWidgetRoot ? venueMenuWidgetRoot.querySelector(".cg-add-custom-cat-btn") : null;
+        var currentVenueMenuData = <?php echo json_encode($initialVenueMenuPayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+        var venueMenuReplaceMode = false;
+        var venueMenuFetchController = null;
+        var showVenueMenuWhileOverridden = false;
+
+        function hasExistingEventMenuPhotos() {
+            if (!venueMenuWidgetRoot) return false;
+            return venueMenuWidgetRoot.querySelectorAll(".cg-adm-existing-box .cg-adm-thumb-tile").length > 0;
+        }
+
+        function getPendingEventMenuPhotosCount() {
+            if (!venueMenuWidgetRoot || typeof venueMenuWidgetRoot._cgGetPendingCount !== "function") return 0;
+            return venueMenuWidgetRoot._cgGetPendingCount();
+        }
+
+        function buildVenueMenuAlbumsPreviewHtml(data) {
+            var html = "";
+            var albums = (data && Array.isArray(data.albums)) ? data.albums : [];
+            albums.forEach(function (alb) {
+                var cnt = alb.count || (alb.items ? alb.items.length : 0);
+                html += '<div class="cg-adm-existing-cat">'
+                    + '<div class="cg-adm-existing-cat-title">'
+                    + '<span>' + escapeHtml(alb.category || "Menu") + '</span>'
+                    + '<span class="badge bg-success" style="font-size:10.5px;">' + cnt + ' page' + (cnt === 1 ? '' : 's') + '</span>'
+                    + '</div>'
+                    + '<div class="cg-adm-thumb-grid">';
+                (alb.items || []).forEach(function (it) {
+                    var url = it.url || it.img || "";
+                    if (!url) return;
+                    html += '<div class="cg-adm-thumb-tile">'
+                        + '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(alb.category || "Venue Menu") + '" '
+                        + 'data-preview-url="' + escapeHtml(url) + '" data-preview-title="' + escapeHtml((data.venue_name || "Venue") + " — " + (alb.category || "Menu")) + '">'
+                        + '</div>';
+                });
+                html += '</div></div>';
+            });
+
+            if (data && data.menu_file && data.menu_file.exists && data.menu_file.is_pdf && data.menu_file.url) {
+                html += '<a href="' + escapeHtml(data.menu_file.url) + '" target="_blank" rel="noopener" class="cg-ven-menu-pdf-chip">'
+                    + '<i class="fa fa-file-pdf text-danger"></i>'
+                    + '<span>Venue Menu PDF: ' + escapeHtml(data.menu_file.filename || "Menu.pdf") + '</span>'
+                    + '<i class="fa fa-external-link-alt" style="font-size:11px; color:#64748b;"></i>'
+                    + '</a>';
+            }
+            return html;
+        }
+
+        function bindVenueMenuPreviewClicks() {
+            if (!venueMenuSlot) return;
+            venueMenuSlot.querySelectorAll("img[data-preview-url]").forEach(function (imgEl) {
+                imgEl.addEventListener("click", function () {
+                    if (window.cgPreviewAlbumImage) {
+                        window.cgPreviewAlbumImage(
+                            imgEl.getAttribute("data-preview-url"),
+                            imgEl.getAttribute("data-preview-title") || "Venue Menu Photo"
+                        );
+                    }
+                });
+            });
+        }
+
+        function renderVenueMenuInheritanceUI() {
+            if (!venueMenuWidgetRoot || !venueMenuSlot) return;
+
+            var hasEventOwn = hasExistingEventMenuPhotos();
+            var pendingCnt = getPendingEventMenuPhotosCount();
+            var selectedVid = parseInt($("#venueDropdown").val() || "0", 10) || 0;
+            var venueHasMenu = !!(currentVenueMenuData && currentVenueMenuData.has_menu && selectedVid > 0 && parseInt(currentVenueMenuData.venue_id, 10) === selectedVid);
+
+            // Priority 1: Event already has saved Event-Specific Menu Images (Overrides Venue Menu)
+            if (hasEventOwn) {
+                if (venueMenuUploadControls) venueMenuUploadControls.style.display = "";
+                if (venueMenuAddCatBtn) venueMenuAddCatBtn.style.display = "";
+
+                var overrideHtml = '<div class="cg-ven-menu-inherit-box is-override">'
+                    + '<div class="cg-ven-menu-inherit-head" style="margin-bottom:' + (venueHasMenu && showVenueMenuWhileOverridden ? '10px' : '0') + ';">'
+                    + '  <div>'
+                    + '    <div class="cg-ven-menu-inherit-title">'
+                    + '      <i class="fa fa-check-circle" style="color:#4f46e5;"></i>'
+                    + '      <span>Using Event-Specific Menu Images</span>'
+                    + '      <span class="badge" style="background:#4f46e5; color:#fff; font-size:10.5px;">Override Active</span>'
+                    + '    </div>'
+                    + '    <div class="cg-ven-menu-inherit-sub">These event menu photos override the venue menu for this event only. Delete all event menu photos below to automatically revert to the venue\'s menu.</div>'
+                    + '  </div>';
+
+                if (venueHasMenu) {
+                    var vTotal = currentVenueMenuData.total_photos || 0;
+                    overrideHtml += '  <button type="button" class="btn btn-outline-secondary btn-xs" id="toggleVenueMenuRefBtn" style="font-weight:600; white-space:nowrap;">'
+                        + '<i class="fa fa-eye me-1"></i>' + (showVenueMenuWhileOverridden ? 'Hide' : 'Preview') + ' Venue Menu (' + vTotal + ')'
+                        + '</button>';
+                }
+                overrideHtml += '</div>';
+                if (venueHasMenu && showVenueMenuWhileOverridden) {
+                    overrideHtml += '<div style="padding-top:10px; border-top:1px dashed #c7d2fe;">'
+                        + '<div style="font-size:11.5px; font-weight:700; color:#475569; margin-bottom:8px;">Venue Menu (' + escapeHtml(currentVenueMenuData.venue_name || "Selected Venue") + ') — Currently Overridden</div>'
+                        + buildVenueMenuAlbumsPreviewHtml(currentVenueMenuData)
+                        + '</div>';
+                }
+                overrideHtml += '</div>';
+
+                venueMenuSlot.innerHTML = overrideHtml;
+                bindVenueMenuPreviewClicks();
+                var refBtn = document.getElementById("toggleVenueMenuRefBtn");
+                if (refBtn) {
+                    refBtn.addEventListener("click", function () {
+                        showVenueMenuWhileOverridden = !showVenueMenuWhileOverridden;
+                        renderVenueMenuInheritanceUI();
+                    });
+                }
+                return;
+            }
+
+            // Priority 2: No Event Menu Images yet, and Selected Venue HAS Menu Images -> Auto-Display Venue Menu!
+            if (venueHasMenu) {
+                var showUploader = venueMenuReplaceMode || pendingCnt > 0;
+                if (venueMenuUploadControls) venueMenuUploadControls.style.display = showUploader ? "" : "none";
+                if (venueMenuAddCatBtn) venueMenuAddCatBtn.style.display = showUploader ? "" : "none";
+
+                var totalPages = currentVenueMenuData.total_photos || 0;
+                var countBadgeLabel = totalPages > 0
+                    ? (totalPages + ' page' + (totalPages === 1 ? '' : 's'))
+                    : 'PDF Menu';
+
+                var boxHtml = '<div class="cg-ven-menu-inherit-box">'
+                    + '<div class="cg-ven-menu-inherit-head">'
+                    + '  <div>'
+                    + '    <div class="cg-ven-menu-inherit-title">'
+                    + '      <i class="fa fa-magic" style="color:#16a34a;"></i>'
+                    + '      <span>Auto-Loaded Venue Menu: ' + escapeHtml(currentVenueMenuData.venue_name || "Selected Venue") + '</span>'
+                    + '      <span class="badge bg-success" style="font-size:10.5px;">' + escapeHtml(countBadgeLabel) + '</span>'
+                    + '    </div>'
+                    + '    <div class="cg-ven-menu-inherit-sub">No manual upload required — these menu images from the venue will automatically display on the Website, Android &amp; iOS apps for this event.</div>'
+                    + '  </div>'
+                    + '  <div class="d-flex align-items-center gap-2">'
+                    + (showUploader
+                        ? '<button type="button" class="btn btn-outline-secondary btn-xs" id="cancelReplaceVenueMenuBtn" style="font-weight:600; white-space:nowrap;"><i class="fa fa-undo me-1"></i>Keep Venue Menu</button>'
+                        : '<button type="button" class="btn btn-outline-primary btn-xs" id="replaceVenueMenuBtn" style="font-weight:600; white-space:nowrap;"><i class="fa fa-upload me-1"></i>Replace / Upload New Images</button>')
+                    + '  </div>'
+                    + '</div>';
+
+                if (pendingCnt > 0) {
+                    boxHtml += '<div class="alert alert-info py-2 px-3 mb-2" style="font-size:12px; border-radius:8px;">'
+                        + '<i class="fa fa-info-circle me-1"></i><strong>' + pendingCnt + ' custom menu photo' + (pendingCnt === 1 ? '' : 's') + ' selected</strong> — saving this event will override the venue menu for this event only.'
+                        + '</div>';
+                }
+
+                boxHtml += buildVenueMenuAlbumsPreviewHtml(currentVenueMenuData) + '</div>';
+                venueMenuSlot.innerHTML = boxHtml;
+                bindVenueMenuPreviewClicks();
+
+                var repBtn = document.getElementById("replaceVenueMenuBtn");
+                if (repBtn) {
+                    repBtn.addEventListener("click", function () {
+                        venueMenuReplaceMode = true;
+                        renderVenueMenuInheritanceUI();
+                    });
+                }
+                var cancelBtn = document.getElementById("cancelReplaceVenueMenuBtn");
+                if (cancelBtn) {
+                    cancelBtn.addEventListener("click", function () {
+                        venueMenuReplaceMode = false;
+                        if (venueMenuWidgetRoot && typeof venueMenuWidgetRoot._cgResetPending === "function") {
+                            venueMenuWidgetRoot._cgResetPending();
+                        } else {
+                            renderVenueMenuInheritanceUI();
+                        }
+                    });
+                }
+                return;
+            }
+
+            // Priority 3: Venue has no menu images (or no venue selected) -> Show normal Upload Option
+            venueMenuReplaceMode = false;
+            if (venueMenuUploadControls) venueMenuUploadControls.style.display = "";
+            if (venueMenuAddCatBtn) venueMenuAddCatBtn.style.display = "";
+
+            if (selectedVid > 0) {
+                var vLabel = (currentVenueMenuData && currentVenueMenuData.venue_name)
+                    ? currentVenueMenuData.venue_name
+                    : ($("#venueDropdown option:selected").data("place-name") || $("#venueDropdown option:selected").text() || "Selected Venue").trim();
+                venueMenuSlot.innerHTML = '<div class="cg-ven-menu-inherit-box is-empty">'
+                    + '<div class="cg-ven-menu-inherit-sub" style="margin-top:0; display:flex; align-items:center; gap:7px;">'
+                    + '<i class="fa fa-info-circle" style="color:#64748b;"></i>'
+                    + '<span>Selected venue (<strong>' + escapeHtml(vLabel) + '</strong>) has no menu images uploaded yet — upload event-specific menu photos below.</span>'
+                    + '</div></div>';
+            } else {
+                venueMenuSlot.innerHTML = '<div class="cg-ven-menu-inherit-box is-empty">'
+                    + '<div class="cg-ven-menu-inherit-sub" style="margin-top:0; display:flex; align-items:center; gap:7px;">'
+                    + '<i class="fa fa-lightbulb" style="color:#e91e63;"></i>'
+                    + '<span>Select a Venue above to automatically load its menu images here, or upload event-specific menu photos below.</span>'
+                    + '</div></div>';
+            }
+        }
+
+        function loadVenueMenuForEvent(rawVid) {
+            var vid = parseInt(rawVid || "0", 10) || 0;
+            if (venueMenuFetchController && typeof venueMenuFetchController.abort === "function") {
+                venueMenuFetchController.abort();
+            }
+            if (vid <= 0) {
+                currentVenueMenuData = null;
+                venueMenuReplaceMode = false;
+                renderVenueMenuInheritanceUI();
+                return;
+            }
+            if (venueMenuSlot && !hasExistingEventMenuPhotos()) {
+                venueMenuSlot.innerHTML = '<div class="cg-ven-menu-inherit-box is-empty">'
+                    + '<div class="cg-ven-menu-inherit-sub" style="margin-top:0;"><i class="fa fa-spinner fa-spin me-1"></i>Loading menu images for selected venue...</div>'
+                    + '</div>';
+            }
+
+            venueMenuFetchController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+            var fd = new FormData();
+            fd.append("type", "get_venue_menu_preview");
+            fd.append("vid", String(vid));
+
+            fetch("include/event.php", {
+                method: "POST",
+                body: fd,
+                credentials: "same-origin",
+                signal: venueMenuFetchController ? venueMenuFetchController.signal : undefined
+            })
+            .then(function (resp) { return resp.json(); })
+            .then(function (data) {
+                if (data && data.Result === "true") {
+                    currentVenueMenuData = data;
+                    if (getPendingEventMenuPhotosCount() === 0) {
+                        venueMenuReplaceMode = false;
+                    }
+                    renderVenueMenuInheritanceUI();
+                } else {
+                    currentVenueMenuData = null;
+                    renderVenueMenuInheritanceUI();
+                }
+            })
+            .catch(function (err) {
+                if (err && err.name === "AbortError") return;
+                currentVenueMenuData = null;
+                renderVenueMenuInheritanceUI();
+            });
+        }
+
+        if (venueMenuWidgetRoot) {
+            venueMenuWidgetRoot.addEventListener("cg:album-updated", function () {
+                renderVenueMenuInheritanceUI();
+            });
+        }
+
+        // Initial render (uses PHP-preloaded venue menu immediately on Edit Event, zero flicker)
+        renderVenueMenuInheritanceUI();
 
         function showGeoStatus(type, html) {
             var clsMap = {
