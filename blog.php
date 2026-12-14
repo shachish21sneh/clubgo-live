@@ -120,18 +120,26 @@ if ($pRes) {
                 </a>
                 <div class="cg-blog-featured-body">
                     <div class="cg-blog-meta">
+                        <?php if (trim((string)($featuredPost['category'] ?? '')) !== ''): ?>
                         <a href="<?php echo htmlspecialchars(cg_blogs_url(cg_slugify($featuredPost['category']))); ?>" class="cg-blog-cat-tag"><?php echo htmlspecialchars($featuredPost['category']); ?></a>
                         <span>•</span>
+                        <?php endif; ?>
                         <span><?php echo date('d M Y', strtotime($featuredPost['published_at'])); ?></span>
+                        <?php if (trim((string)($featuredPost['read_time'] ?? '')) !== ''): ?>
                         <span>•</span>
-                        <span><?php echo htmlspecialchars($featuredPost['read_time'] ?: '4 min read'); ?></span>
+                        <span><?php echo htmlspecialchars($featuredPost['read_time']); ?></span>
+                        <?php endif; ?>
                     </div>
                     <h2 class="cg-blog-featured-title">
                         <a href="<?php echo htmlspecialchars(cg_blog_url($featuredPost)); ?>"><?php echo htmlspecialchars($featuredPost['title']); ?></a>
                     </h2>
-                    <p class="cg-blog-featured-excerpt"><?php echo htmlspecialchars($featuredPost['excerpt']); ?></p>
+                    <?php if (cg_has_rich_text($featuredPost['excerpt'] ?? '')): ?>
+                    <p class="cg-blog-featured-excerpt"><?php echo htmlspecialchars(trim((string)$featuredPost['excerpt'])); ?></p>
+                    <?php endif; ?>
                     <div class="cg-blog-featured-foot">
-                        <span class="cg-blog-author">By <?php echo htmlspecialchars($featuredPost['author'] ?: 'ClubGo Editorial'); ?></span>
+                        <?php if (trim((string)($featuredPost['author'] ?? '')) !== ''): ?>
+                        <span class="cg-blog-author">By <?php echo htmlspecialchars(trim((string)$featuredPost['author'])); ?></span>
+                        <?php endif; ?>
                         <a href="<?php echo htmlspecialchars(cg_blog_url($featuredPost)); ?>" class="btn btn-primary btn-sm btn-pill">
                             Read Full Article
                             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -147,20 +155,28 @@ if ($pRes) {
                 <article class="cg-blog-card">
                     <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>" class="cg-blog-card-media">
                         <img src="<?php echo htmlspecialchars(get_image_url($post['cover_img'])); ?>" alt="<?php echo htmlspecialchars($post['title']); ?>" loading="lazy">
+                        <?php if (trim((string)($post['category'] ?? '')) !== ''): ?>
                         <span class="cg-blog-card-cat"><?php echo htmlspecialchars($post['category']); ?></span>
+                        <?php endif; ?>
                     </a>
                     <div class="cg-blog-card-body">
                         <div class="cg-blog-meta">
                             <span><?php echo date('d M Y', strtotime($post['published_at'])); ?></span>
+                            <?php if (trim((string)($post['read_time'] ?? '')) !== ''): ?>
                             <span>•</span>
-                            <span><?php echo htmlspecialchars($post['read_time'] ?: '4 min read'); ?></span>
+                            <span><?php echo htmlspecialchars($post['read_time']); ?></span>
+                            <?php endif; ?>
                         </div>
                         <h3 class="cg-blog-card-title">
                             <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>"><?php echo htmlspecialchars($post['title']); ?></a>
                         </h3>
-                        <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars($post['excerpt']); ?></p>
+                        <?php if (cg_has_rich_text($post['excerpt'] ?? '')): ?>
+                        <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars(trim((string)$post['excerpt'])); ?></p>
+                        <?php endif; ?>
                         <div class="cg-blog-card-foot">
-                            <span class="cg-blog-author"><?php echo htmlspecialchars($post['author'] ?: 'ClubGo Editorial'); ?></span>
+                            <?php if (trim((string)($post['author'] ?? '')) !== ''): ?>
+                            <span class="cg-blog-author"><?php echo htmlspecialchars(trim((string)$post['author'])); ?></span>
+                            <?php endif; ?>
                             <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>" class="cg-blog-readmore">
                                 Read Story →
                             </a>

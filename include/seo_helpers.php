@@ -533,3 +533,63 @@ if (!function_exists('cg_render_formatted_terms_html')) {
         return $out;
     }
 }
+
+if (!function_exists('cg_has_rich_text')) {
+    /**
+     * Returns true ONLY if the string/HTML contains real visible text (not empty tags like <p><br></p>, <p>&nbsp;</p>, whitespace, or "null")
+     * or an embedded image tag.
+     */
+    function cg_has_rich_text($raw) {
+        if ($raw === null || is_array($raw) || is_object($raw)) {
+            return false;
+        }
+        $str = trim((string)$raw);
+        if ($str === '' || strcasecmp($str, 'null') === 0) {
+            return false;
+        }
+        if (preg_match('/<img\b[^>]+src=/i', $str)) {
+            return true;
+        }
+        $clean = preg_replace('/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/i', '', $str);
+        $clean = strip_tags($clean);
+        $clean = html_entity_decode($clean, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Strip non-breaking spaces and zero-width characters
+        $clean = preg_replace('/[\x{00A0}\x{200B}\x{200C}\x{200D}\x{FEFF}\s]+/u', '', $clean);
+        return ($clean !== '' && strcasecmp($clean, 'null') !== 0);
+    }
+}
+
+if (!function_exists('cg_parse_open_days')) {
+    /**
+     * Parses venue loc_days_json and returns ONLY days (in Mon..Sun order) that have valid start & end times configured by admin.
+     * Each entry: ['day' => 'Friday', 'start' => '20:00', 'end' => '01:00', 'label' => '8:00 PM - 1:00 AM']
+     */
+    function cg_parse_open_days($jsonRaw) {
+        $result = [];
+        if (empty($jsonRaw)) {
+            return $result;
+        }
+        $decoded = is_array($jsonRaw) ? $jsonRaw : json_decode((string)$jsonRaw, true);
+        if (!is_array($decoded)) {
+            return $result;
+        }
+        $allDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        foreach ($allDays as $day) {
+            $d = $decoded[$day] ?? null;
+            if (!is_array($d)) continue;
+            $s = trim((string)($d['start'] ?? ''));
+            $e = trim((string)($d['end'] ?? ''));
+            if ($s === '' || $e === '') continue;
+            $tsS = strtotime($s);
+            $tsE = strtotime($e);
+            if ($tsS === false || $tsE === false) continue;
+            $result[$day] = [
+                'day'   => $day,
+                'start' => $s,
+                'end'   => $e,
+                'label' => date('g:i A', $tsS) . ' - ' . date('g:i A', $tsE),
+            ];
+        }
+        return $result;
+    }
+}

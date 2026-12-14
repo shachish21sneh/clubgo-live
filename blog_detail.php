@@ -114,21 +114,27 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
             <!-- Left: Main Article -->
             <article class="cg-article-main">
                 <header class="cg-article-header">
+                    <?php if (trim((string)($post['category'] ?? '')) !== ''): ?>
                     <a href="<?php echo htmlspecialchars(cg_blogs_url(cg_slugify($post['category']))); ?>" class="cg-blog-cat-tag">
                         <?php echo htmlspecialchars($post['category']); ?>
                     </a>
+                    <?php endif; ?>
                     <h1 class="cg-article-title"><?php echo htmlspecialchars($post['title']); ?></h1>
-                    <?php if (!empty($post['excerpt'])): ?>
-                    <p class="cg-article-lead"><?php echo htmlspecialchars($post['excerpt']); ?></p>
+                    <?php if (cg_has_rich_text($post['excerpt'] ?? '')): ?>
+                    <p class="cg-article-lead"><?php echo htmlspecialchars(trim((string)$post['excerpt'])); ?></p>
                     <?php endif; ?>
 
                     <div class="cg-article-meta-bar">
                         <div class="cg-article-meta-left">
-                            <strong><?php echo htmlspecialchars($post['author'] ?: 'ClubGo Editorial'); ?></strong>
+                            <?php if (trim((string)($post['author'] ?? '')) !== ''): ?>
+                            <strong><?php echo htmlspecialchars(trim((string)$post['author'])); ?></strong>
                             <span>•</span>
+                            <?php endif; ?>
                             <span><?php echo date('d F Y', strtotime($post['published_at'])); ?></span>
+                            <?php if (trim((string)($post['read_time'] ?? '')) !== ''): ?>
                             <span>•</span>
-                            <span><?php echo htmlspecialchars($post['read_time'] ?: '4 min read'); ?></span>
+                            <span><?php echo htmlspecialchars(trim((string)$post['read_time'])); ?></span>
+                            <?php endif; ?>
                             <span>•</span>
                             <span><?php echo number_format((int)$post['views']); ?> views</span>
                         </div>
@@ -145,17 +151,18 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
                 </div>
                 <?php endif; ?>
 
+                <?php
+                $articleHtml = trim((string)($post['content'] ?? ''));
+                if (preg_match('/^<ol\b[^>]*>\s*<li\b[^>]*>(.*)<\/li>\s*<\/ol>$/is', $articleHtml, $mOl)
+                    && substr_count(strtolower($mOl[1]), '<li') === 0) {
+                    $articleHtml = $mOl[1];
+                }
+                if (cg_has_rich_text($articleHtml)):
+                ?>
                 <div class="cg-article-prose">
-                    <?php
-                    $articleHtml = trim((string)($post['content'] ?? ''));
-                    // Unwrap stray single-item <ol><li>...</li></ol> wrappers from copy-pasted rich text
-                    if (preg_match('/^<ol\b[^>]*>\s*<li\b[^>]*>(.*)<\/li>\s*<\/ol>$/is', $articleHtml, $mOl)
-                        && substr_count(strtolower($mOl[1]), '<li') === 0) {
-                        $articleHtml = $mOl[1];
-                    }
-                    echo $articleHtml;
-                    ?>
+                    <?php echo $articleHtml; ?>
                 </div>
+                <?php endif; ?>
 
                 <?php if (!empty($tagsList)): ?>
                 <div class="cg-article-tags">
@@ -213,22 +220,30 @@ $shareText = urlencode($post['title'] . ' — ' . $canonicalUrl);
             <div class="cg-blog-grid">
                 <?php foreach ($relatedPosts as $rp): ?>
                 <article class="cg-blog-card">
-                    <a href="<?php echo htmlspecialchars(cg_blog_url($rp)); ?>" class="cg-blog-card-media">
-                        <img src="<?php echo htmlspecialchars(get_image_url($rp['cover_img'])); ?>" alt="<?php echo htmlspecialchars($rp['title']); ?>" loading="lazy">
-                        <span class="cg-blog-card-cat"><?php echo htmlspecialchars($rp['category']); ?></span>
-                    </a>
-                    <div class="cg-blog-card-body">
-                        <div class="cg-blog-meta">
-                            <span><?php echo date('d M Y', strtotime($rp['published_at'])); ?></span>
-                            <span>•</span>
-                            <span><?php echo htmlspecialchars($rp['read_time'] ?: '4 min read'); ?></span>
-                        </div>
-                        <h3 class="cg-blog-card-title">
-                            <a href="<?php echo htmlspecialchars(cg_blog_url($rp)); ?>"><?php echo htmlspecialchars($rp['title']); ?></a>
-                        </h3>
-                        <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars($rp['excerpt']); ?></p>
-                        <div class="cg-blog-card-foot">
-                            <span class="cg-blog-author"><?php echo htmlspecialchars($rp['author'] ?: 'ClubGo Editorial'); ?></span>
+                        <a href="<?php echo htmlspecialchars(cg_blog_url($rp)); ?>" class="cg-blog-card-media">
+                            <img src="<?php echo htmlspecialchars(get_image_url($rp['cover_img'])); ?>" alt="<?php echo htmlspecialchars($rp['title']); ?>" loading="lazy">
+                            <?php if (trim((string)($rp['category'] ?? '')) !== ''): ?>
+                            <span class="cg-blog-card-cat"><?php echo htmlspecialchars($rp['category']); ?></span>
+                            <?php endif; ?>
+                        </a>
+                        <div class="cg-blog-card-body">
+                            <div class="cg-blog-meta">
+                                <span><?php echo date('d M Y', strtotime($rp['published_at'])); ?></span>
+                                <?php if (trim((string)($rp['read_time'] ?? '')) !== ''): ?>
+                                <span>•</span>
+                                <span><?php echo htmlspecialchars($rp['read_time']); ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <h3 class="cg-blog-card-title">
+                                <a href="<?php echo htmlspecialchars(cg_blog_url($rp)); ?>"><?php echo htmlspecialchars($rp['title']); ?></a>
+                            </h3>
+                            <?php if (cg_has_rich_text($rp['excerpt'] ?? '')): ?>
+                            <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars(trim((string)$rp['excerpt'])); ?></p>
+                            <?php endif; ?>
+                            <div class="cg-blog-card-foot">
+                                <?php if (trim((string)($rp['author'] ?? '')) !== ''): ?>
+                                <span class="cg-blog-author"><?php echo htmlspecialchars(trim((string)$rp['author'])); ?></span>
+                                <?php endif; ?>
                             <a href="<?php echo htmlspecialchars(cg_blog_url($rp)); ?>" class="cg-blog-readmore">Read Story →</a>
                         </div>
                     </div>

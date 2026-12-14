@@ -9,9 +9,9 @@ $evDateObj   = $evDateStr !== '' ? date_create($evDateStr) : false;
 $evImg       = !empty($ev['cover_img']) ? $ev['cover_img'] : ($ev['img'] ?? '');
 $evTitle     = cg_strip_phone_numbers($ev['title'] ?? '');
 $evUrl       = cg_event_url($ev);
-$evVenue     = trim((string)($ev['place_name'] ?: ($ev['address'] ?: 'Venue TBA')));
-$evTimeStart = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) : 'TBA';
-$evTimeRange = $evTimeStart . (!empty($ev['etime']) ? (' – ' . date('g:i A', strtotime($ev['etime']))) : ' onwards');
+$evVenue     = trim((string)($ev['place_name'] ?: ($ev['address'] ?? '')));
+$evTimeStart = !empty(trim((string)($ev['stime'] ?? ''))) ? date('g:i A', strtotime($ev['stime'])) : '';
+$evTimeRange = $evTimeStart !== '' ? ($evTimeStart . (!empty(trim((string)($ev['etime'] ?? ''))) ? (' – ' . date('g:i A', strtotime($ev['etime']))) : ' onwards')) : '';
 $evDayShort  = $evDateObj ? date_format($evDateObj, 'D') : '';
 $evDateChip  = $evDateObj ? date_format($evDateObj, 'd M') : 'Live';
 
@@ -44,7 +44,7 @@ $evPriceLabel   = $isEvRsvp
     : ((($ev['min_price'] ?? 0) > 0 || $evHasPaidToo) ? 'Starts from' : 'Entry');
 
 $evCardCurr   = $set['currency'] ?? '₹';
-$evPrimaryCat = trim((string)($ev['primary_cat'] ?? 'DJ Night'));
+$evPrimaryCat = trim((string)($ev['primary_cat'] ?? ''));
 $evCatCsv     = implode(',', array_map('intval', $ev['cat_ids'] ?? []));
 $evGoingCount = (int)($ev['total_members'] ?? 0);
 if ($evGoingCount <= 0) {
@@ -109,7 +109,9 @@ $evPerks = array_slice($evPerks, 0, 2);
                         Top Pick
                     </span>
                 <?php endif; ?>
+                <?php if ($evPrimaryCat !== ''): ?>
                 <span class="cg-dyn-cat-pill"><?php echo htmlspecialchars($evPrimaryCat); ?></span>
+                <?php endif; ?>
             </div>
             <span class="cg-going-pill" title="Verified ClubGo interest">
                 <span class="cg-going-dot"></span>
@@ -123,20 +125,26 @@ $evPerks = array_slice($evPerks, 0, 2);
             <a href="<?php echo htmlspecialchars($evUrl); ?>"><?php echo htmlspecialchars($evTitle); ?></a>
         </h3>
 
+        <?php if ($evVenue !== '' || $evTimeRange !== ''): ?>
         <div class="cg-dyn-meta-box">
+            <?php if ($evVenue !== ''): ?>
             <div class="cg-dyn-meta-row">
                 <span class="cg-meta-ico cg-meta-ico-pin">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 </span>
                 <span class="cg-dyn-meta-text"><?php echo htmlspecialchars($evVenue); ?></span>
             </div>
+            <?php endif; ?>
+            <?php if ($evTimeRange !== ''): ?>
             <div class="cg-dyn-meta-row">
                 <span class="cg-meta-ico cg-meta-ico-time">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </span>
                 <span class="cg-dyn-meta-text"><?php echo ($evDayShort !== '' ? ($evDayShort . ', ') : '') . htmlspecialchars($evTimeRange); ?></span>
             </div>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
 
         <?php if (!empty($evPerks)): ?>
         <div class="cg-dyn-perks">

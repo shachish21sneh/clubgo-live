@@ -108,7 +108,10 @@ if (!empty($venue['loc_category_id'])) {
     $vcIds = array_filter(array_map('intval', explode(',', $venue['loc_category_id'])));
     if (!empty($vcIds)) {
         $vcRes = $event->query("SELECT name FROM tbl_venue_category WHERE id IN (" . implode(',', $vcIds) . ") AND status='A'");
-        if ($vcRes) while ($vc = $vcRes->fetch_assoc()) $venueCatsList[] = $vc['name'];
+        if ($vcRes) while ($vc = $vcRes->fetch_assoc()) {
+            $nm = trim((string)($vc['name'] ?? ''));
+            if ($nm !== '') $venueCatsList[] = $nm;
+        }
     }
 }
 
@@ -118,7 +121,10 @@ if (!empty($venue['loc_cuisines_id'])) {
     $cIds = array_filter(array_map('intval', explode(',', $venue['loc_cuisines_id'])));
     if (!empty($cIds)) {
         $cRes = $event->query("SELECT name FROM tbl_cuisines WHERE id IN (" . implode(',', $cIds) . ")");
-        if ($cRes) while ($c = $cRes->fetch_assoc()) $cuisinesList[] = $c['name'];
+        if ($cRes) while ($c = $cRes->fetch_assoc()) {
+            $nm = trim((string)($c['name'] ?? ''));
+            if ($nm !== '') $cuisinesList[] = $nm;
+        }
     }
 }
 
@@ -128,7 +134,10 @@ if (!empty($venue['loc_facilities_id'])) {
     $fIds = array_filter(array_map('intval', explode(',', $venue['loc_facilities_id'])));
     if (!empty($fIds)) {
         $fRes = $event->query("SELECT name FROM tbl_facilities WHERE id IN (" . implode(',', $fIds) . ")");
-        if ($fRes) while ($f = $fRes->fetch_assoc()) $facilitiesList[] = $f['name'];
+        if ($fRes) while ($f = $fRes->fetch_assoc()) {
+            $nm = trim((string)($f['name'] ?? ''));
+            if ($nm !== '') $facilitiesList[] = $nm;
+        }
     }
 }
 
@@ -138,7 +147,10 @@ if (!empty($venue['loc_known_for'])) {
     $kIds = array_filter(array_map('intval', explode(',', $venue['loc_known_for'])));
     if (!empty($kIds)) {
         $kRes = $event->query("SELECT name FROM tbl_known_for WHERE id IN (" . implode(',', $kIds) . ")");
-        if ($kRes) while ($k = $kRes->fetch_assoc()) $knownList[] = $k['name'];
+        if ($kRes) while ($k = $kRes->fetch_assoc()) {
+            $nm = trim((string)($k['name'] ?? ''));
+            if ($nm !== '') $knownList[] = $nm;
+        }
     }
 }
 
@@ -148,7 +160,9 @@ if (!empty($venue['loc_package_id'])) {
     $pIds = array_filter(array_map('intval', explode(',', $venue['loc_package_id'])));
     if (!empty($pIds)) {
         $pRes = $event->query("SELECT pi.name, p.title AS pkg_title, p.price AS pkg_price FROM tbl_package_items pi LEFT JOIN tbl_package p ON pi.package_id = p.id WHERE pi.id IN (" . implode(',', $pIds) . ")");
-        if ($pRes) while ($pk = $pRes->fetch_assoc()) $packagesList[] = $pk;
+        if ($pRes) while ($pk = $pRes->fetch_assoc()) {
+            if (trim((string)($pk['name'] ?? '')) !== '') $packagesList[] = $pk;
+        }
     }
 }
 
@@ -182,25 +196,18 @@ $venueMenuViewerPayload = array_map(function ($alb) {
     ];
 }, $venueMenuAlbums);
 
-// Parse 7-Day Opening Hours Schedule (mirrors _buildOpeningHoursSection in VenueDetail.dart)
-$scheduleMap = [];
-if (!empty($venue['loc_days_json'])) {
-    $decodedSched = json_decode($venue['loc_days_json'], true);
-    if (is_array($decodedSched)) $scheduleMap = $decodedSched;
-}
-$allDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-$hasAnyOpenDay = false;
-foreach ($allDays as $_dCheck) {
-    if (!empty($scheduleMap[$_dCheck]['start']) && !empty($scheduleMap[$_dCheck]['end'])) {
-        $hasAnyOpenDay = true;
-        break;
-    }
-}
+// Parse ONLY configured Opening Hours days (hide entire section & unfilled days when admin left them empty)
+$openDaysList = cg_parse_open_days($venue['loc_days_json'] ?? '');
+$hasAnyOpenDay = !empty($openDaysList);
 $todayName = date('l');
-$todayTiming = $hasAnyOpenDay ? 'Closed' : 'Check with venue';
-if (!empty($scheduleMap[$todayName]['start']) && !empty($scheduleMap[$todayName]['end'])) {
-    $todayTiming = date('g:i A', strtotime($scheduleMap[$todayName]['start'])) . ' - ' . date('g:i A', strtotime($scheduleMap[$todayName]['end']));
-}
+$todayTiming = isset($openDaysList[$todayName]) ? $openDaysList[$todayName]['label'] : '';
+$openDaysSummary = $hasAnyOpenDay
+    ? implode(', ', array_map(function ($d) { return substr($d, 0, 3); }, array_keys($openDaysList)))
+    : '';
+$hasVenueAbout = cg_has_rich_text($venue['loc_description'] ?? '');
+$hasVenueHeadline = cg_has_rich_text($venue['loc_customer_headlines'] ?? '');
+$hasVenueLocation = ($venueLoc['raw_place'] !== '' || $venueLoc['address'] !== '' || trim((string)($venue['city_name'] ?? '')) !== '');
+$hasVenueDetailsCard = ($hasAnyOpenDay || !empty($cuisinesList) || !empty($facilitiesList) || !empty($knownList) || !empty($packagesList));
 
 // Fetch Categories Map for Venue Events
 $catMap = [];
@@ -278,6 +285,7 @@ if (!empty($venue['loc_similer_venue'])) {
                         $venueHeroSliderUrls[] = $resolvedUrl;
                     }
                 }
+                <?php if (!empty($venueHeroSliderUrls)):
                 $cgHeroSliderConfig = [
                     'id'          => 'venueHeroSlider',
                     'images'      => $venueHeroSliderUrls,
@@ -286,21 +294,26 @@ if (!empty($venue['loc_similer_venue'])) {
                     'autoplay_ms' => 4500,
                 ];
                 include 'includes/hero_slider.php';
-                ?>
+                endif; ?>
 
                 <!-- Venue Info Card -->
                 <div class="detail-info-card">
                     <div class="cg-detail-title-row">
                         <div style="min-width:0; flex:1;">
+                            <?php $vCityLabel = trim((string)($venue['city_name'] ?? '')); ?>
+                            <?php if ($vCityLabel !== '' || !empty($venueCatsList)): ?>
                             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                                <span class="badge badge-primary"><?php echo htmlspecialchars($venue['city_name'] ?? 'Nightlife'); ?></span>
+                                <?php if ($vCityLabel !== ''): ?>
+                                    <span class="badge badge-primary"><?php echo htmlspecialchars($vCityLabel); ?></span>
+                                <?php endif; ?>
                                 <?php foreach ($venueCatsList as $vcName): ?>
                                     <span class="badge" style="background:var(--bg-alt); color:var(--text-secondary); border:1px solid var(--border);"><?php echo htmlspecialchars($vcName); ?></span>
                                 <?php endforeach; ?>
                             </div>
+                            <?php endif; ?>
                             <h1 class="cg-detail-h1"><?php echo htmlspecialchars($venue['loc_title']); ?></h1>
-                            <?php if (!empty($venue['loc_customer_headlines'])): ?>
-                            <p style="color:var(--text-muted); font-size:14px; margin-top:6px;"><?php echo htmlspecialchars($venue['loc_customer_headlines']); ?></p>
+                            <?php if ($hasVenueHeadline): ?>
+                            <p style="color:var(--text-muted); font-size:14px; margin-top:6px;"><?php echo htmlspecialchars(trim((string)$venue['loc_customer_headlines'])); ?></p>
                             <?php endif; ?>
                         </div>
                         <button type="button" class="bookmark-btn <?php echo $isVenueBookmarked ? 'active' : ''; ?>" data-vid="<?php echo $vid; ?>" style="position:static; flex-shrink:0;" aria-label="Save Venue">
@@ -308,51 +321,72 @@ if (!empty($venue['loc_similer_venue'])) {
                         </button>
                     </div>
 
-                    <!-- Meta Grid -->
-                    <div class="detail-meta-grid">
+                    <!-- Meta Grid (only show blocks that have real data from admin) -->
+                    <?php if ($hasAnyOpenDay || $hasVenueLocation): ?>
+                    <div class="detail-meta-grid" style="<?php echo (!$hasAnyOpenDay || !$hasVenueLocation) ? 'grid-template-columns:1fr;' : ''; ?>">
+                        <?php if ($hasAnyOpenDay): ?>
                         <div class="detail-meta-item">
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             </div>
                             <div>
-                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Today (<?php echo $todayName; ?>)</div>
-                                <div style="font-weight:700; font-size:14px; color:<?php echo $todayTiming === 'Closed' ? 'var(--danger)' : 'var(--text-main)'; ?>;">
-                                    <?php echo htmlspecialchars($todayTiming); ?>
-                                </div>
+                                <?php if ($todayTiming !== ''): ?>
+                                    <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Today (<?php echo $todayName; ?>)</div>
+                                    <div style="font-weight:700; font-size:14px; color:var(--text-main);">
+                                        <?php echo htmlspecialchars($todayTiming); ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Open Days</div>
+                                    <div style="font-weight:700; font-size:14px; color:var(--text-main);">
+                                        <?php echo htmlspecialchars($openDaysSummary); ?>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($venueEvents)): ?>
                                 <div style="font-size:12px; color:var(--success); font-weight:600;">
-                                    <?php echo !empty($venueEvents) ? (count($venueEvents) . ' Upcoming Event(s)') : 'Verified Club Partner'; ?>
+                                    <?php echo count($venueEvents) . ' Upcoming Event(s)'; ?>
                                 </div>
+                                <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
 
+                        <?php if ($hasVenueLocation): ?>
                         <div class="detail-meta-item">
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </div>
                             <div style="flex:1; min-width:0;">
-                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">City &amp; Location</div>
+                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location</div>
+                                <?php
+                                $vMetaPrimary = ($venueLoc['raw_place'] !== '') ? $venueLoc['raw_place'] : $vCityLabel;
+                                if ($vMetaPrimary !== ''):
+                                ?>
                                 <div style="font-weight:700; font-size:14px;">
                                     <?php
-                                    $vMetaPrimary = ($venueLoc['raw_place'] !== '') ? $venueLoc['raw_place'] : ($venue['city_name'] ?? 'DelhiNCR');
                                     echo htmlspecialchars($vMetaPrimary);
-                                    if ($venueLoc['raw_place'] !== '' && !empty($venue['city_name']) && stripos($vMetaPrimary, $venue['city_name']) === false) {
-                                        echo ' <span style="font-weight:600; color:var(--text-muted);">• ' . htmlspecialchars($venue['city_name']) . '</span>';
+                                    if ($venueLoc['raw_place'] !== '' && $vCityLabel !== '' && stripos($vMetaPrimary, $vCityLabel) === false) {
+                                        echo ' <span style="font-weight:600; color:var(--text-muted);">• ' . htmlspecialchars($vCityLabel) . '</span>';
                                     }
                                     ?>
                                 </div>
+                                <?php endif; ?>
                                 <?php if ($venueLoc['address'] !== ''): ?>
                                 <div style="font-size:13px; color:var(--text-muted); margin:3px 0 6px; line-height:1.45;"><?php echo htmlspecialchars($venueLoc['address']); ?></div>
                                 <?php endif; ?>
+                                <?php if (!empty($venueLoc['map_query'])): ?>
                                 <a href="https://www.google.com/maps/search/?api=1&query=<?php echo urlencode($venueLoc['map_query']); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary);">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
                                     Get Direction →
                                 </a>
+                                <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
+                    <?php endif; ?>
 
-                    <!-- About Venue -->
-                    <?php if (!empty($venue['loc_description'])): ?>
+                    <!-- About Venue (hidden when empty or blank rich-text HTML) -->
+                    <?php if ($hasVenueAbout): ?>
                     <div style="margin-top:20px; padding-top:20px; border-top:1px solid var(--border-light);">
                         <h3 style="font-size:17px; font-weight:800; margin-bottom:10px;">About Venue</h3>
                         <div class="cg-prose-content" style="font-size:15px; color:var(--text-secondary); line-height:1.7;">
@@ -461,25 +495,21 @@ if (!empty($venue['loc_similer_venue'])) {
                 </div>
                 <?php endif; ?>
 
-                <!-- Opening Hours, Cuisines, Facilities, Known For, Packages (exact mirror of VenueDetail.dart) -->
+                <!-- Opening Hours, Cuisines, Facilities, Known For, Packages (hidden completely when all are empty) -->
+                <?php if ($hasVenueDetailsCard): $_vDetFirst = true; ?>
                 <div class="detail-info-card">
                     <div style="display:flex; flex-direction:column; gap:24px;">
-                        <!-- Opening Hours (7-day table shown only when schedule is configured) -->
-                        <?php if ($hasAnyOpenDay): ?>
+                        <!-- Opening Hours (only configured open days — hidden when empty) -->
+                        <?php if ($hasAnyOpenDay): $_vDetFirst = false; ?>
                         <div>
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Opening Hours</h3>
                             <div class="cg-hours-list">
-                                <?php foreach ($allDays as $day):
-                                    $dayData = $scheduleMap[$day] ?? null;
-                                    $timeText = 'Closed';
-                                    if (!empty($dayData['start']) && !empty($dayData['end'])) {
-                                        $timeText = date('g:i A', strtotime($dayData['start'])) . ' - ' . date('g:i A', strtotime($dayData['end']));
-                                    }
+                                <?php foreach ($openDaysList as $day => $dayInfo):
                                     $isTodayRow = ($day === $todayName);
                                 ?>
                                 <div class="cg-hours-row <?php echo $isTodayRow ? 'today' : ''; ?>">
-                                    <span><?php echo $day; ?><?php echo $isTodayRow ? ' <small class="badge badge-primary" style="margin-left:6px; font-size:10px;">Today</small>' : ''; ?></span>
-                                    <strong style="color:<?php echo $timeText === 'Closed' ? 'var(--danger)' : 'var(--text-main)'; ?>;"><?php echo htmlspecialchars($timeText); ?></strong>
+                                    <span><?php echo htmlspecialchars($day); ?><?php echo $isTodayRow ? ' <small class="badge badge-primary" style="margin-left:6px; font-size:10px;">Today</small>' : ''; ?></span>
+                                    <strong style="color:var(--text-main);"><?php echo htmlspecialchars($dayInfo['label']); ?></strong>
                                 </div>
                                 <?php endforeach; ?>
                             </div>
@@ -488,7 +518,7 @@ if (!empty($venue['loc_similer_venue'])) {
 
                         <!-- Cuisines -->
                         <?php if (!empty($cuisinesList)): ?>
-                        <div style="padding-top:18px; border-top:1px solid var(--border-light);">
+                        <div style="<?php echo $_vDetFirst ? '' : 'padding-top:18px; border-top:1px solid var(--border-light);'; $_vDetFirst = false; ?>">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Cuisines</h3>
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 <?php foreach ($cuisinesList as $cItem): ?>
@@ -500,7 +530,7 @@ if (!empty($venue['loc_similer_venue'])) {
 
                         <!-- Facilities -->
                         <?php if (!empty($facilitiesList)): ?>
-                        <div style="padding-top:18px; border-top:1px solid var(--border-light);">
+                        <div style="<?php echo $_vDetFirst ? '' : 'padding-top:18px; border-top:1px solid var(--border-light);'; $_vDetFirst = false; ?>">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Facilities</h3>
                             <div class="cg-auto-feature-grid">
                                 <?php foreach ($facilitiesList as $fItem): ?>
@@ -515,7 +545,7 @@ if (!empty($venue['loc_similer_venue'])) {
 
                         <!-- Known For -->
                         <?php if (!empty($knownList)): ?>
-                        <div style="padding-top:18px; border-top:1px solid var(--border-light);">
+                        <div style="<?php echo $_vDetFirst ? '' : 'padding-top:18px; border-top:1px solid var(--border-light);'; $_vDetFirst = false; ?>">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Known For</h3>
                             <div class="cg-auto-feature-grid">
                                 <?php foreach ($knownList as $kItem): ?>
@@ -530,7 +560,7 @@ if (!empty($venue['loc_similer_venue'])) {
 
                         <!-- Packages -->
                         <?php if (!empty($packagesList)): ?>
-                        <div style="padding-top:18px; border-top:1px solid var(--border-light);">
+                        <div style="<?php echo $_vDetFirst ? '' : 'padding-top:18px; border-top:1px solid var(--border-light);'; $_vDetFirst = false; ?>">
                             <h3 style="font-size:17px; font-weight:800; margin-bottom:12px;">Packages</h3>
                             <div class="cg-auto-feature-grid">
                                 <?php foreach ($packagesList as $pk):
@@ -554,6 +584,7 @@ if (!empty($venue['loc_similer_venue'])) {
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- VENUE EVENTS (shown only when this venue is assigned/chosen in active upcoming events) -->
                 <?php if (!empty($venueEvents)): ?>
@@ -691,13 +722,21 @@ if (!empty($venue['loc_similer_venue'])) {
                             <?php endforeach; ?>
                         </div>
                     <?php else: ?>
+                        <?php if ($hasAnyOpenDay || $vCityLabel !== '' || !empty($cuisinesList)): ?>
                         <div style="font-size:13px; display:flex; flex-direction:column; gap:8px;">
-                            <div><strong>Today (<?php echo $todayName; ?>):</strong> <span style="color:<?php echo $todayTiming === 'Closed' ? 'var(--danger)' : 'var(--success)'; ?>; font-weight:700;"><?php echo htmlspecialchars($todayTiming); ?></span></div>
-                            <div><strong>City:</strong> <?php echo htmlspecialchars($venue['city_name'] ?? 'DelhiNCR'); ?></div>
+                            <?php if ($hasAnyOpenDay && $todayTiming !== ''): ?>
+                            <div><strong>Today (<?php echo $todayName; ?>):</strong> <span style="color:var(--success); font-weight:700;"><?php echo htmlspecialchars($todayTiming); ?></span></div>
+                            <?php elseif ($hasAnyOpenDay): ?>
+                            <div><strong>Open Days:</strong> <span style="color:var(--text-main); font-weight:700;"><?php echo htmlspecialchars($openDaysSummary); ?></span></div>
+                            <?php endif; ?>
+                            <?php if ($vCityLabel !== ''): ?>
+                            <div><strong>City:</strong> <?php echo htmlspecialchars($vCityLabel); ?></div>
+                            <?php endif; ?>
                             <?php if (!empty($cuisinesList)): ?>
                             <div><strong>Cuisines:</strong> <?php echo htmlspecialchars(implode(', ', array_slice($cuisinesList, 0, 4))); ?></div>
                             <?php endif; ?>
                         </div>
+                        <?php endif; ?>
                         <a href="events" class="btn btn-primary btn-lg w-100">
                             Explore All Upcoming Parties
                         </a>

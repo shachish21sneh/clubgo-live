@@ -105,26 +105,18 @@ if (!empty($venueIds)) {
 
 $todayDayName = date('l');
 function getVenueTodayHours($venue, $dayName) {
-    if (!empty($venue['loc_days_json'])) {
-        $sched = json_decode($venue['loc_days_json'], true);
-        if (is_array($sched)) {
-            if (!empty($sched[$dayName]['start']) && !empty($sched[$dayName]['end'])) {
-                $s = date('g:i A', strtotime($sched[$dayName]['start']));
-                $e = date('g:i A', strtotime($sched[$dayName]['end']));
-                return $s . ' - ' . $e;
-            }
-            // Show first open day if closed today
-            foreach ($sched as $d => $times) {
-                if (!empty($times['start']) && !empty($times['end'])) {
-                    return 'Open ' . substr($d, 0, 3) . ' (' . date('g:i A', strtotime($times['start'])) . ')';
-                }
-            }
+    $openDays = cg_parse_open_days($venue['loc_days_json'] ?? '');
+    if (!empty($openDays)) {
+        if (isset($openDays[$dayName])) {
+            return $openDays[$dayName]['label'];
         }
+        $first = reset($openDays);
+        return 'Open ' . substr($first['day'], 0, 3) . ' (' . date('g:i A', strtotime($first['start'])) . ')';
     }
-    if (!empty($venue['loc_start_time']) && $venue['loc_start_time'] !== '00:00:00') {
+    if (!empty($venue['loc_start_time']) && $venue['loc_start_time'] !== '00:00:00' && !empty($venue['loc_end_time']) && $venue['loc_end_time'] !== '00:00:00') {
         return date('g:i A', strtotime($venue['loc_start_time'])) . ' - ' . date('g:i A', strtotime($venue['loc_end_time']));
     }
-    return 'Open Tonight';
+    return '';
 }
 ?>
 
@@ -164,7 +156,9 @@ function getVenueTodayHours($venue, $dayName) {
                     <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" style="display:block; width:100%; height:100%;">
                         <img src="<?php echo htmlspecialchars(get_image_url($vImg)); ?>" alt="<?php echo htmlspecialchars($ve['loc_title']); ?>" loading="lazy">
                     </a>
-                    <span class="venue-city-pill"><?php echo htmlspecialchars($ve['city_name'] ?? 'ClubGo'); ?></span>
+                    <?php if (trim((string)($ve['city_name'] ?? '')) !== ''): ?>
+                    <span class="venue-city-pill"><?php echo htmlspecialchars($ve['city_name']); ?></span>
+                    <?php endif; ?>
                     <?php if ($evCount > 0): ?>
                         <span class="badge badge-accent" style="position:absolute; bottom:12px; left:12px; box-shadow:0 2px 8px rgba(0,0,0,0.2);">
                             <?php echo $evCount; ?> <?php echo $evCount === 1 ? 'Event' : 'Events'; ?>
@@ -178,12 +172,16 @@ function getVenueTodayHours($venue, $dayName) {
                     <h3 class="venue-card-title">
                         <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
                     </h3>
-                    <p class="venue-cuisines"><?php echo htmlspecialchars($ve['loc_customer_headlines'] ?: 'Cocktails, DJ & Nightlife'); ?></p>
+                    <?php if (cg_has_rich_text($ve['loc_customer_headlines'] ?? '')): ?>
+                    <p class="venue-cuisines"><?php echo htmlspecialchars(trim((string)$ve['loc_customer_headlines'])); ?></p>
+                    <?php endif; ?>
                     
+                    <?php if ($todayHrs !== ''): ?>
                     <div class="venue-timing" style="margin-bottom:12px;">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span><?php echo htmlspecialchars($todayHrs); ?></span>
                     </div>
+                    <?php endif; ?>
 
                     <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" class="btn btn-primary btn-sm w-100" style="margin-top:auto;">
                         <?php echo $evCount > 0 ? 'View Venue & Book Events' : 'View Venue Details'; ?>

@@ -577,27 +577,35 @@ $headerTimeText = !empty($ev['stime']) ? date('g:i A', strtotime($ev['stime'])) 
                 <span id="modalSavingsText">You save ₹0.00</span>
             </div>
 
-            <!-- Collapsible Terms Preview -->
+            <!-- Collapsible Terms Preview (only rendered when admin entered terms or disclaimer) -->
+            <?php
+            $btHasTerms = cg_has_rich_text($ev['term_and_condition'] ?? '');
+            $btHasDisclaimer = cg_has_rich_text($ev['disclaimer'] ?? '');
+            $btHasAnyTerms = ($btHasTerms || $btHasDisclaimer);
+            ?>
+            <?php if ($btHasAnyTerms): ?>
             <div id="termsPreviewBox" style="display:none; max-height:220px; overflow-y:auto; padding:12px; background:var(--bg-alt); border-radius:var(--radius-sm); border:1px solid var(--border); margin-bottom:14px;">
-                <?php
-                $modalTermsHtml = !empty(trim(strip_tags((string)($ev['term_and_condition'] ?? ''))))
-                    ? $ev['term_and_condition']
-                    : '<ul><li>Valid physical Govt ID proof is mandatory (21+).</li><li>Club rules and couple ratio policies apply at entry.</li></ul>';
-                echo cg_render_formatted_terms_html($modalTermsHtml, true);
-                ?>
-                <?php if (!empty(trim(strip_tags((string)($ev['disclaimer'] ?? ''))))): ?>
-                    <div class="cg-terms-disclaimer-box" style="margin-top:10px; padding:10px 12px; font-size:12px;">
+                <?php if ($btHasTerms): ?>
+                    <?php echo cg_render_formatted_terms_html($ev['term_and_condition'], true); ?>
+                <?php endif; ?>
+                <?php if ($btHasDisclaimer): ?>
+                    <div class="cg-terms-disclaimer-box" style="<?php echo $btHasTerms ? 'margin-top:10px;' : 'margin-top:0;'; ?> padding:10px 12px; font-size:12px;">
                         <strong>Disclaimer:</strong> <?php echo nl2br(htmlspecialchars(trim(html_entity_decode(strip_tags((string)$ev['disclaimer']), ENT_QUOTES | ENT_HTML5, 'UTF-8')))); ?>
                     </div>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
 
             <!-- Required Terms Checkbox (mirrors ticket.dart lines 2258-2299) -->
             <label style="display:flex; align-items:flex-start; gap:10px; font-size:13px; color:var(--text-secondary); cursor:pointer; margin:16px 0 18px;">
                 <input type="checkbox" id="acceptTermsCheckbox" style="width:18px; height:18px; margin-top:2px; accent-color:var(--primary); cursor:pointer; flex-shrink:0;">
                 <span>
+                    <?php if ($btHasAnyTerms): ?>
                     I confirm that I've reviewed the booking summary and agree to the
-                    <a href="javascript:void(0);" onclick="event.preventDefault(); const box = document.getElementById('termsPreviewBox'); box.style.display = (box.style.display === 'none' ? 'block' : 'none');" style="color:var(--primary); font-weight:700; text-decoration:underline;">terms and conditions.</a>
+                    <a href="javascript:void(0);" onclick="event.preventDefault(); const box = document.getElementById('termsPreviewBox'); if (box) box.style.display = (box.style.display === 'none' ? 'block' : 'none');" style="color:var(--primary); font-weight:700; text-decoration:underline;">terms and conditions.</a>
+                    <?php else: ?>
+                    I confirm that I've reviewed the booking summary and wish to proceed.
+                    <?php endif; ?>
                 </span>
             </label>
 

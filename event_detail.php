@@ -98,9 +98,16 @@ require_once 'includes/header.php'; ?>
 
 $currency = $set['currency'] ?? '₹';
 $currentUid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-$sdate = date_create($ev['sdate']);
+$sdate = !empty($ev['sdate']) ? date_create($ev['sdate']) : false;
 $formattedDate = $sdate ? date_format($sdate, 'l, d F Y') : '';
-$formattedTime = date("g:i A", strtotime($ev['stime'])) . ' to ' . date("g:i A", strtotime($ev['etime']));
+$hasStime = !empty(trim((string)($ev['stime'] ?? '')));
+$hasEtime = !empty(trim((string)($ev['etime'] ?? '')));
+$formattedTime = '';
+if ($hasStime && $hasEtime) {
+    $formattedTime = date("g:i A", strtotime($ev['stime'])) . ' to ' . date("g:i A", strtotime($ev['etime']));
+} elseif ($hasStime) {
+    $formattedTime = date("g:i A", strtotime($ev['stime'])) . ' onwards';
+}
 
 $isNonBooking = (strtoupper(trim((string)($ev['non_booking'] ?? ''))) === 'TRUE');
 $rsvpNumber = trim((string)($ev['user_number'] ?? ''));
@@ -139,7 +146,7 @@ $eventDressAlbums = $completeMedia['dress_albums'];
 $eventFloorPlans = $completeMedia['floor_images'];
 
 $menuDescRaw = trim((string)($ev['menu_description'] ?? ''));
-$hasMenuDesc = trim(html_entity_decode(strip_tags($menuDescRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== '';
+$hasMenuDesc = cg_has_rich_text($menuDescRaw);
 $hasPhotosSection = !empty($eventPhotoAlbums);
 $hasMenuSection = (!empty($eventMenuAlbums) || !empty($venueMenuFile['exists']) || $hasMenuDesc);
 $hasDressSection = !empty($eventDressAlbums);
@@ -176,14 +183,17 @@ $eventFloorViewerPayload = !empty($eventFloorPlans) ? [[
     'images'   => array_map(function ($img) { return get_image_url($img); }, $eventFloorPlans),
 ]] : [];
 
-// Parse Custom Headlines (mirrors HeadlineFAQStyle.dart)
+// Parse Custom Headlines (mirrors HeadlineFAQStyle.dart — keep only items with real non-empty text)
 $customHeadlines = [];
 if (!empty($ev['headline_json'])) {
     $decodedH = json_decode($ev['headline_json'], true);
     if (is_array($decodedH)) {
         foreach ($decodedH as $item) {
-            if (!empty($item['title']) || !empty($item['description'])) {
-                $customHeadlines[] = $item;
+            if (!is_array($item)) continue;
+            $hlTitle = trim((string)($item['title'] ?? ''));
+            $hlDesc  = trim((string)($item['description'] ?? ''));
+            if (cg_has_rich_text($hlTitle) || cg_has_rich_text($hlDesc)) {
+                $customHeadlines[] = ['title' => $hlTitle, 'description' => $hlDesc];
             }
         }
     }
@@ -211,7 +221,9 @@ $sponsors = [];
 $sponQuery = $event->query("SELECT * FROM tbl_sponsore WHERE eid=$eid AND status=1");
 if ($sponQuery) {
     while ($sp = $sponQuery->fetch_assoc()) {
-        $sponsors[] = $sp;
+        if (trim((string)($sp['title'] ?? '')) !== '' || trim((string)($sp['img'] ?? '')) !== '') {
+            $sponsors[] = $sp;
+        }
     }
 }
 
@@ -271,6 +283,7 @@ if (!empty($ev['similer_event'])) {
                         $eventHeroSliderUrls[] = $resolvedUrl;
                     }
                 }
+                <?php if (!empty($eventHeroSliderUrls)):
                 $cgHeroSliderConfig = [
                     'id'          => 'eventHeroSlider',
                     'images'      => $eventHeroSliderUrls,
@@ -279,12 +292,13 @@ if (!empty($ev['similer_event'])) {
                     'autoplay_ms' => 4500,
                 ];
                 include 'includes/hero_slider.php';
-                ?>
+                endif; ?>
 
                 <!-- Event Primary Info Card -->
                 <div class="detail-info-card">
                     <div class="cg-detail-title-row">
                         <div style="min-width:0; flex:1;">
+                            <?php if (!empty($catTitles) || $ev['payment_type'] === 'F' || $totalGoing > 0): ?>
                             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                                 <?php foreach ($catTitles as $cTitle): ?>
                                     <span class="badge badge-primary"><?php echo htmlspecialchars($cTitle); ?></span>
@@ -296,6 +310,7 @@ if (!empty($ev['similer_event'])) {
                                     <span class="badge badge-accent"><?php echo $totalGoing; ?>+ Going</span>
                                 <?php endif; ?>
                             </div>
+                            <?php endif; ?>
                             <h1 class="cg-detail-h1"><?php echo htmlspecialchars($ev['title']); ?></h1>
                         </div>
 
@@ -305,14 +320,21 @@ if (!empty($ev['similer_event'])) {
                         </button>
                     </div>
 
-                    <!-- Meta Grid (Date, Time, Location + Directions) -->
-                    <div class="detail-meta-grid">
+                    <!-- Meta Grid (Date, Time, Location + Directions — only render blocks with real data) -->
+                    <?php
+                    $hasDateBlock = ($formattedDate !== '' || $formattedTime !== '');
+                    $hasLocBlock  = ($evEffectivePlace !== '' || $evEffectiveAddr !== '' || !empty($evVenueRow) || !empty($ev['loc_id']));
+                    ?>
+                    <?php if ($hasDateBlock || $hasLocBlock): ?>
+                    <div class="detail-meta-grid" style="<?php echo (!$hasDateBlock || !$hasLocBlock) ? 'grid-template-columns:1fr;' : ''; ?>">
+                        <?php if ($hasDateBlock): ?>
                         <div class="detail-meta-item">
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             </div>
                             <div>
                                 <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Date &amp; Time</div>
+                                <?php if ($formattedDate !== ''): ?>
                                 <div style="font-weight:700; font-size:14px;">
                                     <?php
                                     echo htmlspecialchars($formattedDate);
@@ -322,35 +344,42 @@ if (!empty($ev['similer_event'])) {
                                     }
                                     ?>
                                 </div>
-                                <div style="font-size:13px; color:var(--text-muted);"><?php echo $formattedTime; ?></div>
+                                <?php endif; ?>
+                                <?php if ($formattedTime !== ''): ?>
+                                <div style="font-size:13px; color:var(--text-muted);"><?php echo htmlspecialchars($formattedTime); ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
 
+                        <?php if ($hasLocBlock): ?>
                         <div class="detail-meta-item">
                             <div class="meta-icon-box">
                                 <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </div>
                             <div style="flex:1;">
-                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location & Venue</div>
-                                <div style="font-weight:700; font-size:14px;">
-                                    <?php if (!empty($evVenueRow)): ?>
-                                        <a href="<?php echo htmlspecialchars(cg_venue_url($evVenueRow)); ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace ?: $evVenueRow['loc_title']); ?></a>
-                                    <?php elseif (!empty($ev['loc_id'])): ?>
-                                        <a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace ?: 'Venue Details'); ?></a>
-                                    <?php else: ?>
-                                        <?php echo htmlspecialchars($evEffectivePlace ?: 'Venue Details'); ?>
-                                    <?php endif; ?>
-                                </div>
-                                <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;"><?php echo htmlspecialchars($evEffectiveAddr ?: ''); ?></div>
+                                <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Location &amp; Venue</div>
+                                <?php if (!empty($evVenueRow)): ?>
+                                    <div style="font-weight:700; font-size:14px;"><a href="<?php echo htmlspecialchars(cg_venue_url($evVenueRow)); ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace ?: $evVenueRow['loc_title']); ?></a></div>
+                                <?php elseif (!empty($ev['loc_id']) && $evEffectivePlace !== ''): ?>
+                                    <div style="font-weight:700; font-size:14px;"><a href="venue_detail.php?id=<?php echo (int)$ev['loc_id']; ?>" style="color:var(--primary);"><?php echo htmlspecialchars($evEffectivePlace); ?></a></div>
+                                <?php elseif ($evEffectivePlace !== ''): ?>
+                                    <div style="font-weight:700; font-size:14px;"><?php echo htmlspecialchars($evEffectivePlace); ?></div>
+                                <?php endif; ?>
+                                <?php if ($evEffectiveAddr !== '' && strcasecmp($evEffectiveAddr, $evEffectivePlace) !== 0): ?>
+                                <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;"><?php echo htmlspecialchars($evEffectiveAddr); ?></div>
+                                <?php endif; ?>
                                 <?php if (!empty($mapQuery)): ?>
-                                <a href="<?php echo htmlspecialchars($mapUrl); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary);">
+                                <a href="<?php echo htmlspecialchars($mapUrl); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary); margin-top:4px;">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
                                     Get Direction
                                 </a>
                                 <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
+                    <?php endif; ?>
 
                     <!-- Sponsor / Host Row if available -->
                     <?php if (!empty($sponsors)): ?>
@@ -377,8 +406,12 @@ if (!empty($ev['similer_event'])) {
                     <div style="display:flex; flex-direction:column; gap:12px;">
                         <?php foreach ($customHeadlines as $hlIdx => $hl): ?>
                         <div style="<?php echo $hlIdx > 0 ? 'padding-top:12px; border-top:1px solid var(--border-light);' : ''; ?>">
-                            <div style="font-weight:700; font-size:15px; margin-bottom:4px;"><?php echo htmlspecialchars($hl['title'] ?? ''); ?></div>
-                            <div style="font-size:14px; color:var(--text-secondary); line-height:1.6;"><?php echo nl2br(htmlspecialchars($hl['description'] ?? '')); ?></div>
+                            <?php if ($hl['title'] !== ''): ?>
+                            <div style="font-weight:700; font-size:15px; margin-bottom:<?php echo $hl['description'] !== '' ? '4px' : '0'; ?>;"><?php echo htmlspecialchars($hl['title']); ?></div>
+                            <?php endif; ?>
+                            <?php if ($hl['description'] !== ''): ?>
+                            <div style="font-size:14px; color:var(--text-secondary); line-height:1.6;"><?php echo nl2br(htmlspecialchars($hl['description'])); ?></div>
+                            <?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>
@@ -387,12 +420,18 @@ if (!empty($ev['similer_event'])) {
 
                 <?php
                 $evDescRaw = trim((string)($ev['description'] ?? ''));
-                $evDescPlain = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($evDescRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-                $hasAboutSection = ($evDescPlain !== '' && $evDescPlain !== "\xc2\xa0");
+                $hasAboutSection = cg_has_rich_text($evDescRaw);
+                $evTermsRaw = trim((string)($ev['term_and_condition'] ?? ''));
+                $hasTermsContent = cg_has_rich_text($evTermsRaw);
+                $disclaimerRaw = trim((string)($ev['disclaimer'] ?? ''));
+                $hasDisclaimerContent = cg_has_rich_text($disclaimerRaw);
+                $hasTermsSection = ($hasTermsContent || $hasDisclaimerContent);
+                $visibleNavSections = (int)$hasAboutSection + (int)$hasPhotosSection + (int)$hasMenuSection + (int)$hasDressSection + (int)$hasFloorSection + (int)$hasTermsSection;
                 $firstJumpAssigned = false;
                 ?>
 
-                <!-- Quick Section Jump Bar -->
+                <!-- Quick Section Jump Bar (only show when at least 2 sections have data) -->
+                <?php if ($visibleNavSections >= 2): ?>
                 <div class="detail-info-card" id="evSectionNav" style="padding: 10px 14px;">
                     <div class="tabs-nav cg-ev-jump-tabs" style="margin-bottom:0; border-bottom:none;">
                         <?php if ($hasAboutSection): $firstJumpAssigned = true; ?>
@@ -410,9 +449,12 @@ if (!empty($ev['similer_event'])) {
                         <?php if ($hasFloorSection): ?>
                         <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; $firstJumpAssigned = true; ?>" data-jump="secFloor" onclick="jumpToEventSection('secFloor', this)">Floor Plan</button>
                         <?php endif; ?>
-                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; ?>" data-jump="secTerms" onclick="jumpToEventSection('secTerms', this)">Terms</button>
+                        <?php if ($hasTermsSection): ?>
+                        <button type="button" class="tab-btn cg-sec-jump-btn <?php echo !$firstJumpAssigned ? 'active' : ''; ?>" data-jump="secTerms" onclick="jumpToEventSection('secTerms', this)"><?php echo $hasTermsContent ? 'Terms' : 'Disclaimer'; ?></button>
+                        <?php endif; ?>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- Section: About Event (shown only when real description exists) -->
                 <?php if ($hasAboutSection): ?>
@@ -564,31 +606,25 @@ if (!empty($ev['similer_event'])) {
                 </div>
                 <?php endif; ?>
 
-                <!-- Section: Terms & Conditions (Collapsible Dropdown — Hidden by Default) -->
+                <!-- Section: Terms & Conditions / Disclaimer (Collapsible — hidden completely when empty from admin) -->
+                <?php if ($hasTermsSection): ?>
                 <div class="detail-info-card cg-terms-accordion" id="secTerms" style="scroll-margin-top:90px;">
                     <button type="button" class="cg-terms-toggle" id="termsToggleBtn" aria-expanded="false" aria-controls="termsBodyContent" onclick="toggleEventTerms()">
                         <span class="cg-terms-toggle-left">
-                            <span class="cg-terms-toggle-title">Entry Policy &amp; Terms</span>
-                            <span class="cg-terms-toggle-sub" id="termsToggleHint">Click to view terms &amp; conditions</span>
+                            <span class="cg-terms-toggle-title"><?php echo $hasTermsContent ? 'Entry Policy &amp; Terms' : 'Event Disclaimer'; ?></span>
+                            <span class="cg-terms-toggle-sub" id="termsToggleHint"><?php echo $hasTermsContent ? 'Click to view terms &amp; conditions' : 'Click to view event disclaimer'; ?></span>
                         </span>
                         <span class="cg-terms-chevron" aria-hidden="true">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                         </span>
                     </button>
                     <div id="termsBodyContent" class="cg-terms-body" hidden>
-                        <?php
-                        $defaultTermsHtml = '<ul><li>Valid physical Govt ID proof is mandatory for age verification (21+).</li><li>Club management reserves the right of admission.</li><li>Stag entries are subject to venue profile screening at entry gate.</li><li>Tickets once purchased are non-refundable.</li></ul>';
-                        $termsSourceHtml = !empty(trim(strip_tags((string)($ev['term_and_condition'] ?? ''))))
-                            ? $ev['term_and_condition']
-                            : $defaultTermsHtml;
-                        echo cg_render_formatted_terms_html($termsSourceHtml, false);
-                        ?>
+                        <?php if ($hasTermsContent): ?>
+                            <?php echo cg_render_formatted_terms_html($evTermsRaw, false); ?>
+                        <?php endif; ?>
 
-                        <?php
-                        $disclaimerRaw = trim((string)($ev['disclaimer'] ?? ''));
-                        if (trim(html_entity_decode(strip_tags($disclaimerRaw), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== ''):
-                        ?>
-                            <div class="cg-terms-disclaimer-box cg-prose-content">
+                        <?php if ($hasDisclaimerContent): ?>
+                            <div class="cg-terms-disclaimer-box cg-prose-content" style="<?php echo !$hasTermsContent ? 'margin-top:0;' : ''; ?>">
                                 <strong>Disclaimer:</strong>
                                 <?php
                                 if (preg_match('/<[a-z][\s\S]*>/i', $disclaimerRaw)) {
@@ -602,12 +638,13 @@ if (!empty($ev['similer_event'])) {
 
                         <div class="cg-terms-foot-bar">
                             <button type="button" class="cg-terms-hide-btn" onclick="toggleEventTerms(false)">
-                                <span>Hide Terms</span>
+                                <span><?php echo $hasTermsContent ? 'Hide Terms' : 'Hide Disclaimer'; ?></span>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
                             </button>
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- Similar Events Recommendation -->
                 <?php if (!empty($similarEvents)): ?>
@@ -629,7 +666,10 @@ if (!empty($ev['similer_event'])) {
                                 <h4 style="font-size:15px; font-weight:700; margin-bottom:6px;">
                                     <a href="<?php echo htmlspecialchars(cg_event_url($sim)); ?>"><?php echo htmlspecialchars(cg_strip_phone_numbers($sim['title'] ?? '')); ?></a>
                                 </h4>
-                                <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($sim['place_name'] ?: ($sim['address'] ?: 'Venue')); ?></div>
+                                <?php $simPlace = trim((string)($sim['place_name'] ?: ($sim['address'] ?? ''))); ?>
+                                <?php if ($simPlace !== ''): ?>
+                                <div style="font-size:12px; color:var(--text-muted); margin-top:auto;"><?php echo htmlspecialchars($simPlace); ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <?php endforeach; ?>

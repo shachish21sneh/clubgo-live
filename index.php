@@ -529,42 +529,43 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
             <div class="venue-grid">
                 <?php foreach ($venues as $ve):
                     $vImg = !empty($ve['loc_image']) ? $ve['loc_image'] : 'images/website/clubgoimg.webp';
-                    $vHoursTxt = 'Open Tonight';
+                    $vHoursTxt = '';
                     $todayDay = date('l');
-                    if (!empty($ve['loc_days_json'])) {
-                        $vSched = json_decode($ve['loc_days_json'], true);
-                        if (is_array($vSched)) {
-                            if (!empty($vSched[$todayDay]['start']) && !empty($vSched[$todayDay]['end'])) {
-                                $vHoursTxt = date('g:i A', strtotime($vSched[$todayDay]['start'])) . ' – ' . date('g:i A', strtotime($vSched[$todayDay]['end']));
-                            } else {
-                                foreach ($vSched as $dKey => $dVal) {
-                                    if (!empty($dVal['start']) && !empty($dVal['end'])) {
-                                        $vHoursTxt = substr($dKey, 0, 3) . ' • ' . date('g:i A', strtotime($dVal['start']));
-                                        break;
-                                    }
-                                }
-                            }
+                    $vOpenDays = cg_parse_open_days($ve['loc_days_json'] ?? '');
+                    if (!empty($vOpenDays)) {
+                        if (isset($vOpenDays[$todayDay])) {
+                            $vHoursTxt = $vOpenDays[$todayDay]['label'];
+                        } else {
+                            $firstOpen = reset($vOpenDays);
+                            $vHoursTxt = substr($firstOpen['day'], 0, 3) . ' • ' . date('g:i A', strtotime($firstOpen['start']));
                         }
-                    } elseif (!empty($ve['loc_start_time']) && $ve['loc_start_time'] !== '00:00:00') {
+                    } elseif (!empty($ve['loc_start_time']) && $ve['loc_start_time'] !== '00:00:00' && !empty($ve['loc_end_time']) && $ve['loc_end_time'] !== '00:00:00') {
                         $vHoursTxt = date('g:i A', strtotime($ve['loc_start_time'])) . ' – ' . date('g:i A', strtotime($ve['loc_end_time']));
                     }
+                    $vCityNm = trim((string)($ve['city_name'] ?? ''));
                 ?>
                 <article class="venue-card cg-pro-venue-card">
                     <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" class="venue-card-media">
                         <img src="<?php echo htmlspecialchars(get_image_url($vImg)); ?>" alt="<?php echo htmlspecialchars($ve['loc_title']); ?>" loading="lazy">
                         <div class="cg-card-scrim"></div>
-                        <span class="venue-city-pill"><?php echo htmlspecialchars($ve['city_name'] ?? 'Delhi NCR'); ?></span>
+                        <?php if ($vCityNm !== ''): ?>
+                        <span class="venue-city-pill"><?php echo htmlspecialchars($vCityNm); ?></span>
+                        <?php endif; ?>
                     </a>
                     <div class="venue-card-content">
                         <h3 class="venue-card-title">
                             <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>"><?php echo htmlspecialchars($ve['loc_title']); ?></a>
                         </h3>
-                        <p class="venue-cuisines"><?php echo htmlspecialchars($ve['loc_customer_headlines'] ?: 'Luxury Nightclub & Cocktail Lounge'); ?></p>
-                        <div class="cg-venue-card-foot">
+                        <?php if (cg_has_rich_text($ve['loc_customer_headlines'] ?? '')): ?>
+                        <p class="venue-cuisines"><?php echo htmlspecialchars(trim((string)$ve['loc_customer_headlines'])); ?></p>
+                        <?php endif; ?>
+                        <div class="cg-venue-card-foot" style="<?php echo $vHoursTxt === '' ? 'justify-content:flex-end;' : ''; ?>">
+                            <?php if ($vHoursTxt !== ''): ?>
                             <div class="venue-timing">
                                 <span class="cg-open-dot"></span>
                                 <span><?php echo htmlspecialchars($vHoursTxt); ?></span>
                             </div>
+                            <?php endif; ?>
                             <a href="<?php echo htmlspecialchars(cg_venue_url($ve)); ?>" class="cg-venue-go">View →</a>
                         </div>
                     </div>
@@ -619,20 +620,28 @@ $heroCount = $heroIsVenueFallback ? min(4, count($venues)) : count($heroEvents);
                 <article class="cg-blog-card">
                     <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>" class="cg-blog-card-media">
                         <img src="<?php echo htmlspecialchars(get_image_url($post['cover_img'])); ?>" alt="<?php echo htmlspecialchars($post['title']); ?>" loading="lazy">
+                        <?php if (trim((string)($post['category'] ?? '')) !== ''): ?>
                         <span class="cg-blog-card-cat"><?php echo htmlspecialchars($post['category']); ?></span>
+                        <?php endif; ?>
                     </a>
                     <div class="cg-blog-card-body">
                         <div class="cg-blog-meta">
                             <span><?php echo date('d M Y', strtotime($post['published_at'])); ?></span>
+                            <?php if (trim((string)($post['read_time'] ?? '')) !== ''): ?>
                             <span>•</span>
-                            <span><?php echo htmlspecialchars($post['read_time'] ?: '4 min read'); ?></span>
+                            <span><?php echo htmlspecialchars($post['read_time']); ?></span>
+                            <?php endif; ?>
                         </div>
                         <h3 class="cg-blog-card-title">
                             <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>"><?php echo htmlspecialchars($post['title']); ?></a>
                         </h3>
-                        <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars($post['excerpt']); ?></p>
+                        <?php if (cg_has_rich_text($post['excerpt'] ?? '')): ?>
+                        <p class="cg-blog-card-excerpt"><?php echo htmlspecialchars(trim((string)$post['excerpt'])); ?></p>
+                        <?php endif; ?>
                         <div class="cg-blog-card-foot">
-                            <span class="cg-blog-author"><?php echo htmlspecialchars($post['author'] ?: 'ClubGo Editorial'); ?></span>
+                            <?php if (trim((string)($post['author'] ?? '')) !== ''): ?>
+                            <span class="cg-blog-author"><?php echo htmlspecialchars(trim((string)$post['author'])); ?></span>
+                            <?php endif; ?>
                             <a href="<?php echo htmlspecialchars(cg_blog_url($post)); ?>" class="cg-blog-readmore">Read Story →</a>
                         </div>
                     </div>
