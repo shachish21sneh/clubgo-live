@@ -542,23 +542,25 @@ if (!empty($ev['similer_event'])) {
                         </span>
                     </button>
                     <div id="termsBodyContent" class="cg-terms-body" hidden>
-                        <div class="cg-prose-content" style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
-                            <?php if (!empty($ev['term_and_condition'])): ?>
-                                <?php echo $ev['term_and_condition']; ?>
-                            <?php else: ?>
-                                <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px;">
-                                    <li>Valid physical Govt ID proof is mandatory for age verification (21+).</li>
-                                    <li>Club management reserves the right of admission.</li>
-                                    <li>Stag entries are subject to venue profile screening at entry gate.</li>
-                                    <li>Tickets once purchased are non-refundable.</li>
-                                </ul>
-                            <?php endif; ?>
+                        <?php
+                        $defaultTermsHtml = '<ul><li>Valid physical Govt ID proof is mandatory for age verification (21+).</li><li>Club management reserves the right of admission.</li><li>Stag entries are subject to venue profile screening at entry gate.</li><li>Tickets once purchased are non-refundable.</li></ul>';
+                        $termsSourceHtml = !empty(trim(strip_tags((string)($ev['term_and_condition'] ?? ''))))
+                            ? $ev['term_and_condition']
+                            : $defaultTermsHtml;
+                        echo cg_render_formatted_terms_html($termsSourceHtml, false);
+                        ?>
 
-                            <?php if (!empty($ev['disclaimer'])): ?>
-                                <div style="margin-top:16px; padding:14px; background:var(--bg-alt); border-radius:var(--radius-sm); font-size:13px;">
-                                    <strong>Disclaimer:</strong> <?php echo $ev['disclaimer']; ?>
-                                </div>
-                            <?php endif; ?>
+                        <?php if (!empty(trim(strip_tags((string)($ev['disclaimer'] ?? ''))))): ?>
+                            <div class="cg-terms-disclaimer-box">
+                                <strong>Disclaimer:</strong> <?php echo nl2br(htmlspecialchars(trim(html_entity_decode(strip_tags((string)$ev['disclaimer']), ENT_QUOTES | ENT_HTML5, 'UTF-8')))); ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="cg-terms-foot-bar">
+                            <button type="button" class="cg-terms-hide-btn" onclick="toggleEventTerms(false)">
+                                <span>Hide Terms</span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                            </button>
                         </div>
                     </div>
                 </div>

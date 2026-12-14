@@ -410,3 +410,126 @@ if (!function_exists('cg_extract_seo_post')) {
         return ['raw' => $raw, 'escaped' => $escaped];
     }
 }
+
+if (!function_exists('cg_parse_terms_sections')) {
+    /**
+     * Parse raw Terms & Conditions HTML (including malformed <ol><li><h2>...</h2></li><ul><li>...</li></ul></ol>)
+     * into clean structured sections: [ ['title' => string, 'points' => string[]], ... ].
+     */
+    function cg_parse_terms_sections($rawHtml) {
+        $html = trim((string)$rawHtml);
+        if ($html === '') return [];
+
+        // Normalize line breaks and strip redundant top-level "Terms & Conditions" h1 banner
+        $html = preg_replace('#<center\b[^>]*>\s*<h1\b[^>]*>.*?</h1>\s*</center>#is', '', $html);
+        $html = preg_replace('#^\s*<h1\b[^>]*>\s*terms\s*(?:&amp;|&|and)\s*conditions\s*</h1>#is', '', $html);
+
+        $cleanText = function ($fragment) {
+            $txt = preg_replace('#<br\s*/?>#i', "\n", (string)$fragment);
+            $txt = strip_tags($txt);
+            $txt = html_entity_decode($txt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $txt = str_replace("\xC2\xA0", ' ', $txt);
+            $txt = preg_replace('/[ \t]+/', ' ', $txt);
+            $txt = preg_replace('/\s*\n\s*/', "\n", $txt);
+            return trim($txt);
+        };
+
+        $sections = [];
+        $current = null;
+
+        // Match headings (optionally wrapped inside <li><h2>...</h2></li>) OR content items (<li> / <p>)
+        $pattern = '#(?:<li\b[^>]*>\s*)?<h([1-4])\b[^>]*>(.*?)</h\1>(?:\s*</li>)?|<li\b[^>]*>(.*?)</li>|<p\b[^>]*>(.*?)</p>#is';
+        if (preg_match_all($pattern, $html, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $m) {
+                $headingRaw = $m[2] ?? '';
+                $liRaw      = $m[3] ?? '';
+                $pRaw       = $m[4] ?? '';
+
+                if ($headingRaw !== '') {
+                    $title = $cleanText($headingRaw);
+                    $title = preg_replace('/^\d+\s*[\.\)\-:]\s*/', '', $title);
+                    if ($title === '' || preg_match('/^terms\s*(?:&|and)\s*conditions$/i', $title)) {
+                        continue;
+                    }
+                    if ($current !== null && ($current['title'] !== '' || !empty($current['points']))) {
+                        $sections[] = $current;
+                    }
+                    $current = ['title' => $title, 'points' => []];
+                } elseif ($liRaw !== '' || $pRaw !== '') {
+                    $frag = $liRaw !== '' ? $liRaw : $pRaw;
+                    // If a <li> contains nested <ul>/<ol>, extract its own inner <li>s separately or strip nested lists
+                    if (preg_match('#<h[1-4]\b#i', $frag)) {
+                        continue;
+                    }
+                    $point = $cleanText($frag);
+                    if ($point === '') continue;
+                    if ($current === null) {
+                        $current = ['title' => '', 'points' => []];
+                    }
+                    $current['points'][] = $point;
+                }
+            }
+            if ($current !== null && ($current['title'] !== '' || !empty($current['points']))) {
+                $sections[] = $current;
+            }
+        }
+
+        // Fallback for plain text without HTML tags
+        if (empty($sections)) {
+            $plain = $cleanText($html);
+            if ($plain !== '') {
+                $lines = array_values(array_filter(array_map('trim', explode("\n", $plain)), function ($l) {
+                    return $l !== '';
+                }));
+                if (!empty($lines)) {
+                    $sections[] = ['title' => '', 'points' => $lines];
+                }
+            }
+        }
+
+        return $sections;
+    }
+}
+
+if (!function_exists('cg_render_formatted_terms_html')) {
+    /**
+     * Render clean, editorial-grade structured Terms & Conditions markup for website cards & modals.
+     */
+    function cg_render_formatted_terms_html($rawHtml, $compact = false) {
+        $sections = cg_parse_terms_sections($rawHtml);
+        if (empty($sections)) {
+            return '';
+        }
+
+        $cls = $compact ? 'cg-terms-sections cg-terms-sections--compact' : 'cg-terms-sections';
+        $out = '<div class="' . $cls . '">';
+        $secNum = 0;
+
+        foreach ($sections as $sec) {
+            $title  = trim((string)($sec['title'] ?? ''));
+            $points = is_array($sec['points'] ?? null) ? $sec['points'] : [];
+            if ($title === '' && empty($points)) continue;
+
+            $out .= '<div class="cg-terms-section">';
+            if ($title !== '') {
+                $secNum++;
+                $numStr = str_pad((string)$secNum, 2, '0', STR_PAD_LEFT);
+                $out .= '<div class="cg-terms-sec-head">';
+                $out .= '<span class="cg-terms-sec-num">' . htmlspecialchars($numStr) . '</span>';
+                $out .= '<h4 class="cg-terms-sec-title">' . htmlspecialchars($title) . '</h4>';
+                $out .= '</div>';
+            }
+            if (!empty($points)) {
+                $out .= '<ul class="cg-terms-list">';
+                foreach ($points as $pt) {
+                    $out .= '<li><span class="cg-terms-dot" aria-hidden="true"></span><span>' . nl2br(htmlspecialchars($pt)) . '</span></li>';
+                }
+                $out .= '</ul>';
+            }
+            $out .= '</div>';
+        }
+
+        $out .= '</div>';
+        return $out;
+    }
+}
